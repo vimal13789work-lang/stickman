@@ -168,3 +168,11 @@ table{border-collapse:collapse;margin:12px 0;width:100%}th{text-align:left;font-
 @media(max-width:1280px) and (min-width:1081px){main{grid-template-columns:200px minmax(0,1fr) 350px}}
 @media(max-width:560px){.ex{grid-template-columns:1fr;gap:2px}#title{width:auto;flex:1;min-width:0}.bar h1{display:none}#panel .fields{grid-template-columns:1fr}}
 .tools button:first-child svg{stroke-width:3.4}
+
+#p-body textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;resize:vertical}
+#p-body .prompt{height:170px;font-size:14px;background:var(--faint);margin-bottom:8px}
+.askrow{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px;margin-top:10px;align-items:start}
+.chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.chips .btn{display:inline-flex;align-items:center}
+.bad{color:var(--red)}
+@media(max-width:560px){.askrow{grid-template-columns:1fr}}

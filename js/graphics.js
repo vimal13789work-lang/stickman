@@ -174,8 +174,8 @@ const GraphicsEngine = (() => {
     const on = k => X(k) > -100 && X(k) < W + 100;
 
     /* कैमरा: z = कितना पास, (fx, fy) = किस पर */
-    let z = 1, fx = W / 2, fy = H / 2, dx = 0, dy = 0, tilt = 0; const cam = it.cam || (set.autocam && b.who ? "auto" : ""), io = ease(q / .45) * ease((b.dur - q) / .3);
-    if (cam === "auto") z = 1 + .16 * io; if (cam === "in") z = 1 + .5 * io; if (cam === "face") z = 1 + 1.1 * io; if (cam === "out") z = 1 + .4 * (q / b.dur);
+    let z = 1, fx = W / 2, fy = H / 2, dx = 0, dy = 0, tilt = 0; const cam = it.cam || (set.autocam !== "none" && b.who ? "auto" : ""), io = ease(q / .45) * ease((b.dur - q) / .3);
+    if (cam === "auto") z = 1 + (set.autocam === "close" ? .75 : .2) * io; if (cam === "in") z = 1 + .5 * io; if (cam === "face") z = 1 + 1.1 * io; if (cam === "out") z = 1 + .4 * (q / b.dur);
     if (cam === "tilt"){ tilt = .07 * io; z = 1 + .22 * io; }
     if (cam === "pan"){ z = 1.3; fx = W * (.38 + .24 * q / b.dur); }
     else if (z > 1 && b.who && on(b.who)){ fx = X(b.who); const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(b.who)]) * T.size * 236; fy = cam === "face" ? g - top : g - top * .7; }

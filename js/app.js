@@ -19,7 +19,7 @@ const SETTINGS = [
     ["quality", "क्वालिटी", [["1", "HD (720p)"], ["1.5", "Full HD (1080p)"]]],
     ["fps", "एक सेकंड में फ़्रेम", [["24", "24, फ़िल्म जैसा"], ["30", "30"], ["60", "60, बहुत स्मूद"]]],
     ["theme", "कागज़ का रंग", [["white", "सफ़ेद बोर्ड"], ["black", "ब्लैकबोर्ड"], ["copy", "कॉपी का पन्ना"], ["old", "पुरानी फ़िल्म"], ["bw", "ब्लैक एंड व्हाइट"]]],
-    ["autocam", "बोलने वाले पर कैमरा अपने आप जाए", true],
+    ["autocam", "बोलने वाले पर कैमरा", [["none", "मत ले जाओ"], ["soft", "थोड़ा पास"], ["close", "क्लोज़अप"]]],
     ["react", "सुनने वाले सिर हिलाएँ", true],
     ["automark", "एक्शन के साथ निशान अपने आप दिखें", true],
   ]],
@@ -40,9 +40,10 @@ const SETTINGS = [
   ]],
   ["पेज", [["loop", "वीडियो बार बार चले", true], ["dark", "गहरे रंग का पेज", true]]],
 ];
-const DEF = {shape:"wide", quality:"1", fps:"30", theme:"white", autocam:false, react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
+const DEF = {shape:"wide", quality:"1", fps:"30", theme:"white", autocam:"none", react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
   title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false};
 const set = {...DEF, ...load("stickman-settings", {})};
+if (typeof set.autocam === "boolean") set.autocam = set.autocam ? "soft" : "none";
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 
 /* ---------- हालत ---------- */
@@ -133,7 +134,7 @@ function ui(){
   $("make").disabled = !T.total;
   $("play").textContent = mode === "play" ? "रोको" : "चलाओ";
   $("play").disabled = busy || !T.total;
-  for (const id of ["seek", "back", "ahead", "b-set", "b-stories", "b-save", "title"]) $(id).disabled = busy;
+  for (const id of ["seek", "back", "ahead", "b-set", "b-prompt", "b-stories", "b-save", "title"]) $(id).disabled = busy;
   $("quick").querySelectorAll("select,input").forEach(x => { x.disabled = busy; });
   $("undo").disabled = busy || !past.length; $("redo").disabled = busy || !future.length;
   document.documentElement.classList.toggle("dark", set.dark);
@@ -473,7 +474,7 @@ function settings(){
   panel("सेटिंग", out);
 }
 $("panel").addEventListener("close", () => { if (mode === "idle") AudioEngine.stop(); });
-function quick(){ const f = k => SETTINGS.flatMap(g => g[1]).find(a => a[0] === k); $("quick").replaceChildren(...["shape", "captions", "music", "sound", "voiceq"].map(k => control(...f(k)))); }
+function quick(){ const f = k => SETTINGS.flatMap(g => g[1]).find(a => a[0] === k); $("quick").replaceChildren(...["shape", "autocam", "captions", "music", "sound", "voiceq"].map(k => control(...f(k)))); }
 
 function openStory(s){ halt(); sid = s.id; items = copy(s.items); past = []; future = []; lastJSON = ""; active = openRow = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); cards(); refresh(); }
 function newStory(name, list){ const s = {id:uid(), name, items:list, at:Date.now()}; stories.unshift(s); openStory(s); saveStories(); return s; }
@@ -485,6 +486,32 @@ function storiesPanel(){
   const t = el("div", {className:"chips"}); for (const [n, text] of TEMPLATES) t.append(el("button", {textContent:n, onclick:() => { newStory(n, Story.parse(text)); $("panel").close(); }}));
   panel("कहानियाँ", [el("button", {className:"main", textContent:"खाली कहानी शुरू करो", onclick:() => { newStory("नई कहानी", []); $("panel").close(); $("title").select(); }}), el("h3", {textContent:"मेरी कहानियाँ"}), list, el("h3", {textContent:"तैयार कहानी से शुरू करो"}), t]);
 }
+/* AI से कहानी: प्रॉम्प्ट कॉपी करो, जवाब यहीं पेस्ट करो */
+const ask = {type:0, topic:"", count:"17", ...load("stickman-prompt", {})}; if (!Prompts.TYPES[ask.type]) ask.type = 0;
+async function copyText(text, from){ try { await navigator.clipboard.writeText(text); return true; } catch { from.focus(); from.select(); return document.execCommand("copy"); } }
+function promptPanel(){
+  const out = el("textarea", {className:"prompt", readOnly:true, spellcheck:false}), chips = el("div", {className:"chips"});
+  const show = () => { out.value = Prompts.make(ask.type, ask.topic, ask.count, CharacterEngine.list().map(c => c.name)); topic.placeholder = "जैसे: " + Prompts.TYPES[ask.type][2]; keep("stickman-prompt", JSON.stringify(ask)); [...chips.children].forEach((b, i) => b.setAttribute("aria-pressed", i === ask.type)); };
+  const topic = el("textarea", {rows:2, value:ask.topic, oninput:() => { ask.topic = topic.value; show(); }});
+  Prompts.TYPES.forEach((t, i) => chips.append(el("button", {textContent:t[0], onclick:() => { ask.type = i; show(); }})));
+  const len = el("select", {onchange:() => { ask.count = len.value; show(); }}, ...options(Prompts.LENGTHS, ask.count));
+  const done = el("span", {className:"hint"}), back = el("textarea", {rows:4, placeholder:"ChatGPT, Gemini या Claude का जवाब यहाँ पेस्ट करो", spellcheck:false}), err = el("p", {className:"bad"});
+  const site = (n, u) => el("a", {className:"btn", href:u, target:"_blank", rel:"noopener", textContent:n + " खोलो"});
+  panel("AI से कहानी", [
+    el("h3", {textContent:"1. कैसी कहानी चाहिए"}), chips,
+    el("div", {className:"askrow"}, el("label", {className:"f"}, "किस बारे में", topic), el("label", {className:"f"}, "लंबाई", len)),
+    el("h3", {textContent:"2. प्रॉम्प्ट कॉपी करके AI को दो"}), out,
+    el("div", {className:"chips"}, el("button", {className:"main", textContent:"प्रॉम्प्ट कॉपी करो", onclick:async () => { done.textContent = await copyText(out.value, out) ? "कॉपी हो गया।" : "कॉपी नहीं हुआ। ऊपर का टेक्स्ट चुनकर Ctrl+C दबाओ।"; }}), site("ChatGPT", "https://chatgpt.com/"), site("Gemini", "https://gemini.google.com/app"), site("Claude", "https://claude.ai/new"), done),
+    el("h3", {textContent:"3. जो जवाब आए, उसे यहाँ पेस्ट करो"}), back, err,
+    el("button", {className:"main", textContent:"इससे कहानी बनाओ", onclick:() => {
+      if (back.value.includes("फ़ॉर्मेट के नियम:")){ err.textContent = "ये तो प्रॉम्प्ट है। इसे AI को दो, और उसका जवाब यहाँ पेस्ट करो।"; return; }
+      const l = Story.parse(back.value); if (!l.some(x => x.type === "line")){ err.textContent = "इसमें कोई डायलॉग नहीं मिला। AI का पूरा जवाब पेस्ट करो।"; return; }
+      newStory((ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), l); view("rows"); $("panel").close(); toast(`कहानी बन गई: ${l.filter(x => x.type === "line").length} लाइनें।`);
+    }}),
+  ]);
+  show();
+}
+$("b-prompt").onclick = promptPanel;
 const usedAssets = (list, withSet) => [...new Set(list.flatMap(i => [i.rec, i.bg]).concat(withSet ? [set.logo, set.musicfile] : []).filter(Boolean))];
 async function exportStory(){
   const s = stories.find(x => x.id === sid), assets = {};

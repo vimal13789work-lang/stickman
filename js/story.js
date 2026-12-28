@@ -122,14 +122,21 @@ const Story = (() => {
     return out;
   }
 
+  // AI के जवाब में कोड ब्लॉक, बोल्ड, नंबर और "राजू (हँसते हुए):" जैसी चीज़ें आ जाती हैं
+  function tidy(text){
+    const block = [...text.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map(m => m[1]).join("\n");
+    return (block.trim() ? block : text).split(/\r?\n/).map(l => l.replace(/\*\*|__|`/g, "").replace(/^\s*(?:#{1,6}\s+|>\s*|[-*•]\s+|\d{1,3}[.)]\s+)+/, "").replace(/^\s*([^:：\[\]()]{1,24}?)\s*\(([^)]{1,40})\)\s*[:：]\s*(.*)$/, (all, n, how, rest) => { const a = !/\[/.test(rest) && find(ACTIONS, how); return `${n}: ${rest}${a ? ` [${a[1]}]` : ""}`; }))
+      .filter(l => !/^\s*(?:-{3,}|={3,})\s*$/.test(l) && !/^\s*(?:शीर्षक|टाइटल|title)\s*[:：]/i.test(l)).join("\n");
+  }
+
   // लाइन के तीन प्रकार: {type:"scene"}, {type:"cast"} (चुपचाप खड़े किरदार), {type:"line"}
   function parse(text){
     const items = [];
-    for (const raw of nfc(text).split(/\r?\n/)){
+    for (const raw of tidy(nfc(text)).split(/\r?\n/)){
       let line = chat(raw.trim()); if (!line) continue;
       const story = prose(line); if (story){ items.push(...story); continue; }
       const place = {}, l0 = takeExtras(line, PLACE, place).trim();
-      const sc = l0.match(/^\[?\s*(?:सीन|दृश्य|scene)\s*[:：-]\s*([^\]]+)\]?$/i);
+      const sc = l0.match(/^\[?\s*(?:सीन|दृश्य|scene)\s*(?:\d+|[०-९]+)?\s*[:：-]\s*([^\]]+)\]?$/i);
       if (sc){ const f = find(SCENES, sc[1]); items.push({type:"scene", scene:f ? f[0] : "plain", ...(f ? {} : {unknown:sc[1].trim()}), ...place}); continue; }
       const ca = line.match(/^(?:किरदार|cast)\s*[:：]\s*(.+)$/i);
       if (ca){ items.push({type:"cast", names:ca[1].split(/[,،]/).map(s => s.trim()).filter(Boolean)}); continue; }
