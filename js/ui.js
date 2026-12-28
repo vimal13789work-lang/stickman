@@ -1,16 +1,19 @@
 "use strict";
-/* पेज का दिखने वाला हिस्सा: बाईं पट्टी के छह हिस्से, कहानी की लाइनें, और तस्वीरों से चुनने वाली खिड़की। */
+/* पेज का दिखने वाला हिस्सा: बाईं पट्टी के सात हिस्से, कहानी की लाइनें, और तस्वीरों से चुनने वाली खिड़की। */
 
 /* ---------- पट्टी और पैनल ---------- */
-const TABS = [["story", "कहानी"], ["cast", "किरदार"], ["look", "दिखावट"], ["sound", "आवाज़"], ["files", "फ़ाइलें"], ["ai", "सेटिंग"]];
+const TABS = [["story", "कहानी"], ["cast", "किरदार"], ["look", "दिखावट"], ["sound", "आवाज़"], ["video", "वीडियो"], ["files", "फ़ाइलें"], ["ai", "सेटिंग"]];
 let tabNow = "story", subBack = null;
-const PAINT = {story(){ rows(); }, cast:cards, look:lookTab, sound:soundTab, files:filesTab, ai:aiTab};
+const PAINT = {story(){ rows(); }, cast:cards, look:lookTab, sound:soundTab, video(){ draw(); }, files:filesTab, ai:aiTab};
 function tab(id){
-  tabNow = id; closeSub(true);
+  CharacterPage.leave();
+  if (id !== "video") halt(); // वीडियो सिर्फ़ अपने हिस्से में दिखता है
+  tabNow = id; closeSub(true); $("app").classList.toggle("video", id === "video");
   for (const [k] of TABS) $("tab-" + k).hidden = k !== id;
   [...$("rail").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.t === id));
   PAINT[id]();
 }
+const showVideo = () => { if (tabNow !== "video") tab("video"); };
 // पैनल के अंदर ही खुलने वाला पन्ना, ऊपर "वापस" के साथ
 function sub(title, nodes, back){
   subBack = back || null; for (const [k] of TABS) $("tab-" + k).hidden = true;
@@ -25,7 +28,7 @@ $("panel").addEventListener("cancel", () => { if (movie) movie.quiet = true; });
 function ui(){
   const busy = ["rec", "voice", "ending", "movie"].includes(mode), playing = mode === "play";
   document.body.classList.toggle("busy", busy);
-  $("side").inert = $("rail").inert = busy;
+  $("side").inert = $("rail").inert = $("charpage").inert = busy;
   $("make").textContent = busy ? "रद्द करो" : "वीडियो बनाओ"; $("make").disabled = !T.total || mode === "ending";
   $("play").replaceChildren(icon(playing ? "pause" : "play")); $("play").setAttribute("aria-label", playing ? "रोको" : "चलाओ"); $("play").title = playing ? "रोको (Space)" : "चलाओ (Space)";
   $("play").disabled = $("seek").disabled = $("title").disabled = busy; if (!T.total) $("play").disabled = true;
@@ -96,7 +99,7 @@ function change(focus){ rows(); build(); if (focus !== undefined) selectRow(focu
 function selectRow(i, focus){
   const was = active; active = i; if (tabNow !== "story") return;
   if (was !== i) rows();
-  // चुनी हुई लाइन सामने वीडियो में भी दिखे
+  // वीडियो खोलो तो चुनी हुई लाइन पर मिले
   if (mode === "idle"){ const b = T.beats.find(x => x.index >= i); if (b && was !== i){ now = b.t0 + Math.min(.7, b.dur * .5); draw(); } }
   const li = $("rows").children[i]; if (!li) return; li.scrollIntoView({block:"nearest"}); if (focus){ const t = li.querySelector(".say"); t && t.focus(); }
 }
@@ -283,7 +286,7 @@ function filesTab(){
   const b = (t, hint, f) => el("div", {className:"ex"}, el("button", {textContent:t, onclick:async () => { try { await f(); } catch (e){ console.error(e); say(explain(e), true); } }}), el("span", {className:"hint", textContent:hint}));
   $("tab-files").replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"फ़ाइलें"}), el("button", {className:"main", textContent:"नई कहानी", onclick:() => { newStory("नई कहानी", []); tab("story"); $("title").select(); }})),
     h3("मेरी कहानियाँ"), list, el("div", {className:"chips"}, el("button", {textContent:"तैयार कहानी से शुरू करो", onclick:ready})),
-    h3("इस वीडियो से"), b("इस पल की फ़ोटो", "थंबनेल के लिए। पहले वीडियो को सही जगह रोको।", () => new Promise(r => cv.toBlob(x => { save(x, fileName("png")); r(); }))),
+    h3("इस वीडियो से"), b("इस पल की फ़ोटो", "थंबनेल के लिए। पहले वीडियो वाले हिस्से में उसे सही जगह रोको।", () => new Promise(r => cv.toBlob(x => { save(x, fileName("png")); r(); }))),
     b("सिर्फ़ ऑडियो", "WAV, आवाज़ और म्यूज़िक साथ में।", async () => { AudioEngine.unlock(); if (await voices()){ if (!P.any) return say("इस वीडियो में कोई आवाज़ नहीं है।", true); save(await AudioEngine.wav(T, P), fileName("wav")); say("ऑडियो डाउनलोड हो गया।"); } }),
     b("सबटाइटल", "SRT, YouTube पर अलग से लगाने के लिए।", async () => { if (await voices()) save(new Blob(["\ufeff" + subtitles()], {type:"text/plain"}), fileName("srt")); }),
     b("कहानी का टेक्स्ट", "TXT फ़ाइल।", () => save(new Blob([Story.stringify(items)], {type:"text/plain"}), fileName("txt"))), b("टेक्स्ट कॉपी करो", "कहीं भी पेस्ट करने के लिए।", async () => { toast(await copyText(Story.stringify(items)) ? "कॉपी हो गया।" : "ब्राउज़र ने कॉपी नहीं करने दिया।"); }),
@@ -390,6 +393,7 @@ function help(){ panel("मदद और शॉर्टकट", [el("table", {}
 const full = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().catch(() => say("पूरी स्क्रीन नहीं खुली।", true));
 document.addEventListener("fullscreenchange", () => { const on = !!document.fullscreenElement; $("full").replaceChildren(icon(on ? "small" : "full"), el("span", {textContent:on ? "छोटी स्क्रीन" : "पूरी स्क्रीन"})); });
 addEventListener("keydown", e => {
+  if (!$("charpage").hidden) return; // किरदार वाला फ़ॉर्म खुला हो तो वीडियो के शॉर्टकट बंद
   if ($("app").hidden || $("panel").open) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox", ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const line = e.target.closest && e.target.closest("#rows li"), i = line ? +line.dataset.i : active, go = f => { e.preventDefault(); f(); };
@@ -401,15 +405,20 @@ addEventListener("keydown", e => {
   if (ctrl && k === "d" && line) return go(() => duplicate(i));
   if (e.altKey && line && (k === "arrowup" || k === "arrowdown")) return go(() => move(i, k === "arrowup" ? -1 : 1));
   if (typing || ctrl || e.altKey) return;
-  if (k === " " && e.target.tagName !== "BUTTON") go(play);
+  if (k === " " && e.target.tagName !== "BUTTON") go(() => { showVideo(); play(); });
   else if (k === "arrowleft" || k === "arrowright") go(() => seek(now + (k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 1 / 30 : 1)));
   else if (k === "home") go(() => seek(0)); else if (k === "end") go(() => seek(T.total));
-  else if (k === "f") go(full); else if (k === "?") go(help); else if (k === "escape" && !$("sub").hidden) go(() => closeSub());
+  else if (k === "f") go(() => { showVideo(); full(); }); else if (k === "?") go(help); else if (k === "escape" && !$("sub").hidden) go(() => closeSub());
 });
 function view(v){
   const t = v === "text"; if (t !== $("textbox").hidden) return;
   $("textbox").hidden = !t; $("rowsbox").hidden = t; $("m-rows").setAttribute("aria-pressed", !t); $("m-text").setAttribute("aria-pressed", t);
   if (t){ $("story").value = Story.stringify(items); $("story").focus(); } else rows();
+}
+// किरदार सेव, हटा या उसका नाम बदला
+function charactersChanged(rename){
+  if (rename){ const [a, b] = rename; for (const it of items){ if (it.who === a) it.who = b; if (it.names) it.names = it.names.map(n => n === a ? b : n); } }
+  tray.sig = ""; refresh(); if (tabNow === "cast") cards();
 }
 function boot(){
   $("app").hidden = false;
@@ -429,10 +438,10 @@ function boot(){
   $("title").oninput = e => { stories.find(x => x.id === sid).name = e.target.value.trim() || "बिना नाम"; saveStories(); };
   $("seek").oninput = e => { halt(); now = e.target.value / 1000 * T.total; draw(); }; $("play").onclick = play; $("make").onclick = make; $("full").onclick = full; $("stage").ondblclick = full; $("stage").onclick = e => { if (e.detail === 1) play(); };
   $("loop").onclick = () => { set.loop = !set.loop; store(); ui(); }; $("tlbtn").onclick = () => { set.tl = !set.tl; store(); ui(); };
-  Assets.onready = () => { faces.clear(); tray.sig = ""; if (mode === "idle" && T){ draw(); rows(); } };
+  Assets.onready = () => { CharacterPage.repaint(); faces.clear(); tray.sig = ""; if (mode === "idle" && T){ draw(); rows(); } };
   addEventListener("storage", e => { // किरदार दूसरे टैब में बदला
-    if (e.key === "stickman-rename" && e.newValue){ const [a, b] = JSON.parse(e.newValue); for (const it of items){ if (it.who === a) it.who = b; if (it.names) it.names = it.names.map(n => n === a ? b : n); } }
-    if (e.key === "stickman-library" || e.key === "stickman-rename"){ CharacterEngine.reload(); refresh(); if (tabNow === "cast") cards(); }
+    if (e.key === "stickman-rename" && e.newValue) CharacterEngine.reload(), charactersChanged(JSON.parse(e.newValue));
+    if (e.key === "stickman-library"){ CharacterEngine.reload(); charactersChanged(); }
   });
   addEventListener("dragover", e => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); }); addEventListener("drop", e => { if (e.dataTransfer?.files.length){ e.preventDefault(); importFile(e.dataTransfer.files[0]); } });
   addEventListener("resize", () => document.querySelectorAll(".say").forEach(grow));
@@ -441,5 +450,4 @@ function boot(){
   openStory(stories.find(s => s.id === keep("stickman-current")) || stories[0]); tab("story");
   if (document.fonts) Promise.all(["400 24px Kalam", "700 24px Kalam", '700 24px "Baloo 2"', "700 24px Mukta"].map(w => document.fonts.load(w, "राजू"))).then(() => mode === "idle" && draw()).catch(() => {});
 }
-const HASH = location.hash.match(/^#character=(.*)$/s);
-if (HASH) CharacterPage.start(HASH[1]); else boot();
+boot();

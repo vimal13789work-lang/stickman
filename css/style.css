@@ -50,10 +50,13 @@ html.dark .switch input:checked{background:#5b5530}
 .rail button:hover{background:#2a2f3a;color:#fff}
 .rail [aria-pressed=true],.rail [aria-pressed=true]:hover{background:var(--mark);color:#15181f;font-weight:700}
 .side{grid-area:side;background:var(--paper);border-right:1px solid var(--line);min-height:0}
-.tab{height:100%;overflow-y:auto;padding:12px 16px 24px}
+/* वीडियो सिर्फ़ अपने हिस्से में दिखता है; बाकी हिस्से पूरी चौड़ाई लेते हैं */
+#app:not(.video)>.view,#app.video>.side{display:none}
+#app>.side,#app>.view{grid-area:2/2/3/4;border-right:0}
+.tab{height:100%;overflow-y:auto;padding:12px max(16px,calc((100% - 920px)/2)) 24px}
 .busy .side,.busy .rail{opacity:.5}
 
-#tab-story{display:flex;flex-direction:column;overflow:hidden;padding:12px 0 8px;gap:8px}
+#tab-story{display:flex;flex-direction:column;overflow:hidden;padding:12px max(0px,calc((100% - 920px)/2)) 8px;gap:8px}
 #tab-story>*{margin-inline:16px}
 .starts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .starts button{font-size:14px;line-height:1.25;padding:6px;min-height:46px;background:var(--wash);border-color:transparent}
@@ -103,8 +106,8 @@ details.more{margin-top:8px}summary{cursor:pointer;font-weight:500;min-height:32
 .add{display:flex;gap:8px}.add button{flex:1;padding:4px 8px}
 #warn{color:var(--red);font-size:15px}#warn button{color:var(--ink);margin:4px 6px 0 0;min-height:34px}
 
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
-.tiles.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(108px,22%),1fr));gap:8px;margin:8px 0}
+.tiles.wide{grid-template-columns:repeat(auto-fill,minmax(min(190px,45%),1fr))}
 .tile{flex-direction:column;gap:2px;padding:5px;min-height:0;height:auto;line-height:1.25;font-size:14px;background:var(--wash);border-color:transparent;justify-content:flex-start;overflow-wrap:anywhere}
 .tile canvas,.tile img{width:100%;display:block;border-radius:6px;background:#fff}
 .tile span:last-child{padding:2px 0}
@@ -112,13 +115,13 @@ details.more{margin-top:8px}summary{cursor:pointer;font-weight:500;min-height:32
 .none{width:100%;aspect-ratio:1;border-radius:6px;background:linear-gradient(to top right,transparent 48.5%,var(--line) 48.5% 51.5%,transparent 51.5%),var(--paper)}
 .shape{border:3px solid currentColor;border-radius:5px;margin:8px auto;height:38px}.shape.wide{width:56px;height:32px;margin:11px auto}.shape.tall{width:24px;height:42px;margin:6px auto}.shape.square{width:38px}.shape.post{width:32px;height:40px;margin:7px auto}
 #sub>input{width:100%;margin:8px 0}
-#sub .tiles:has(canvas[width="220"]),#sub .tiles:has(canvas[width="200"]){grid-template-columns:repeat(2,minmax(0,1fr))}#sub .tiles:has(canvas[width="220"]) .none,#sub .tiles:has(canvas[width="200"]) .none{aspect-ratio:16/9}
+#sub .tiles:has(canvas[width="220"]),#sub .tiles:has(canvas[width="200"]){grid-template-columns:repeat(auto-fill,minmax(min(190px,45%),1fr))}#sub .tiles:has(canvas[width="220"]) .none,#sub .tiles:has(canvas[width="200"]) .none{aspect-ratio:16/9}
 .list>div{display:flex;gap:6px;align-items:center}.pickrow{flex:1;justify-content:flex-start;border-color:transparent;margin:2px 0}.pickrow[aria-pressed=true]{background:var(--mark);color:#15181f;font-weight:700}
 .prompt{height:130px;font-size:14px;line-height:1.45;background:var(--wash);border-color:transparent}
 .ai{border:1.5px solid var(--line);border-radius:14px;padding:6px 14px 12px;margin:12px 0}.ai.on{border-color:var(--mark);background:var(--mark-soft)}
 .ai h3{margin:0}.keyrow{display:flex;gap:8px;margin-top:8px}.keyrow input{flex:1;min-width:0}.keyrow button{flex:none}.ai .bad:empty,.writing:empty{display:none}.writing{font-weight:500}
 #find{width:100%;margin:8px 0}
-#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(130px,30%),1fr));gap:10px}
 .card{width:100%;flex-direction:column;gap:0;padding:4px;background:var(--wash);border-color:transparent;height:auto;font-weight:700;line-height:1.3;border-radius:var(--r) var(--r) 0 0}
 .card canvas{width:100%;display:block;background:#fff;border-radius:7px}
 .small{width:100%;min-height:34px;font-size:14px;padding:2px 4px;border-radius:0 0 var(--r) var(--r);border-color:transparent;background:var(--wash);border-top-color:var(--line)}
@@ -156,10 +159,12 @@ progress{appearance:none;width:100%;height:14px;margin:8px 0;border:0;border-rad
 .ghost{position:fixed;width:64px;pointer-events:none;z-index:30;border:2px solid var(--ink);border-radius:12px;background:#fff;color:#15181f;padding:3px;text-align:center}.ghost canvas{width:100%;display:block}
 body.dragging{cursor:grabbing;user-select:none}
 
-/* किरदार वाला पेज */
-#charpage{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);height:100dvh;background:var(--paper)}
+/* किरदार वाला फ़ॉर्म: पट्टी और ऊपर की लाइन दिखती रहती है */
+#app.making>.side,#app.making>.view{display:none}
+#charpage{grid-area:2/2/3/4;min-height:0;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--paper)}
 .me{padding:18px 22px;background:var(--mark);color:#15181f;overflow-y:auto;display:flex;flex-direction:column}
-.me .big{width:100%;flex:1;min-height:240px;object-fit:contain;background:#fff;border-radius:18px;padding:0}
+.me .big{width:100%;flex:1;min-height:200px;object-fit:contain;background:#fff;border-radius:18px;padding:0}
+.me .head{margin-bottom:8px}.me .head .ic{background:transparent!important}
 .me .f{color:#3d350f}.me input,.me select,.me button{background:#fff;color:#15181f;border-color:transparent}.me button:hover{border-color:#15181f!important}.me button.main{background:#15181f;color:#fff}.me button.main:hover:not(:disabled){background:#2f3542}
 .me .bad{color:#8c1610;font-weight:500}
 .roll{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.roll button{margin-bottom:10px;min-height:42px}.roll select{min-height:42px}
@@ -171,13 +176,13 @@ body.dragging{cursor:grabbing;user-select:none}
 .dot{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(21,24,31,.25);margin:4px}
 .cut{max-width:100%;border-radius:8px;cursor:crosshair;touch-action:none;margin:8px 0;display:block}
 
-@media(max-width:1180px){#app{grid-template-columns:72px 370px minmax(0,1fr)}.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.big span{display:none}.big{width:38px;padding:0}}
+@media(max-width:1180px){#app{grid-template-columns:72px 370px minmax(0,1fr)}.big span{display:none}.big{width:38px;padding:0}}
 @media(max-width:860px){
   #app{height:100dvh;grid-template:"bar" auto "view" auto "side" minmax(0,1fr) "rail" auto / minmax(0,1fr)}
   .bar{padding:6px 10px;flex-wrap:wrap}#title{flex:1;min-width:0;width:auto}#status{order:9;flex-basis:100%;text-align:left;padding:0 4px}#status:empty{display:none}#make{font-size:16px;padding:4px 14px}
-  .view{padding:0}.player{border-radius:0;flex:none}.stage{height:min(56.25vw,38vh);flex:none}.tl{display:none}
-  .rail{flex-direction:row;padding:5px 6px;gap:4px}.rail button{flex:1;min-height:52px;font-size:13px;padding:5px 0}.side{border:0}
-  #charpage{display:block;height:auto}.me .big{height:300px;flex:none}.make{overflow:visible;padding:0 14px 60px}
+  #app>.side,#app>.view{grid-area:2/1/4/2}.view{padding:0}.player{border-radius:0}.tl{display:none}
+  .rail{flex-direction:row;padding:5px 6px;gap:4px}.rail button{flex:1;min-width:0;min-height:52px;font-size:12px;padding:5px 0}.side{border:0}
+  #charpage{grid-area:2/1/4/2;display:block;overflow-y:auto}.me{overflow:visible}.me .big{height:300px;flex:none}.make{overflow:visible;padding:0 14px 60px}
   .starts button span{font-size:13px}.ex{grid-template-columns:1fr;gap:2px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

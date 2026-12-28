@@ -54,7 +54,7 @@ function lanes(){
         for (let i = 0; i < n; i++){ const h = Math.max(.6, e[Math.floor(i / n * e.length)] * 9); p += `M${(off + i / n * w).toFixed(2)} ${(10 - h).toFixed(1)}h${(w / n * .6).toFixed(2)}v${(h * 2).toFixed(1)}h-${(w / n * .6).toFixed(2)}z`; }
         d.innerHTML = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${p}"/></svg>`;
       }
-      d.onclick = () => { if (mode === "rec") return; halt(); now = b.t0 + Math.min(.5, b.dur / 2); draw(); tab("story"); selectRow(b.index); };
+      d.onclick = () => { if (mode === "rec") return; halt(); now = b.t0 + Math.min(.5, b.dur / 2); draw(); }; d.ondblclick = () => { tab("story"); selectRow(b.index); };
       lane.append(d);
     }
     box.append(el("div", {className:"lane"}, el("b", {textContent:name, title:name}), lane));
@@ -156,10 +156,11 @@ async function play(){
 // चुना हुआ एक्शन या असर तुरंत दिखे: बिना आवाज़ के सिर्फ़ वही लाइन
 function peek(i){
   halt(); if (mode !== "idle") return; const b = T.beats.find(x => x.index >= i); if (!b) return;
+  if (tabNow !== "video"){ now = b.t0 + Math.min(.7, b.dur * .5); return draw(); }
   now = b.t0; stopAt = b.t0 + b.dur - .02; begin("play", true);
 }
 async function playFrom(i, single){
-  halt(); if (mode !== "idle") return; AudioEngine.unlock();
+  halt(); if (mode !== "idle") return; AudioEngine.unlock(); showVideo();
   if (!await voices(single ? items[i] : null)) return;
   const b = T.beats.find(x => x.index >= i); if (!b) return;
   now = b.t0; stopAt = single ? b.t0 + b.dur - .02 : null; begin("play");
@@ -223,7 +224,7 @@ addEventListener("beforeunload", e => { if (mode === "movie") e.preventDefault()
 function make(){
   if (mode === "movie") return cancelMovie();
   if (mode !== "idle" && mode !== "play") return makeOld();
-  halt(); AudioEngine.unlock(); return MovieEngine.supported() ? makeMovie() : makeOld();
+  halt(); AudioEngine.unlock(); showVideo(); return MovieEngine.supported() ? makeMovie() : makeOld();
 }
 async function makeOld(){
   if (mode === "voice"){ job++; AudioEngine.cancel(); mode = "idle"; build(true); say("रद्द कर दिया।"); return; }

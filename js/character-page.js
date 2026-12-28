@@ -1,9 +1,13 @@
 "use strict";
-/* किरदार बनाने का पेज: नए टैब में खुलता है (#character=...). चुनने के लिए ड्रॉपडाउन की जगह तस्वीरें। */
+/* किरदार बनाने का फ़ॉर्म: इसी पेज के अंदर, बाईं पट्टी के बगल में खुलता है। चुनने के लिए ड्रॉपडाउन की जगह तस्वीरें। */
 const CharacterPage = (() => {
-  const url = q => location.href.split("#")[0] + "#character=" + q;
-  // नया टैब न खुले (जैसे ब्राउज़र रोक दे) तो इसी टैब में
-  const open = (id, name) => { const u = url(id ? "id:" + encodeURIComponent(id) : "new:" + encodeURIComponent(name || "")); if (!window.open(u, "_blank")){ location.href = u; location.reload(); } };
+  let now = null; // खुला हुआ फ़ॉर्म: {L, saved, from, dirty(), paint}
+  const open = (id, name) => { CharacterEngine.reload(); const c = id && CharacterEngine.list().find(x => x.id === id); start(c ? {...c} : {...CharacterEngine.randomOf("man"), name:name || "", id:undefined}, c ? c.name : null); };
+  const hide = () => { $("app").classList.remove("making"); $("charpage").hidden = true; $("charpage").replaceChildren(); now = null; };
+  const back = () => { const {from} = now; leave(); tab(from); };
+  // बिना सेव किए निकलो, तो काम खोता नहीं: "वापस लाओ" से फ़ॉर्म वैसा ही खुल जाता है
+  function leave(){ if (!now) return; const {L, saved, from, dirty} = now, lost = dirty(); hide(); if (lost) toast("किरदार सेव नहीं किया था।", () => { start(L, saved, true); now.from = from; }); }
+  addEventListener("beforeunload", e => { if (now && now.dirty()) e.preventDefault(); });
   const GROUPS = [
     ["head", "सिर", [["head", "सिर कैसा हो", "bust"], ["skin", "चेहरे का रंग", "color"]]],
     ["hair", "बाल", [["hair", "बाल", "bust"], ["hairColor", "बालों का रंग", "color"]]],
@@ -13,25 +17,22 @@ const CharacterPage = (() => {
     ["body", "शरीर", [["size", "कद", "full"], ["body", "बनावट", "full"], ["ink", "लाइन का रंग", "color"]]],
     ["held", "हाथ में", [["held", "हाथ में", "full"]]],
   ];
-  function start(q){
-    const root = $("charpage"), [kind, raw] = q.split(/:(.*)/s), arg = decodeURIComponent(raw || ""), found = kind === "id" && CharacterEngine.list().find(c => c.id === arg);
-    root.hidden = false; document.documentElement.classList.toggle("dark", !!load("stickman-settings", {}).dark);
-    let L = CharacterEngine.complete(found ? {...found} : {...CharacterEngine.randomOf("man"), name:kind === "new" ? arg : "", id:undefined}), saved = found ? found.name : null, dirty = !found, thumbs = [];
-    document.title = (saved || "नया किरदार") + " | स्टिकमैन";
+  function start(look, saved, dirty = false){
+    const root = $("charpage"), from = tabNow, thumbs = []; halt(); tab("cast"); // पट्टी में "किरदार" चुना दिखे
+    const L = CharacterEngine.complete(look);
+    now = {L, saved, from, dirty:() => dirty, paint:() => paint()}; root.hidden = false; $("app").classList.add("making");
     const big = el("canvas", {width:520, height:720, className:"big"}), err = el("p", {className:"bad", role:"alert"}), name = el("input", {type:"text", value:L.name || "", maxLength:20, placeholder:"जैसे: राजू", oninput:() => { L.name = name.value; err.textContent = ""; dirty = true; }});
     const type = el("select", {}, ...CharacterEngine.TYPES.map(([v, t]) => el("option", {value:v, textContent:t})));
     const change = patch => { Object.assign(L, patch); dirty = true; paint(); };
     const roll = () => { const {name:_, id:__, ...o} = CharacterEngine.randomOf(type.value); change(o); voice(); };
     const saveBtn = el("button", {className:"main", textContent:"सेव करो", onclick:() => {
       L.name = Story.nfc(name.value).trim(); const e = CharacterEngine.nameError(L.name, L.id); if (e){ err.textContent = e; name.focus(); return; }
-      CharacterEngine.reload();
       if (!CharacterEngine.put(L)){ err.textContent = "ब्राउज़र में जगह भर गई, सेव नहीं हुआ। फ़ोटो वाला कोई पुराना किरदार हटाकर फिर कोशिश करो।"; return; }
-      if (saved && saved !== L.name) keep("stickman-rename", JSON.stringify([saved, L.name, Date.now()]));
-      saved = L.name; dirty = false; document.title = saved + " | स्टिकमैन"; delBtn.hidden = false; toast(`${saved} सेव हो गया। अब कहानी वाले टैब में दिखेगा।`);
+      const was = saved && saved !== L.name ? [saved, L.name] : null; if (was) keep("stickman-rename", JSON.stringify([...was, Date.now()]));
+      dirty = false; back(); charactersChanged(was); toast(`${L.name} सेव हो गया।`);
     }});
-    const delBtn = el("button", {textContent:"हटाओ", hidden:!found, onclick:() => { const back = CharacterEngine.remove(L.id), was = saved; delBtn.hidden = true; saved = null; dirty = false; toast(`${was} को हटा दिया।`, () => { back(); saved = was; delBtn.hidden = false; }); }});
-    const closeBtn = el("button", {textContent:"बंद करो", onclick:() => { if (dirty && !confirmClose()) return; window.close(); setTimeout(() => { location.href = location.href.split("#")[0]; }, 200); }});
-    let asked = false; const confirmClose = () => { if (asked) return true; asked = true; err.textContent = "बदलाव सेव नहीं हुए। छोड़ने के लिए \"बंद करो\" फिर से दबाओ।"; return false; };
+    const delBtn = el("button", {textContent:"हटाओ", hidden:saved === null, onclick:() => { const undo = CharacterEngine.remove(L.id); dirty = false; back(); charactersChanged(); toast(`${saved} को हटा दिया।`, () => { undo(); charactersChanged(); }); }});
+    const backBtn = el("button", {className:"ic", title:"वापस", onclick:() => back()}, icon("back")); backBtn.setAttribute("aria-label", "वापस");
 
     const pick = (k, mode, list) => {
       const g = el("div", {className:"tiles " + mode});
@@ -91,11 +92,9 @@ const CharacterPage = (() => {
     }
     const vs = el("section", {id:"g-voice"}, el("h2", {textContent:"आवाज़"}), voiceBox); list.append(vs); jump.append(el("button", {textContent:"आवाज़", onclick:() => vs.scrollIntoView({behavior:"smooth"})}));
     let due = 0; function paint(){ cancelAnimationFrame(due); due = requestAnimationFrame(() => { thumbs.forEach(f => f()); root.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(L[b.dataset.k]).toLowerCase() === b.dataset.v.toLowerCase() && !(b.dataset.k === "head" && L.photo))); }); }
-    Assets.onready = paint;
-    root.replaceChildren(el("div", {className:"me"}, big, el("label", {className:"f"}, "नाम", name), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), err, el("div", {className:"chips"}, saveBtn, delBtn, closeBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
+    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
     photoUI(); voice(); paint(); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
-    addEventListener("beforeunload", e => { if (dirty && saved !== null) e.preventDefault(); });
-    if (!found) name.focus();
+    if (saved === null) name.focus();
   }
-  return {open, start};
+  return {open, leave, repaint:() => { if (now) now.paint(); }};
 })();
