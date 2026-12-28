@@ -58,8 +58,8 @@ html.dark .switch input:checked{background:#5b5530}
 
 #tab-story{display:flex;flex-direction:column;overflow:hidden;padding:12px max(0px,calc((100% - 920px)/2)) 8px;gap:8px}
 #tab-story>*{margin-inline:16px}
-.starts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.starts button{font-size:14px;line-height:1.25;padding:6px;min-height:46px;background:var(--wash);border-color:transparent}
+.starts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.starts button{font-size:14px;line-height:1.25;padding:5px;min-height:40px;background:var(--wash);border-color:transparent}
 #rowsbox,#textbox{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 #story{flex:1;font-size:17px;line-height:1.7;resize:none}
 #rowsbox{margin-inline:0!important}#rowsbox>*{margin-inline:16px}
@@ -183,6 +183,9 @@ body.dragging{cursor:grabbing;user-select:none}
   #app>.side,#app>.view{grid-area:2/1/4/2}.view{padding:0}.player{border-radius:0}.tl{display:none}
   .rail{flex-direction:row;padding:5px 6px;gap:4px}.rail button{flex:1;min-width:0;min-height:52px;font-size:12px;padding:5px 0}.side{border:0}
   #charpage{grid-area:2/1/4/2;display:block;overflow-y:auto}.me{overflow:visible}.me .big{height:300px;flex:none}.make{overflow:visible;padding:0 14px 60px}
-  .starts button span{font-size:13px}.ex{grid-template-columns:1fr;gap:2px}
+  .starts{grid-template-columns:repeat(2,1fr)}.starts button span{font-size:13px}.ex{grid-template-columns:1fr;gap:2px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+audio{width:100%;height:42px;margin:6px 0}
+label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:10px;font-size:16px;color:var(--ink)}

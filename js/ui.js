@@ -178,7 +178,8 @@ function tray(){
 }
 function addLine(who, at = active >= 0 && active < items.length ? active + 1 : items.length){ view("rows"); items.splice(at, 0, {type:"line", who, say:"", action:""}); active = -1; change(at); }
 const GUESS = [["namaste", /नमस्ते|प्रणाम|राम राम/], ["laugh", /हा\s*हा|ही\s*ही|मज़ाक/], ["clap", /वाह|शाबाश|बधाई|मुबारक/], ["cry", /रोना|दुख|मर गया|माफ़ कर/], ["surprise", /अरे|हे भगवान|क्या\s*[!?]|बाप रे/], ["scared", /बचाओ|डर|भूत/], ["angry", /चुप|गुस्सा|निकल जा|बदतमीज़/], ["phone", /हेलो|हैलो|फ़ोन|फोन/], ["dance", /नाच|पार्टी/], ["wave", /बाय|अलविदा|फिर मिलेंगे/], ["think", /सोच|शायद|पता नहीं/], ["run", /भाग|दौड़/], ["yes", /^(हाँ|जी हाँ|ठीक है)/], ["no", /^(नहीं|ना)(\s|,|।|$)/], ["shrug", /\?\s*$/], ["point", /वो देख|वहाँ|तुम|इधर/]];
-function autoActions(){ let n = 0; for (const it of items) if (it.type === "line" && it.who && !it.action){ const g = GUESS.find(x => new RegExp(x[1].source.normalize("NFC")).test(Story.nfc(it.say))); if (g){ it.action = g[0]; n++; } } refresh(); toast(n ? `${n} लाइनों में एक्शन डाल दिए।` : "ऐसी कोई लाइन नहीं मिली जिसमें एक्शन डाला जा सके।", n ? undo : null); }
+function guessActions(list){ let n = 0; for (const it of list) if (it.type === "line" && it.who && !it.action){ const g = GUESS.find(x => new RegExp(x[1].source.normalize("NFC")).test(Story.nfc(it.say))); if (g){ it.action = g[0]; n++; } } return n; }
+function autoActions(){ const n = guessActions(items); refresh(); toast(n ? `${n} लाइनों में एक्शन डाल दिए।` : "ऐसी कोई लाइन नहीं मिली जिसमें एक्शन डाला जा सके।", n ? undo : null); }
 
 /* किरदार को लाइन या चित्र पर छोड़ना, और लाइन को ऊपर-नीचे खिसकाना */
 function drag(e, what, pic){
@@ -387,6 +388,57 @@ function promptPanel(){
   show();
 }
 
+/* ---------- ऑडियो से कहानी ---------- */
+const heard = {file:null, script:true, people:2, size:null, text:""};
+const speaksText = b => b.type === "line" && !b.mute && /[\p{L}\p{N}]/u.test(b.say);
+function audioPanel(){
+  const err = el("p", {className:"bad", role:"alert"}), body = el("div"), size = () => heard.size || "small";
+  const paint = () => {
+    const chipsOf = (list, v, f) => { const c = el("div", {className:"chips"}); for (const [k, t] of list){ const b = el("button", {textContent:t, onclick:() => { f(k); paint(); }}); b.setAttribute("aria-pressed", k === v); c.append(b); } return c; };
+    const parts = [h3("1. ऑडियो"), el("div", {className:"chips"}, el("button", {className:heard.file ? "" : "main", onclick:async () => { const f = await choose("audio/*,video/mp4"); if (f){ heard.file = f; heard.url && URL.revokeObjectURL(heard.url); heard.url = URL.createObjectURL(f); paint(); } }}, icon("mic"), heard.file ? "दूसरी फ़ाइल चुनो" : "ऑडियो फ़ाइल चुनो"))];
+    if (heard.file) parts.push(el("p", {textContent:heard.file.name}), el("audio", {controls:true, src:heard.url}));
+    parts.push(h3("2. किसने क्या बोला"), chipsOf([[true, "मेरे पास स्क्रिप्ट है"], [false, "स्क्रिप्ट नहीं है"]], heard.script, v => { heard.script = v; }));
+    if (heard.script){ const has = items.some(speaksText), t = el("textarea", {rows:6, value:heard.text, spellcheck:false, placeholder:"राजू: नमस्ते मोहित!\nमोहित: अरे राजू, कैसे हो?", oninput:() => { heard.text = t.value; }}); parts.push(el("label", {className:"f"}, has ? "स्क्रिप्ट पेस्ट करो। खाली छोड़ोगे तो अभी खुली कहानी ली जाएगी।" : "स्क्रिप्ट पेस्ट करो", t), el("p", {className:"hint", textContent:"ऐप सुनकर हर लाइन को सही जगह से मिलाएगा। थोड़े बहुत शब्द अलग हों तो भी चलेगा।"})); }
+    else parts.push(el("div", {className:"line"}, "कितने लोग बोल रहे हैं", chipsOf([1, 2, 3, 4, 5].map(n => [n, String(n)]), heard.people, v => { heard.people = v; })), el("p", {className:"hint", textContent:"ऐप बोली हुई बात खुद लिखेगा और आवाज़ें अलग करने की कोशिश करेगा। शब्दों और बोलने वाले में गलती हो सकती है, बाद में लाइन पर बदल सकते हो। स्क्रिप्ट हो तो नतीजा कहीं बेहतर आता है।"}));
+    parts.push(el("div", {className:"line"}, "सुनने की क्वालिटी", chipsOf([["small", "अच्छी, 250 MB"], ["base", "हल्की, 80 MB"]], size(), v => { heard.size = v; })), el("p", {className:"hint", textContent:"अच्छी वाली लाइनें ज़्यादा सही जगह बैठाती है, हल्की वाली जल्दी चलती है। मॉडल बस पहली बार डाउनलोड होता है। ऑडियो इसी कंप्यूटर पर रहता है, कहीं अपलोड नहीं होता। एक बार में 60 मिनट तक।"}), err, el("div", {className:"chips"}, el("button", {className:"main", textContent:"सुनकर कहानी बनाओ", disabled:!heard.file, onclick:go})));
+    body.replaceChildren(...parts);
+  };
+  async function go(){
+    err.textContent = ""; let list = null;
+    if (heard.script){ list = heard.text.trim() ? Story.parse(heard.text) : copy(items); if (!list.some(speaksText)){ err.textContent = "स्क्रिप्ट में कोई डायलॉग नहीं है। हर लाइन ऐसे लिखो: राजू: नमस्ते!"; return; } }
+    let off = false; const bar = el("progress", {max:1, value:0}), note = el("p", {textContent:"ऑडियो खुल रहा है…"}); subBack = () => { off = true; ListenEngine.stop(); rows(); };
+    body.replaceChildren(h3("काम चल रहा है"), note, bar, el("p", {className:"hint", textContent:"इस दौरान ये पन्ना खुला रखो।"}), el("div", {className:"chips"}, el("button", {textContent:"रद्द करो", onclick:() => { off = true; ListenEngine.stop(); paint(); }})));
+    const on = (f, t) => { if (!off){ bar.value = f; note.textContent = t; } };
+    try {
+      const a = await ListenEngine.open(heard.file); if (off) return;
+      const segs = await ListenEngine.hear(a, size(), on); if (off) return; on(.9, "लाइनें मिलाई जा रही हैं…");
+      if (list){
+        const lines = list.filter(speaksText), got = await ListenEngine.align(a, segs, lines); let none = 0, guess = 0;
+        for (let i = 0; i < lines.length; i++){
+          const g = got[i], l = lines[i]; for (const k of ["rec", "rate", "vol", "pause"]) delete l[k];
+          if (g.span){ l.rec = await Assets.add(ListenEngine.cut(a, g.span)); if (g.guessed) guess++; } else none++;
+          if (i % 5 === 0) on(.92 + .08 * i / lines.length, `टुकड़े कट रहे हैं: ${i + 1} / ${lines.length}`); if (off) return;
+        }
+        done(list, `${lines.length - none} लाइनों पर आपका ऑडियो लग गया।` + (ListenEngine.api.sure < .35 ? " पर ऑडियो और स्क्रिप्ट कम मिले, इसलिए सब लाइनें सुनकर देख लो।" : "") + (guess ? ` ${guess} लाइनें अंदाज़े से मिलाई हैं, उन्हें सुनकर देख लेना।` : "") + (none ? ` ${none} लाइनें ऑडियो में नहीं मिलीं, वो ऐप की आवाज़ में बोलेंगी।` : ""));
+      } else {
+        const u = ListenEngine.units(a, segs); if (!u.length) throw new Error("इस ऑडियो में साफ़ बोली हुई बात नहीं मिली।");
+        who(a, u, ListenEngine.voices(a, u, heard.people));
+      }
+    } catch (e){ if (off || e.message === "cancel") return; console.error(e); paint(); err.textContent = /[\u0900-\u097f]/.test(e.message) ? e.message : "ऑडियो सुनते समय दिक्कत आई। फिर से कोशिश करो, या हल्की क्वालिटी चुनो।"; }
+  }
+  function who(a, u, v){
+    subBack = () => rows(); const all = CharacterEngine.list().map(c => c.name), pool = {true:["मीना", "प्रिया", "गुड़िया", "दादी"], false:["राजू", "मोहित", "श्याम", "चाचा", "दादाजी"]}, used = [];
+    const names = v.groups.map(g => { const n = [...pool[g.high], ...all].find(x => all.includes(x) && !used.includes(x)) || ""; used.push(n); return n; });
+    const list = el("div", {className:"list"}, ...v.groups.map((g, i) => el("div", {}, el("button", {className:"ic", title:"ये आवाज़ सुनो", onclick:async () => { AudioEngine.unlock(); AudioEngine.preview(await AudioEngine.decode(ListenEngine.cut(a, g.sample))); }}, icon("play")), el("label", {className:"f pickrow"}, `आवाज़ ${i + 1}, ${g.count} बार`, el("select", {onchange:e => { names[i] = e.target.value; }}, el("option", {value:"", textContent:"कहानी सुनाने वाला"}), ...all.map(n => el("option", {value:n, textContent:n, selected:n === names[i]})))))));
+    body.replaceChildren(h3("कौन सी आवाज़ किसकी है"), el("p", {className:"hint", textContent:"बटन दबाकर आवाज़ सुनो और किरदार चुनो।"}), list, el("div", {className:"chips"}, el("button", {className:"main", textContent:"कहानी बनाओ", onclick:async e => { e.target.disabled = true; const out = []; for (const x of ListenEngine.join(u, v.of)) out.push({type:"line", who:names[x.of], say:x.text, action:"", rec:await Assets.add(ListenEngine.cut(a, x.span))}); done(out, `${out.length} लाइनें बन गईं। शब्द और बोलने वाले एक बार देख लेना।`); }})));
+  }
+  function done(list, msg){
+    guessActions(list); if (!list.some(i => i.type === "scene")) list.unshift({type:"scene", scene:"park"}); if (!set.sound){ set.sound = true; store(); }
+    newStory(heard.file.name.replace(/\.[^.]+$/, "").slice(0, 40), list); heard.text = ""; view("rows"); subBack = null; tab("story"); toast(msg); say(msg);
+  }
+  sub("ऑडियो से बनाओ", [body], () => rows()); paint();
+}
+
 /* ---------- मदद, शॉर्टकट और बटन ---------- */
 const KEYS = [["Space", "चलाओ या रोको"], ["← →", "एक सेकंड आगे पीछे"], ["Shift + ← →", "एक फ़्रेम आगे पीछे"], ["Home, End", "शुरू या आख़िर में जाओ"], ["F", "पूरी स्क्रीन"], ["Ctrl + Z, Ctrl + Y", "बदलाव हटाओ या वापस लाओ"], ["Ctrl + S", "कहानी की फ़ाइल सेव करो"], ["Enter", "नई लाइन, सामने वाले किरदार की"], ["Ctrl + Enter", "इसी लाइन से चलाओ"], ["Ctrl + D", "लाइन की नकल"], ["Alt + ↑ ↓", "लाइन ऊपर नीचे करो"], ["खाली लाइन में Backspace", "लाइन हटाओ"]];
 function help(){ panel("मदद और शॉर्टकट", [el("table", {}, ...KEYS.map(([k, t]) => el("tr", {}, el("th", {textContent:k}), el("td", {textContent:t})))), el("p", {className:"hint", textContent:"किसी लाइन को दबाओ, तो उसके नीचे एक्शन, भाव, कैमरा, साउंड और असर के बटन खुलते हैं। \"और\" में रिकॉर्डिंग, रफ़्तार और वॉल्यूम है।"}), el("p", {className:"hint", textContent:"प्रियंवदा और प्रथम की आवाज़ का लाइसेंस कमाई वाले काम की इजाज़त नहीं देता। ऐसे वीडियो के लिए अपनी आवाज़ रिकॉर्ड करो। म्यूज़िक और साउंड इसी पेज पर बनते हैं।"})]); }
@@ -423,9 +475,9 @@ function charactersChanged(rename){
 function boot(){
   $("app").hidden = false;
   for (const [k, t] of TABS){ const b = el("button", {onclick:() => tab(k)}, icon(k === "ai" ? "ai2" : k), el("span", {textContent:t})); b.dataset.t = k; $("rail").append(b); }
-  for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
+  for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"], ["b-audio", "mic", "ऑडियो से बनाओ"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
   $("full").replaceChildren(icon("full"), el("span", {textContent:"पूरी स्क्रीन"}));
-  $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("b-ready").onclick = ready;
+  $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("b-ready").onclick = ready; $("b-audio").onclick = audioPanel;
   $("story").oninput = e => { // टेक्स्ट में रिकॉर्डिंग और फ़ोटो नहीं दिखतीं, इसलिए वही लाइन मिलने पर उन्हें वापस जोड़ते हैं
     const was = items.slice(); items = Story.parse(e.target.value);
     for (const it of items){ const m = it.type === "line" ? was.find(o => o.rec && o.who === it.who && o.say === it.say) : it.type === "scene" ? was.find(o => o.bg && o.type === "scene" && o.scene === it.scene) : null; if (m){ if (m.rec) it.rec = m.rec; if (m.bg) it.bg = m.bg; } }
