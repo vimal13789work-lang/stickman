@@ -392,7 +392,7 @@ function promptPanel(){
 const heard = {file:null, script:true, people:2, size:null, text:""};
 const speaksText = b => b.type === "line" && !b.mute && /[\p{L}\p{N}]/u.test(b.say);
 function audioPanel(){
-  const err = el("p", {className:"bad", role:"alert"}), body = el("div"), size = () => heard.size || "small";
+  const err = el("p", {className:"bad", role:"alert"}), body = el("div"), size = () => heard.script ? heard.size || "base" : "small";
   const paint = () => {
     const chipsOf = (list, v, f) => { const c = el("div", {className:"chips"}); for (const [k, t] of list){ const b = el("button", {textContent:t, onclick:() => { f(k); paint(); }}); b.setAttribute("aria-pressed", k === v); c.append(b); } return c; };
     const parts = [h3("1. ऑडियो"), el("div", {className:"chips"}, el("button", {className:heard.file ? "" : "main", onclick:async () => { const f = await choose("audio/*,video/mp4"); if (f){ heard.file = f; heard.url && URL.revokeObjectURL(heard.url); heard.url = URL.createObjectURL(f); paint(); } }}, icon("mic"), heard.file ? "दूसरी फ़ाइल चुनो" : "ऑडियो फ़ाइल चुनो"))];
@@ -400,7 +400,8 @@ function audioPanel(){
     parts.push(h3("2. किसने क्या बोला"), chipsOf([[true, "मेरे पास स्क्रिप्ट है"], [false, "स्क्रिप्ट नहीं है"]], heard.script, v => { heard.script = v; }));
     if (heard.script){ const has = items.some(speaksText), t = el("textarea", {rows:6, value:heard.text, spellcheck:false, placeholder:"राजू: नमस्ते मोहित!\nमोहित: अरे राजू, कैसे हो?", oninput:() => { heard.text = t.value; }}); parts.push(el("label", {className:"f"}, has ? "स्क्रिप्ट पेस्ट करो। खाली छोड़ोगे तो अभी खुली कहानी ली जाएगी।" : "स्क्रिप्ट पेस्ट करो", t), el("p", {className:"hint", textContent:"ऐप सुनकर हर लाइन को सही जगह से मिलाएगा। थोड़े बहुत शब्द अलग हों तो भी चलेगा।"})); }
     else parts.push(el("div", {className:"line"}, "कितने लोग बोल रहे हैं", chipsOf([1, 2, 3, 4, 5].map(n => [n, String(n)]), heard.people, v => { heard.people = v; })), el("p", {className:"hint", textContent:"ऐप बोली हुई बात खुद लिखेगा और आवाज़ें अलग करने की कोशिश करेगा। शब्दों और बोलने वाले में गलती हो सकती है, बाद में लाइन पर बदल सकते हो। स्क्रिप्ट हो तो नतीजा कहीं बेहतर आता है।"}));
-    parts.push(el("div", {className:"line"}, "सुनने की क्वालिटी", chipsOf([["small", "अच्छी, 250 MB"], ["base", "हल्की, 80 MB"]], size(), v => { heard.size = v; })), el("p", {className:"hint", textContent:"अच्छी वाली लाइनें ज़्यादा सही जगह बैठाती है, हल्की वाली जल्दी चलती है। मॉडल बस पहली बार डाउनलोड होता है। ऑडियो इसी कंप्यूटर पर रहता है, कहीं अपलोड नहीं होता। एक बार में 60 मिनट तक।"}), err, el("div", {className:"chips"}, el("button", {className:"main", textContent:"सुनकर कहानी बनाओ", disabled:!heard.file, onclick:go})));
+    if (heard.script) parts.push(el("div", {className:"line"}, "सुनने की क्वालिटी", chipsOf([["base", "हल्की, 80 MB"], ["small", "अच्छी, 250 MB"]], size(), v => { heard.size = v; })));
+    parts.push(el("p", {className:"hint", textContent:(heard.script ? "पहले हल्की चलाओ, वो करीब तीन गुना तेज़ है। लाइनें ठीक न बैठें तो अच्छी चुनो। मॉडल" : "250 MB का मॉडल") + " बस पहली बार डाउनलोड होता है। ऑडियो इसी कंप्यूटर पर रहता है, कहीं अपलोड नहीं होता। एक बार में 60 मिनट तक।"}), err, el("div", {className:"chips"}, el("button", {className:"main", textContent:"सुनकर कहानी बनाओ", disabled:!heard.file, onclick:go})));
     body.replaceChildren(...parts);
   };
   async function go(){
