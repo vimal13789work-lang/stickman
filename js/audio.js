@@ -15,7 +15,9 @@ const AudioEngine = (() => {
   /* ---- फ़ाइलें लाना ----
      हल्की आवाज़ें इसी प्रोजेक्ट के voices फ़ोल्डर से आती हैं, अच्छी वाली Piper के अपने पेज से। */
   const RAW = "https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/voices/";
-  const own = name => (/^http/.test(location.protocol) ? ["voices/" + name] : []).concat(RAW + name);
+  const SITE = "https://stickman.privacy360.online/voices/";
+  // पहले GitHub, वहाँ न मिले (जैसे रेपो प्राइवेट हो) तो अपनी साइट का voices फ़ोल्डर
+  const own = name => [RAW + name, (/^http/.test(location.protocol) ? "voices/" : SITE) + name];
   const PHON = {key:"voices/espeak-hi-en", size:508222, urls:own("espeak-hi-en.data.gz"), gz:true}, WASM = {key:PIPER + "piper_phonemize.wasm", size:.7e6, urls:[PIPER + "piper_phonemize.wasm"]};
   // हल्की क्वालिटी में दो ही आवाज़ें हैं; रोहन की जगह प्रथम बोलता है
   const real = (id, q) => q === "light" && id.includes("rohan") ? "hi_IN-pratham-medium" : id;
@@ -38,7 +40,8 @@ const AudioEngine = (() => {
         const rd = r.body.getReader(), parts = []; let got = 0;
         for (;;){ const {done, value} = await rd.read(); if (done) break; alive(); parts.push(value); got += value.length; onBytes(got); }
         let blob = new Blob(parts);
-        if (f.gz) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+        const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        if (f.gz && head[0] === 0x1f && head[1] === 0x8b) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
         await Assets.put(f.key, blob); return;
       } catch (e){ if (signal.aborted) throw e; throw ctl.stuck ? new Error(STUCK) : /[\u0900-\u097f]/.test(e.message) ? e : new Error("आवाज़ की फ़ाइल डाउनलोड नहीं हुई। इंटरनेट चेक करके फिर से बटन दबाओ।"); }
       finally { clearTimeout(timer); signal.removeEventListener("abort", stop); }
