@@ -27,8 +27,10 @@ const Assets = (() => {
     read(id).then(b => b && createImageBitmap(b)).then(i => { if (i){ images.set(id, i); api.onready(); } }).catch(() => {});
     return null;
   }
+  // मूवी बनाते समय चित्र पहले से तैयार चाहिए, नहीं तो शुरू के फ़्रेम खाली आएँगे
+  async function ready(id){ if (!id || images.get(id)) return; const b = await read(id); if (b) try { images.set(id, await createImageBitmap(b)); } catch {} }
   const toURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
   function fromURL(u){ const [h, d] = u.split(","), s = atob(d), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type:(h.match(/data:([^;]+)/) || [])[1] || ""}); }
-  const api = {get, put, keys, del, add, read, image, toURL, fromURL, onready(){}};
+  const api = {get, put, keys, del, add, read, image, ready, toURL, fromURL, onready(){}};
   return api;
 })();

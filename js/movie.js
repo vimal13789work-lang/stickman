@@ -128,7 +128,7 @@ const MovieEngine = (() => {
   }
 
   /* ---- पूरा काम ---- */
-  const keyOf = (part, i, n, set, looks, conf) => PREFIX + hash(JSON.stringify([VERSION, part.items, i === 0, i === n - 1, Object.fromEntries(Object.entries(set).filter(([k]) => !["loop", "dark"].includes(k))), looks, conf.video, conf.audio.codec]));
+  const keyOf = (part, i, n, set, looks, conf) => PREFIX + hash(JSON.stringify([VERSION, part.items, i === 0, i === n - 1, Object.fromEntries(Object.entries(set).filter(([k]) => !["loop", "dark", "tl", "v"].includes(k))), looks, conf.video, conf.audio.codec]));
   async function saved(key){
     const m = await Assets.get(key + ":meta"), b = m && await Assets.get(key); if (!b) return null;
     try { return {...JSON.parse(await m.text()), blob:b}; } catch { return null; }
@@ -157,6 +157,7 @@ const MovieEngine = (() => {
         const next = parts[i + 1] && parts[i + 1].items.find(b => b.type === "scene"), begins = parts[i + 1] && parts[i + 1].items[0] === next;
         Object.assign(T, {cont:i > 0, after:begins ? next : null, more:i < n - 1, bar:[bar, bar + share], song});
         const P = await AudioEngine.prepare(T, set);
+        await Promise.all([CharacterEngine.photosReady(T.cast), Assets.ready(set.logo), ...p.items.map(b => Assets.ready(b.bg))]);
         p.state = "draw"; p.note = ""; show();
         const r = await encode({T, P, set, conf, loud, signal, onFrame:(f, cv) => { p.frac = .5 + f * .5; o.on({parts, n, frame:cv}); }}); if (!r) return null;
         const cues = T.beats.filter(b => b.say).map(b => [b.t0 + Story.LEAD, b.t0 + Story.LEAD + b.talk, b.who, b.say]);

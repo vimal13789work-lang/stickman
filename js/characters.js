@@ -7,7 +7,7 @@ const CharacterEngine = (() => {
     body:   [["thin", "पतला"], ["normal", "सामान्य"], ["heavy", "मोटा"]],
     hair:   [["none", "बिना बाल"], ["spikes", "खड़े बाल"], ["short", "छोटे बाल"], ["curly", "घुंघराले"], ["pony", "चोटी"], ["long", "लंबे बाल"], ["bun", "जूड़ा"], ["sides", "गंजा, किनारे बाल"], ["mohawk", "मोहॉक"], ["braids", "दो चोटी"], ["afro", "फूले हुए"]],
     hairColor: [["#15181f", "काले"], ["#6b4226", "भूरे"], ["#a4abb3", "सफ़ेद"], ["#a8331c", "मेहंदी"], ["#c99a1e", "सुनहरे"]],
-    hat:    [["none", "कुछ नहीं"], ["cap", "कैप"], ["topi", "टोपी"], ["pagdi", "पगड़ी"], ["hat", "हैट"], ["police", "पुलिस टोपी"], ["crown", "मुकुट"], ["helmet", "हेलमेट"], ["party", "पार्टी टोपी"], ["chef", "शेफ़ टोपी"], ["grad", "डिग्री वाली टोपी"], ["phones", "हेडफ़ोन"], ["horns", "सींग"], ["ribbon", "रिबन"], ["santa", "सांता टोपी"]],
+    hat:    [["none", "कुछ नहीं"], ["cap", "कैप"], ["topi", "टोपी"], ["pagdi", "पगड़ी"], ["hat", "हैट"], ["police", "पुलिस टोपी"], ["crown", "मुकुट"], ["helmet", "हेलमेट"], ["party", "पार्टी टोपी"], ["chef", "शेफ़ टोपी"], ["grad", "डिग्री वाली टोपी"], ["phones", "हेडफ़ोन"], ["horns", "सींग"], ["ribbon", "रिबन"], ["santa", "सांता टोपी"], ["nurse", "नर्स की टोपी"]],
     glasses:[["none", "कुछ नहीं"], ["clear", "चश्मा"], ["dark", "काला चश्मा"], ["round", "गोल चश्मा"], ["bandit", "चोर वाला मास्क"], ["surgical", "डॉक्टर वाला मास्क"]],
     beard:  [["none", "कुछ नहीं"], ["mustache", "मूँछ"], ["beard", "दाढ़ी"], ["both", "दाढ़ी और मूँछ"]],
     outfit: [["none", "कुछ नहीं"], ["shirt", "शर्ट"], ["kurta", "कुर्ता"], ["frock", "फ्रॉक"], ["tie", "टाई"], ["gamcha", "गमछा"], ["cape", "केप"], ["saree", "साड़ी"], ["suit", "सूट"], ["coat", "डॉक्टर कोट"], ["jersey", "जर्सी"], ["apron", "एप्रन"]],
@@ -18,7 +18,7 @@ const CharacterEngine = (() => {
     held:   [["none", "कुछ नहीं"], ["phone", "मोबाइल"], ["book", "किताब"], ["umbrella", "छाता"], ["flower", "फूल"], ["balloon", "गुब्बारा"], ["bat", "बल्ला"], ["stick", "लाठी"], ["mic", "माइक"], ["cup", "चाय"], ["bag", "झोला"], ["sword", "तलवार"]],
     vfx:    [["none", "सामान्य"], ["phone", "फ़ोन जैसी"], ["echo", "गूँज"], ["robot", "रोबोट जैसी"], ["whisper", "दबी हुई"]],
   };
-  const BASE = {size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", color:"#1746d1", voice:"hi_IN-pratham-medium", pitch:1};
+  const BASE = {size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", photo:"", photoSize:1, color:"#1746d1", voice:"hi_IN-pratham-medium", pitch:1};
   const F = "hi_IN-priyamvada-medium", M = "hi_IN-pratham-medium", M2 = "hi_IN-rohan-medium";
   const PRESETS = [
     {name:"राजू", color:"#1746d1", voice:M},
@@ -54,6 +54,8 @@ const CharacterEngine = (() => {
   const complete = c => {
     const o = {...BASE, ...c, id:c.id || uid()};
     for (const k in OPTIONS) if (!OPTIONS[k].some(v => v[0] === o[k])) o[k] = BASE[k];
+    if (!/^data:image\/(webp|png|jpeg);base64,/.test(o.photo)) o.photo = "";
+    o.photoSize = Math.max(.6, Math.min(2, +o.photoSize || 1));
     if (!/^#[0-9a-f]{6}$/i.test(o.color)) o.color = BASE.color;
     o.pitch = Math.max(.75, Math.min(1.4, +o.pitch || 1));
     return o;
@@ -63,6 +65,14 @@ const CharacterEngine = (() => {
   if (!lib) lib = PRESETS.map(complete);
   const same = (a, b) => Story.nfc(a).trim().toLowerCase() === Story.nfc(b).trim().toLowerCase();
   try { if (localStorage.getItem(KEY + "-v") !== "2") for (const c of MORE) if (!lib.some(x => same(x.name, c.name))) lib.push(complete(c)); } catch { lib.push(...MORE.map(complete)); }
+  // दूसरे टैब में किरदार बदले तो यहाँ भी दिखे
+  const reload = () => { try { lib = JSON.parse(localStorage.getItem(KEY)).map(complete); } catch {} };
+  const photos = new Map();
+  function photoOf(src){
+    if (!src) return null; const old = photos.get(src); if (old) return old.ok ? old.img : null;
+    const e = {img:new Image(), ok:false}; photos.set(src, e); e.wait = e.img.decode ? (e.img.src = src, e.img.decode().then(() => { e.ok = true; Assets.onready(); }, () => {})) : Promise.resolve(); return null;
+  }
+  const photosReady = looks => Promise.all(looks.filter(l => l.photo).map(l => { photoOf(l.photo); return photos.get(l.photo).wait; }));
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY + "-v", "2"); return true; } catch { return false; } };
   save();
   const get = name => lib.find(c => same(c.name, name));
@@ -83,6 +93,38 @@ const CharacterEngine = (() => {
     if (lib.some(c => c.id !== id && same(c.name, name))) return "इस नाम का किरदार पहले से है।";
     return "";
   };
+  // किस टाइप का किरदार: जो यहाँ लिखा है उसी में से चुनता है, बाकी चीज़ें सादी रहती हैं
+  const MALE = {voice:[M, M2]}, FEM = {voice:[F], beard:["none"]};
+  const TYPES = [
+    ["any", "कोई भी", null],
+    ["man", "आम आदमी", {...MALE, hair:["short", "spikes", "sides", "curly"], beard:["none", "mustache", "beard", "none"], outfit:["shirt", "kurta", "jersey"], glasses:["none", "none", "clear"], body:["normal", "heavy", "thin"], shoes:["yes", "none"]}],
+    ["woman", "आम औरत", {...FEM, hair:["long", "bun", "braids", "pony"], outfit:["saree", "frock", "kurta"], glasses:["none", "none", "round"], held:["none", "none", "bag"]}],
+    ["girl", "लड़की", {...FEM, hair:["long", "pony", "braids", "curly"], hat:["none", "ribbon", "none"], outfit:["frock", "shirt"], held:["none", "phone", "book", "flower"], pitch:[1.06, 1.12]}],
+    ["boy", "लड़का", {...MALE, hair:["spikes", "short", "curly", "mohawk"], hat:["none", "cap", "phones"], outfit:["shirt", "jersey"], held:["none", "phone", "none"], shoes:["yes"], pitch:[1.05, 1.1]}],
+    ["kid", "बच्चा", {voice:[F], size:["kid"], hair:["curly", "spikes", "pony", "braids"], outfit:["shirt", "frock", "jersey"], hat:["none", "party", "cap"], held:["none", "balloon", "book"], pitch:[1.2, 1.3]}],
+    ["old", "बुज़ुर्ग", {...MALE, hair:["sides", "none"], hairColor:["#a4abb3"], beard:["mustache", "beard", "both"], glasses:["clear", "round"], outfit:["kurta"], held:["stick", "none"], pitch:[.86, .92]}],
+    ["thief", "चोर", {...MALE, hat:["none", "cap"], hair:["none", "short"], glasses:["bandit"], outfit:["jersey"], color:["#3a424b", "#15181f"], held:["bag"], beard:["none", "beard"], pitch:[.88, .95]}],
+    ["nurse", "नर्स", {...FEM, hat:["nurse"], hair:["bun", "short", "pony"], outfit:["frock"], color:["#5fa8b8", "#8fb7d6"], glasses:["none", "surgical", "none"], shoes:["yes"]}],
+    ["doctor", "डॉक्टर", {voice:[F, M], outfit:["coat"], hair:["short", "bun", "sides"], glasses:["clear", "round", "surgical"], color:["#0f6b75", "#1746d1"], shoes:["yes"]}],
+    ["teacher", "टीचर", {...FEM, outfit:["saree", "suit"], hair:["bun", "long"], glasses:["clear", "round"], held:["book", "stick"]}],
+    ["police", "पुलिस", {...MALE, hat:["police"], outfit:["shirt"], color:["#7a6235"], beard:["mustache", "none"], glasses:["dark", "none"], size:["tall"], held:["stick", "none"], shoes:["yes"], pitch:[.85, .92]}],
+    ["farmer", "किसान", {...MALE, hat:["pagdi"], outfit:["kurta"], beard:["mustache", "both"], held:["stick"], color:["#8a6100", "#b25a00", "#227046"]}],
+    ["boss", "बॉस", {...MALE, outfit:["suit"], hair:["sides", "short"], glasses:["clear", "none"], held:["cup", "phone", "none"], body:["normal", "heavy"], color:["#2d3947", "#4d3a52"], pitch:[.84, .9]}],
+    ["hero", "हीरो", {...MALE, outfit:["cape"], glasses:["bandit"], hair:["short", "spikes"], body:["heavy", "normal"], color:["#a8281a", "#1746d1", "#227046"], pitch:[.88, .95]}],
+    ["king", "राजा या रानी", {voice:[M2, F], hat:["crown"], outfit:["cape"], hair:["none", "long"], beard:["beard", "none"], held:["sword", "none"], color:["#8e1f2f", "#5b2a86"]}],
+    ["player", "खिलाड़ी", {...MALE, outfit:["jersey"], hat:["helmet", "cap"], held:["bat"], shoes:["yes"], hair:["short", "spikes"]}],
+    ["chef", "शेफ़", {...MALE, hat:["chef"], outfit:["apron"], beard:["mustache", "none"], body:["heavy", "normal"]}],
+    ["robot", "रोबोट", {voice:[M, F], head:["robot"], skin:["#b9cbe6", "#ffffff"], vfx:["robot"], outfit:["none", "tie"], hat:["none", "phones"]}],
+    ["animal", "जानवर", {voice:[F, M], head:["cat", "dog", "rabbit"], size:["kid"], skin:["#ffffff", "#d9a877", "#f6d9bd"], outfit:["none", "gamcha"], hat:["none", "ribbon"], pitch:[1.2, 1.35]}],
+    ["alien", "एलियन", {voice:[M2], skin:["#a9d6a0", "#b9cbe6"], hat:["horns", "none"], size:["kid", "tall"], vfx:["echo", "robot"], pitch:[1.15, 1.35], outfit:["none", "cape"]}],
+  ];
+  const COLORS = ["#1746d1", "#b3401f", "#227046", "#a02a6d", "#7a3a9c", "#8a6100", "#0f6b75"];
+  function randomOf(type){
+    const spec = (TYPES.find(t => t[0] === type) || [])[2]; if (!spec) return {...random(), photo:""};
+    const o = {...BASE, id:undefined, color:COLORS[Math.floor(Math.random() * COLORS.length)]};
+    for (const k in spec) o[k] = spec[k][Math.floor(Math.random() * spec[k].length)];
+    if (o.hair === "none" && !spec.hair) o.hair = "none"; delete o.id; return o;
+  }
   const random = () => { const o = {}; for (const k in OPTIONS){ if (["skin", "ink", "vfx", "head", "held"].includes(k) && Math.random() < .75){ o[k] = BASE[k]; continue; } const v = OPTIONS[k]; o[k] = v[Math.floor(Math.random() * v.length)][0]; } o.color = ["#1746d1","#b3401f","#227046","#a02a6d","#7a3a9c","#8a6100","#0f6b75"][Math.floor(Math.random() * 7)]; return o; };
   // सफ़ेद पर पढ़ने लायक गहरा रंग
   function textColor(hex){
@@ -153,7 +195,7 @@ const CharacterEngine = (() => {
 
   /* ---- बनाना ---- */
   const SIZE = {kid:.7, normal:1, tall:1.12}, WEIGHT = {thin:4.5, normal:6.5, heavy:9.5};
-  const HATTOP = {none:0, cap:8, topi:10, pagdi:16, hat:22, police:18, crown:22, helmet:8, party:32, chef:28, grad:16, phones:6, horns:16, ribbon:12, santa:24};
+  const HATTOP = {none:0, cap:8, topi:10, pagdi:16, hat:22, police:18, crown:22, helmet:8, party:32, chef:28, grad:16, phones:6, horns:16, ribbon:12, santa:24, nurse:14};
   const HEADTOP = {robot:20, cat:14, dog:2, rabbit:40};
 
   // हाथ में पकड़ी चीज़ें; (x, y) = हथेली
@@ -233,6 +275,13 @@ const CharacterEngine = (() => {
     const hc = look.hairColor, top = look.hat === "none";
     c.save(); c.translate(hd[0], hd[1]);
     c.lineWidth = 3.5;
+    const photo = photoOf(look.photo);
+    if (photo){
+      // फ़ोटो काटी नहीं जाती: पूरी चौड़ाई और ऊँचाई रहती है, ठोड़ी गर्दन पर टिकती है
+      const hh = 86 * look.photoSize, ww = hh * photo.width / photo.height, talk = face.open || 0;
+      c.save(); c.translate(0, L.head + 4); c.rotate(talk * .05); c.scale(1 - talk * .03, 1 + talk * .07); c.imageSmoothingQuality = "high"; c.drawImage(photo, -ww / 2, -hh, ww, hh); c.restore();
+      c.translate(0, 72 - hh * .9);
+    } else {
     if (look.hair === "long"){ c.fillStyle = hc; c.beginPath(); c.moveTo(8, -33); c.quadraticCurveTo(-46, -34, -40, 26); c.lineTo(-36, 50); c.quadraticCurveTo(-18, 48, -10, 24); c.closePath(); c.fill(); }
     if (look.hair === "pony"){ c.strokeStyle = hc; c.lineWidth = 9; c.beginPath(); c.moveTo(-26, -14); c.quadraticCurveTo(-52, -14, -46 + S(face.t * 2.6) * 3, 26); c.stroke(); c.strokeStyle = INK; }
     if (look.hair === "afro"){ c.fillStyle = hc; for (let i = 0; i < 11; i++){ const a = Math.PI * (.85 + i * .125); c.beginPath(); c.arc(Math.cos(a) * 32, S(a) * 32 - 4, 16, 0, 7); c.fill(); } }
@@ -255,6 +304,7 @@ const CharacterEngine = (() => {
     if (top && look.hair === "mohawk"){ c.fillStyle = hc; path([[-24, -18], [-30, -44], [-14, -38], [-8, -54], [4, -40], [16, -52], [18, -26]]); c.closePath(); c.fill(); }
     if (look.hair === "curly"){ c.fillStyle = hc; for (let i = 0; i < 7; i++){ const a = Math.PI * (.98 + i * .13); c.beginPath(); c.arc(Math.cos(a) * 29, S(a) * 29, 9, 0, 7); c.fill(); } }
     if (look.hair === "sides"){ line([-29, -10], [-35, -2]); line([-30, -2], [-36, 7]); line([-28, 7], [-33, 14]); }
+    }
     c.strokeStyle = INK; c.lineWidth = 3.5;
     if (look.hat === "cap"){ c.fillStyle = look.color; c.beginPath(); c.arc(0, -15, 28, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 6; line([8, -15], [46, -15]); }
     if (look.hat === "topi") shape("#fff", [-29, -13], [28, -17], [20, -39], [-22, -38]);
@@ -270,7 +320,9 @@ const CharacterEngine = (() => {
     if (look.hat === "horns"){ c.fillStyle = "#a8281a"; for (const q of [-1, 1]){ c.beginPath(); c.moveTo(q * 8, -28); c.quadraticCurveTo(q * 14, -44, q * 28, -50); c.quadraticCurveTo(q * 30, -30, q * 20, -21); c.closePath(); c.fill(); c.stroke(); } }
     if (look.hat === "ribbon"){ shape(look.color, [-8, -32], [-30, -46], [-28, -22]); shape(look.color, [-8, -32], [12, -48], [12, -24]); }
     if (look.hat === "santa"){ c.fillStyle = "#a8281a"; c.beginPath(); c.moveTo(-27, -18); c.quadraticCurveTo(-10, -62, -46, -46); c.quadraticCurveTo(0, -86, 27, -18); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 11; c.strokeStyle = "#fff"; line([-26, -17], [26, -17]); c.fillStyle = "#fff"; c.beginPath(); c.arc(-46, -44, 8, 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
+    if (look.hat === "nurse"){ shape("#fff", [-24, -20], [24, -20], [29, -42], [-29, -42]); c.strokeStyle = "#c2301f"; c.lineWidth = 5; line([0, -37], [0, -25]); line([-6, -31], [6, -31]); c.strokeStyle = INK; c.lineWidth = 3.5; }
     /* चेहरा */
+    if (!photo){
     c.translate(face.shift || 0, 0);
     const m = face.mood; c.fillStyle = INK; c.lineWidth = 3.5;
     if (look.glasses === "dark"){ c.fillRect(-3, -13, 15, 12); c.fillRect(15, -13, 13, 12); line([-3, -11], [28, -11]); line([0, -10], [-28, -8]); }
@@ -293,6 +345,7 @@ const CharacterEngine = (() => {
     else { c.beginPath(); m === "cry" || m === "angry" || m === "sad" ? c.arc(12, 19, 7, Math.PI * 1.15, Math.PI * 1.85) : c.arc(12, 8, 8, .25 * Math.PI, .75 * Math.PI); c.stroke(); }
     if (look.beard === "mustache" || look.beard === "both"){ c.strokeStyle = hc; c.lineWidth = 5; c.beginPath(); c.moveTo(-2, 8); c.quadraticCurveTo(6, 1, 12, 5); c.quadraticCurveTo(18, 1, 26, 7); c.stroke(); c.strokeStyle = INK; }
     if (look.glasses === "surgical"){ c.lineWidth = 2; shape("#bfe3e6", [-10, 3], [27, 1], [24, 22], [6, 28], [-8, 20]); line([-10, 5], [-28, -2]); }
+    }
     c.restore();
     const hold = face.prop || (look.held !== "none" ? look.held : "");
     if (face.prop === "dhol") torso(() => { c.fillStyle = "#b3401f"; c.lineWidth = 3; c.beginPath(); c.ellipse(24, -30, 26, 19, 0, 0, 7); c.fill(); c.stroke(); line([8, -44], [16, -16]); line([22, -48], [28, -12]); });
@@ -306,7 +359,7 @@ const CharacterEngine = (() => {
       const nx = mt.x, ny = mt.y;
       const k = 1 / SIZE[look.size];
       c.font = `700 ${24 * k}px ${font}`; c.textAlign = "center"; c.lineWidth = 6 * k; c.strokeStyle = "rgba(255,255,255,.92)"; c.fillStyle = textColor(look.color);
-      const y = ny - 54 - Math.max(HATTOP[look.hat] || 0, HEADTOP[look.head] || 0, look.hat === "none" ? ({spikes:8, mohawk:14, afro:14}[look.hair] || 0) : 0);
+      const y = ny - 54 - (photo ? Math.max(0, 86 * look.photoSize - 60) : 0) - Math.max(HATTOP[look.hat] || 0, HEADTOP[look.head] || 0, look.hat === "none" ? ({spikes:8, mohawk:14, afro:14}[look.hair] || 0) : 0);
       c.strokeText(name, nx, y); c.fillText(name, nx, y);
       headAt.top = ground + (y - lift - 24 * k) * zz;
     } else headAt.top = headAt.y - headAt.r - 16 * zz;
@@ -314,13 +367,13 @@ const CharacterEngine = (() => {
     return headAt;
   }
   // लाइब्रेरी और लाइनों में दिखने वाली छोटी तस्वीर
-  function portrait(cv, look, {t = 0, wave = false, bust = false} = {}){
+  function portrait(cv, look, {t = 0, wave = false, bust = false, act = "", mood = null, prop = null} = {}){
     const c = cv.getContext("2d"), W = cv.width, H = cv.height;
     c.clearRect(0, 0, W, H);
-    const v = wave ? action("wave", t) : idle(t, 0);
-    const opt = {pose:v, face:{open:0, t, blink:t % 3.4 > 3.28, stool:0}, look};
-    if (bust){ const z = W / 92; draw(c, {...opt, x:W / 2 - z * 4, ground:H * .6 + z * SIZE[look.size] * 236, z}); }
+    const going = /^(walk|near|far|enter|exit)$/.test(act), v = wave ? action("wave", t) : going ? walk(t * 8.2) : act === "sit" ? seat(t) : (act && action(act, t % 2.2)) || idle(t, 0);
+    const opt = {pose:v, face:{open:0, t, blink:t % 3.4 > 3.28, stool:act === "sit" ? 1 : 0, mood, prop, turn:act === "spin" ? t * 6 : 0, shift:act === "no" ? S(t * 9) * 7 : act === "search" ? S(t * 2.4) * 7 : 0}, look};
+    if (bust){ const z = W / (look.photo ? 128 * look.photoSize : 92) / SIZE[look.size]; draw(c, {...opt, x:W / 2 - z * 4, ground:H * .6 + z * SIZE[look.size] * (look.photo ? 252 : 236), z}); }
     else draw(c, {...opt, x:W / 2, ground:H * .95, z:H / 372});
   }
-  return {sizeOf:look => SIZE[look.size], OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, seat, talk, walk, action, mix, ease}};
+  return {TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size], OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, seat, talk, walk, action, mix, ease}};
 })();

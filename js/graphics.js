@@ -7,6 +7,7 @@ const GraphicsEngine = (() => {
   const rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy"};
   const PROP = {phone:"phone", selfie:"phone", read:"book", drink:"cup", eat:"food", bat:"bat", sing:"mic", drum:"dhol"};
+  const BIG = {jump:1, fly:1, fall:1, dance:1, spin:1, bat:1, kick:1, punch:1, drum:1, victory:1, squat:1, yoga:1, sleep:1, sit:1, salute:1, bow:1};
   const MARK = {sleep:"zzz", sing:"note", think:"idea", surprise:"ex", hug:"heart"};
 
   /* ---- जगहें ---- */
@@ -173,13 +174,25 @@ const GraphicsEngine = (() => {
     const X = k => b.from[k] + (b.to[k] - b.from[k]) * (b.who === k && MOVES[b.action] ? Math.min(1, q / b.act) : 1);
     const on = k => X(k) > -100 && X(k) < W + 100;
 
-    /* कैमरा: z = कितना पास, (fx, fy) = किस पर */
-    let z = 1, fx = W / 2, fy = H / 2, dx = 0, dy = 0, tilt = 0; const cam = it.cam || (set.autocam !== "none" && b.who ? "auto" : ""), io = ease(q / .45) * ease((b.dur - q) / .3);
-    if (cam === "auto") z = 1 + (set.autocam === "close" ? .75 : .2) * io; if (cam === "in") z = 1 + .5 * io; if (cam === "face") z = 1 + 1.1 * io; if (cam === "out") z = 1 + .4 * (q / b.dur);
-    if (cam === "tilt"){ tilt = .07 * io; z = 1 + .22 * io; }
-    if (cam === "pan"){ z = 1.3; fx = W * (.38 + .24 * q / b.dur); }
-    else if (z > 1 && b.who && on(b.who)){ fx = X(b.who); const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(b.who)]) * b.size * 236; fy = cam === "face" ? g - top : g - top * .7; }
-    if (cam === "shake"){ z = 1.05; dx = S(t * 61) * 9 * io; dy = S(t * 47) * 7 * io; }
+    /* कैमरा: z = कितना पास, (fx, fy) = किस पर। पिछली लाइन की जगह से नई जगह तक अपने आप सरकता है। */
+    const aim = (n, at) => {
+      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? n.from[who] + (n.to[who] - n.from[who]) * (MOVES[n.action] ? Math.min(1, at / n.act) : 1) : W / 2;
+      let z = 1;
+      if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, tilt:1.25, shake:1.06}[own] || 1;
+      else if (!who || set.autocam === "none") z = 1;
+      else if (set.autocam === "soft") z = 1.2; else if (set.autocam === "close") z = 1.75;
+      else { // अपने आप: बोलने वाले पर पास, बीच बीच में पूरा सीन, और बड़े एक्शन पर थोड़ा दूर
+        const k = T.beats.indexOf(n), wide = n.first;
+        let run = 0; for (let p = k; p >= 0 && !T.beats[p].first; p--) if (T.beats[p].who) run++;
+        z = wide || run % 4 === 0 ? 1 : MOVES[n.action] || n.action === "shake" ? 1.12 : BIG[n.action] ? 1.25 : 1.7;
+      }
+      if (own === "pan") return {z, fx:W * (.38 + .24 * at / n.dur), fy:H / 2};
+      if (z <= 1 || !who || x < -100 || x > W + 100) return own && z > 1 ? {...mid, z} : mid;
+      const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(who)]) * n.size * 236; return {z, fx:x, fy:own === "face" ? g - top : g - top * .72};
+    };
+    const now = aim(b, q), before = !b.first && T.beats[T.beats.indexOf(b) - 1], was = before ? aim(before, before.dur) : now, k0 = ease(q / .6), io = ease(q / .45) * ease((b.dur - q) / .3);
+    const z = was.z + (now.z - was.z) * k0; let fx = was.fx + (now.fx - was.fx) * k0, fy = was.fy + (now.fy - was.fy) * k0;
+    const tilt = it.cam === "tilt" ? .07 * io : 0, shake = it.cam === "shake" ? io : 0, dx = S(t * 61) * 9 * shake, dy = S(t * 47) * 7 * shake;
     fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, fx)); fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, fy));
     c.save(); c.translate(W / 2 + dx, H / 2 + dy); c.rotate(tilt); c.scale(z, z); c.translate(-fx, -fy);
     backdrop(c, b.place, W, H, g, t);
@@ -241,5 +254,5 @@ const GraphicsEngine = (() => {
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
     if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * (T.bar ? T.bar[0] + (T.bar[1] - T.bar[0]) * t / T.total : t / T.total), 8); }
   }
-  return {render};
+  return {render, PROP, MOOD, MARK};
 })();
