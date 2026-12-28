@@ -34,14 +34,14 @@ const SETTINGS = [
     ["watermark", "कोने में चैनल का नाम", "", "जैसे: @mychannel"], ["logo", "लोगो", "image"], ["bar", "नीचे प्रोग्रेस की लाइन", true],
   ]],
   ["आवाज़", [
-    ["sound", "किरदारों की आवाज़", true], ["narrator", "कहानी सुनाने वाला", AudioEngine.VOICES], ["speed", "बोलने की रफ़्तार", [["0.85", "धीमी"], ["1", "सामान्य"], ["1.2", "तेज़"]]],
+    ["sound", "किरदारों की आवाज़", true], ["voiceq", "आवाज़ की क्वालिटी", [["light", "हल्की, जल्दी डाउनलोड"], ["good", "अच्छी, बड़ी फ़ाइल"]]], ["narrator", "कहानी सुनाने वाला", AudioEngine.VOICES], ["speed", "बोलने की रफ़्तार", [["0.85", "धीमी"], ["1", "सामान्य"], ["1.2", "तेज़"]]],
     ["music", "पीछे का म्यूज़िक", AudioEngine.MUSIC], ["musicfile", "अपनी म्यूज़िक फ़ाइल", "audio"], ["musicvol", "म्यूज़िक का वॉल्यूम", [0, 1]], ["duck", "बोलते समय म्यूज़िक धीमा", true],
     ["autosfx", "एक्शन और बारिश की साउंड अपने आप", true], ["sfxvol", "साउंड का वॉल्यूम", [0, 1]],
   ]],
   ["पेज", [["loop", "वीडियो बार बार चले", true], ["dark", "गहरे रंग का पेज", true]]],
 ];
 const DEF = {shape:"wide", quality:"1", fps:"30", theme:"white", autocam:false, react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false};
 const set = {...DEF, ...load("stickman-settings", {})};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 
@@ -54,7 +54,7 @@ let past = [], future = [], lastJSON = "", lastPush = 0;
 const voiceOf = b => {
   if (b.rec) return {rec:b.rec};
   const c = b.who ? CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1};
-  return {voice:c.voice, pitch:c.pitch, speed:+(+set.speed * (b.rate || 1)).toFixed(3), text:b.say.trim()};
+  return {q:set.voiceq, voice:c.voice, pitch:c.pitch, speed:+(+set.speed * (b.rate || 1)).toFixed(3), text:b.say.trim()};
 };
 const spoken = () => items.filter(b => b.type === "line" && !b.mute && (b.rec || /[\p{L}\p{N}]/u.test(b.say)));
 const clipOf = b => set.sound ? AudioEngine.clip(voiceOf(b)) : null;
@@ -338,7 +338,7 @@ function fields(){
   const b = el("button", {type:"button", textContent:"आवाज़ सुनो"});
   b.onclick = async () => {
     AudioEngine.unlock(); b.disabled = true;
-    try { const c = await AudioEngine.make({voice:L.voice, pitch:L.pitch, speed:1, text:`नमस्ते, मेरा नाम ${L.name || "स्टिकमैन"} है।`}, t => { b.textContent = t; }); if (c && $("editor").open) AudioEngine.preview(c.buffer); }
+    try { const c = await AudioEngine.make({q:set.voiceq, voice:L.voice, pitch:L.pitch, speed:1, text:`नमस्ते, मेरा नाम ${L.name || "स्टिकमैन"} है।`}, t => { b.textContent = t; }); if (c && $("editor").open) AudioEngine.preview(c.buffer); }
     catch (e){ $("ederr").textContent = explain(e); }
     b.disabled = false; b.textContent = "आवाज़ सुनो";
   };
@@ -366,6 +366,8 @@ const explain = e => /[\u0900-\u097f]/.test(e.message) ? e.message : "आवा�
 async function voices(only){
   const todo = pending().filter(b => !only || b === only), me = ++job; mode = "voice"; ui();
   try {
+    if (todo.length) await AudioEngine.fetchFiles(todo.map(voiceOf), t => me === job && say(t));
+    if (me !== job) return false;
     for (let i = 0; i < todo.length; i++){
       say(`आवाज़ बन रही है: ${i + 1} / ${todo.length}`);
       await AudioEngine.make(voiceOf(todo[i]), t => me === job && say(t));
@@ -412,7 +414,7 @@ async function playFrom(i, single){
 function save(blob, name){ const u = URL.createObjectURL(blob), a = el("a", {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 const fileName = ext => (stories.find(x => x.id === sid)?.name || "stickman").replace(/[^\p{L}\p{M}\p{N} _-]/gu, "").trim().slice(0, 50) + "." + ext;
 async function make(){
-  if (mode === "voice"){ job++; mode = "idle"; build(true); say("रद्द कर दिया।"); return; }
+  if (mode === "voice"){ job++; AudioEngine.cancel(); mode = "idle"; build(true); say("रद्द कर दिया।"); return; }
   if (mode === "rec"){ rec.cancelled = true; mode = "ending"; rec.stop(); return; }
   if (mode === "ending") return;
   halt(); AudioEngine.unlock();
@@ -471,7 +473,7 @@ function settings(){
   panel("सेटिंग", out);
 }
 $("panel").addEventListener("close", () => { if (mode === "idle") AudioEngine.stop(); });
-function quick(){ const f = k => SETTINGS.flatMap(g => g[1]).find(a => a[0] === k); $("quick").replaceChildren(...["shape", "captions", "music", "sound"].map(k => control(...f(k)))); }
+function quick(){ const f = k => SETTINGS.flatMap(g => g[1]).find(a => a[0] === k); $("quick").replaceChildren(...["shape", "captions", "music", "sound", "voiceq"].map(k => control(...f(k)))); }
 
 function openStory(s){ halt(); sid = s.id; items = copy(s.items); past = []; future = []; lastJSON = ""; active = openRow = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); cards(); refresh(); }
 function newStory(name, list){ const s = {id:uid(), name, items:list, at:Date.now()}; stories.unshift(s); openStory(s); saveStories(); return s; }

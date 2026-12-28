@@ -12,19 +12,53 @@ const AudioEngine = (() => {
   ];
   const FPS = 50;
 
-  /* ---- फ़ाइलें लाना ---- */
-  async function file(url, onBytes){
-    const old = await Assets.get(url);
-    if (old) return old.arrayBuffer();
-    let r;
-    try { r = await fetch(url); } catch { throw new Error("आवाज़ की फ़ाइल डाउनलोड नहीं हुई। इंटरनेट चेक करके फिर कोशिश करो।"); }
-    if (!r.ok) throw new Error(`आवाज़ की फ़ाइल नहीं मिली (${r.status})। थोड़ी देर बाद कोशिश करो।`);
-    const total = +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let got = 0;
-    for (;;){ const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes && onBytes(got, total); }
-    const blob = new Blob(parts);
-    await Assets.put(url, blob);
-    return blob.arrayBuffer();
+  /* ---- फ़ाइलें लाना ----
+     हल्की आवाज़ें इसी प्रोजेक्ट के voices फ़ोल्डर से आती हैं, अच्छी वाली Piper के अपने पेज से। */
+  const RAW = "https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/voices/";
+  const own = name => (/^http/.test(location.protocol) ? ["voices/" + name] : []).concat(RAW + name);
+  const PHON = {key:"voices/espeak-hi-en", size:508222, urls:own("espeak-hi-en.data.gz"), gz:true}, WASM = {key:PIPER + "piper_phonemize.wasm", size:.7e6, urls:[PIPER + "piper_phonemize.wasm"]};
+  // हल्की क्वालिटी में दो ही आवाज़ें हैं; रोहन की जगह प्रथम बोलता है
+  const real = (id, q) => q === "light" && id.includes("rohan") ? "hi_IN-pratham-medium" : id;
+  function voiceFiles(id, q){
+    const v = VOICES.find(x => x[0] === id);
+    if (q === "light"){ const n = v[2].split("/")[0] + "-light.onnx"; return [{key:"voices/" + n + ".json", size:5e3, urls:own(n + ".json")}, {key:"voices/" + n, size:18.6e6, urls:own(n)}]; }
+    const u = HF + v[2] + id + ".onnx"; return [{key:u + ".json", size:5e3, urls:[u + ".json"]}, {key:u, size:63.2e6, urls:[u]}];
   }
+  let abort = null;
+  const cancel = () => abort && abort.abort();
+  const STUCK = "डाउनलोड बीच में रुक गया। इंटरनेट चेक करके फिर से बटन दबाओ।";
+  async function download(f, signal, onBytes){
+    let last;
+    for (const url of f.urls) try {
+      const ctl = new AbortController(), stop = () => ctl.abort(); signal.addEventListener("abort", stop);
+      let timer; const alive = () => { clearTimeout(timer); timer = setTimeout(() => { ctl.stuck = true; ctl.abort(); }, 40000); };
+      try {
+        alive(); const r = await fetch(url, {signal:ctl.signal});
+        if (!r.ok) throw new Error(`आवाज़ की फ़ाइल नहीं मिली (${r.status})। थोड़ी देर बाद कोशिश करो।`);
+        const rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;){ const {done, value} = await rd.read(); if (done) break; alive(); parts.push(value); got += value.length; onBytes(got); }
+        let blob = new Blob(parts);
+        if (f.gz) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+        await Assets.put(f.key, blob); return;
+      } catch (e){ if (signal.aborted) throw e; throw ctl.stuck ? new Error(STUCK) : /[\u0900-\u097f]/.test(e.message) ? e : new Error("आवाज़ की फ़ाइल डाउनलोड नहीं हुई। इंटरनेट चेक करके फिर से बटन दबाओ।"); }
+      finally { clearTimeout(timer); signal.removeEventListener("abort", stop); }
+    } catch (e){ last = e; if (signal.aborted) break; }
+    throw last;
+  }
+  // जो फ़ाइलें इस ब्राउज़र में नहीं हैं, सिर्फ़ वही लाता है, और कुल कितना हुआ ये बताता है
+  async function fetchFiles(specs, note){
+    const all = new Map([WASM, PHON].map(f => [f.key, f])), miss = [];
+    for (const s of specs) if (!s.rec) for (const f of voiceFiles(real(s.voice, s.q), s.q)) all.set(f.key, f);
+    if (!specs.some(s => !s.rec)) return;
+    for (const f of all.values()) if (!await Assets.get(f.key)) miss.push(f);
+    if (!miss.length) return;
+    const total = miss.reduce((n, f) => n + f.size, 0), got = miss.map(() => 0), mine = abort = new AbortController();
+    const show = () => note(`आवाज़ पहली बार डाउनलोड हो रही है: ${Math.min(Math.round(total / 1e6), Math.round(got.reduce((a, b) => a + b, 0) / 1e6))} / ${Math.max(1, Math.round(total / 1e6))} MB`);
+    show(); try { navigator.storage.persist(); } catch {} // ब्राउज़र जगह कम होने पर इन्हें न हटाए
+    try { await Promise.all(miss.map((f, i) => download(f, mine.signal, n => { got[i] = n; show(); }))); }
+    catch (e){ mine.abort(); throw e; } finally { if (abort === mine) abort = null; }
+  }
+  const file = async f => { const b = await Assets.get(f.key); if (!b) throw new Error("आवाज़ की फ़ाइल नहीं मिली। फिर से बटन दबाओ।"); return b.arrayBuffer(); };
 
   /* ---- आवाज़ बनाने वाला वर्कर (पेज अटके नहीं इसलिए अलग) ---- */
   function workerMain(){
@@ -78,26 +112,20 @@ const AudioEngine = (() => {
     }
     return new Promise((res, rej) => { const n = ++seq; waiting[n] = [res, rej]; worker.postMessage({job, n, ...d}, move); });
   }
-  const mb = (what, note) => (got, total) => note(total ? `${what} डाउनलोड हो रही है: ${Math.round(got / total * 100)}%` : `${what} डाउनलोड हो रही है: ${Math.round(got / 1e6)} MB`);
-  function init(note){
-    return ready ||= (async () => {
-      const [wasm, data] = await Promise.all([file(PIPER + "piper_phonemize.wasm"), file(PIPER + "piper_phonemize.data", mb("हिंदी बोलने वाली फ़ाइल", note))]);
-      await call("init", {ort:ORT, piper:PIPER, wasm, data}, [wasm, data]);
-    })().catch(e => { ready = null; throw e; });
+  function init(){
+    return ready ||= (async () => { const [wasm, data] = await Promise.all([file(WASM), file(PHON)]); await call("init", {ort:ORT, piper:PIPER, wasm, data}, [wasm, data]); })().catch(e => { ready = null; throw e; });
   }
-  function model(id, note){
-    return loaded[id] ||= (async () => {
-      const v = VOICES.find(x => x[0] === id), base = HF + v[2] + id + ".onnx";
-      const cfg = JSON.parse(new TextDecoder().decode(await file(base + ".json")));
-      const onnx = await file(base, mb(v[1] + " की आवाज़", note));
+  function model(id, q, note){
+    return loaded[id + q] ||= (async () => {
+      const [c, m] = voiceFiles(id, q), cfg = JSON.parse(new TextDecoder().decode(await file(c))), onnx = await file(m);
       note("आवाज़ तैयार हो रही है…");
-      await call("model", {id, cfg, onnx}, [onnx]);
-    })().catch(e => { delete loaded[id]; throw e; });
+      await call("model", {id:id + q, cfg, onnx}, [onnx]);
+    })().catch(e => { delete loaded[id + q]; throw e; });
   }
 
   /* ---- क्लिप ---- */
   const clips = new Map();
-  const keyOf = s => s.rec ? "rec|" + s.rec : [s.voice, s.pitch, s.speed, s.text].join("|");
+  const keyOf = s => s.rec ? "rec|" + s.rec : [real(s.voice, s.q), s.q, s.pitch, s.speed, s.text].join("|");
   const clip = s => clips.get(keyOf(s)) || null;
   function envelope(pcm, rate){
     const n = Math.ceil(pcm.length / rate * FPS), w = rate / FPS, raw = new Float32Array(n);
@@ -116,9 +144,9 @@ const AudioEngine = (() => {
       const buffer = await decode(b), c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
       clips.set(keyOf(s), c); return c;
     }
-    await init(note); await model(s.voice, note);
+    await fetchFiles([s], note); await init(); const id = real(s.voice, s.q); await model(id, s.q, note);
     // आवाज़ को पतला/भारी करने से रफ़्तार बदलती है, इसलिए उतना ही पहले से धीमा/तेज़ बनाते हैं।
-    const {pcm, rate} = await call("say", {id:s.voice, text:s.text, stretch:s.pitch / s.speed});
+    const {pcm, rate} = await call("say", {id:id + s.q, text:s.text, stretch:s.pitch / s.speed});
     if (!pcm.length) return null;
     const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0);
@@ -248,5 +276,5 @@ const AudioEngine = (() => {
     return new Blob([v], {type:"audio/wav"});
   }
   function preview(buffer){ const a = context(); stop(); const n = a.createBufferSource(); n.buffer = buffer; n.connect(a.destination); n.start(); live.push(n); }
-  return {VOICES, MUSIC, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  return {VOICES, MUSIC, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
 })();
