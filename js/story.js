@@ -126,7 +126,7 @@ const Story = (() => {
   function tidy(text){
     const block = [...text.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map(m => m[1]).join("\n");
     return (block.trim() ? block : text).split(/\r?\n/).map(l => l.replace(/\*\*|__|`/g, "").replace(/^\s*(?:#{1,6}\s+|>\s*|[-*•]\s+|\d{1,3}[.)]\s+)+/, "").replace(/^\s*([^:：\[\]()]{1,24}?)\s*\(([^)]{1,40})\)\s*[:：]\s*(.*)$/, (all, n, how, rest) => { const a = !/\[/.test(rest) && find(ACTIONS, how); return `${n}: ${rest}${a ? ` [${a[1]}]` : ""}`; }))
-      .filter(l => !/^\s*(?:-{3,}|={3,})\s*$/.test(l) && !/^\s*(?:शीर्षक|टाइटल|title)\s*[:：]/i.test(l)).join("\n");
+      .filter(l => !/^\s*(?:-{3,}|={3,})\s*$/.test(l) && !/^\s*(?:शीर्षक|टाइटल|title)\s*[:：]/i.test(l) && !/^\s*[\[(]?\s*(?:भाग|part)\s*[\d०-९]+\s*[\])]?\s*(?:[:：-].*)?$/i.test(l)).join("\n");
   }
 
   // लाइन के तीन प्रकार: {type:"scene"}, {type:"cast"} (चुपचाप खड़े किरदार), {type:"line"}
@@ -172,23 +172,25 @@ const Story = (() => {
   };
 
   // clipOf(item) आवाज़ लौटाता है ({dur, env, buffer}) या null; आवाज़ हो तो समय उसी से तय होता है।
-  function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0}){
-    const who = names(items), n = who.length, u = Math.min(W / 1280, 1);
-    const size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1);
-    const gap = Math.min(W / (n + .4), 420 * Math.max(u, .75));
-    const home = i => W / 2 + (i - (n - 1) / 2) * gap;
-    const lo = 90, hi = W - 90, off = 160, st = {};
-    who.forEach((k, i) => {
-      const first = items.find(b => b.type === "line" && b.who === k);
-      const right = home(i) >= W / 2 && n > 1;
-      st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), sit:false};
-    });
-    let t = intro, place = {scene:"plain"}, fresh = true; const beats = [];
+  // हर सीन में सिर्फ़ वही किरदार दिखते हैं जो उसमें बोलते हैं या "किरदार:" लाइन में हैं।
+  // पहले सीन से ऊपर लिखी "किरदार:" लाइन वाले पूरी कहानी में रहते हैं।
+  function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0, tail = .5}){
+    const all = names(items), u = Math.min(W / 1280, 1), lo = 90, hi = W - 90, off = 160;
+    const start = items.findIndex(b => b.type === "scene"), always = start > 0 ? names(items.slice(0, start).filter(b => b.type === "cast")) : [];
+    let t = intro, place = {scene:"plain"}, fresh = true, who = [], st = {}, size = 1, home; const beats = [];
+    const enter = from => {
+      let to = items.findIndex((b, i) => i > from && b.type === "scene"); if (to < 0) to = items.length;
+      const here = items.slice(from < 0 ? 0 : from, to); who = [...new Set([...names(here), ...always])];
+      const n = who.length, gap = Math.min(W / (n + .4), 420 * Math.max(u, .75));
+      size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); home = i => W / 2 + (i - (n - 1) / 2) * gap; st = {};
+      who.forEach((k, i) => {
+        const first = here.find(b => b.type === "line" && b.who === k && !b.mute), right = home(i) >= W / 2 && n > 1;
+        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), sit:false};
+      });
+    };
+    if (start !== 0) enter(-1);
     items.forEach((b, index) => {
-      if (b.type === "scene"){
-        place = b; fresh = true;
-        who.forEach((k, i) => { st[k].sit = false; if (st[k].x > 0 && st[k].x < W) st[k].x = home(i); });
-      }
+      if (b.type === "scene"){ place = b; fresh = true; enter(index); }
       if (b.type !== "line" || !(b.who || b.say) || b.mute) return;
       const clip = b.say && clipOf ? clipOf(b) : null;
       const talk = !b.say ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1)));
@@ -217,10 +219,10 @@ const Story = (() => {
       const act = act0 ? (MOVES[act0] ? Math.max(.6, dist / MOVES[act0]) : 2) : 0;
       const dur = Math.max(talk + LEAD, act + (act0 === "hug" ? 1 : 0)) + .45 + (b.pause || 0), to = {}, sit1 = {};
       who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; });
-      beats.push({index, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, clip, t0:t, dur, talk, act, from, to, sit0, sit1});
+      beats.push({index, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1});
       t += dur; fresh = false;
     });
-    return {beats, names:who, cast:who.map((k, i) => cast(k, i)), intro, end:t, total:beats.length ? t + .5 + outro : 0, size, W, H};
+    return {beats, names:all, cast:all.map((k, i) => cast(k, i)), intro, end:t, total:beats.length ? t + tail + outro : 0, W, H};
   }
   return {LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
 })();

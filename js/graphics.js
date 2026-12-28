@@ -166,7 +166,7 @@ const GraphicsEngine = (() => {
   function frame(c, T, t, set){
     const {W, H} = T, font = FONTS[set.font], g = H * (H > W ? .7 : .74);
     if (T.intro && t < T.intro) return card(c, W, H, set.title, set.subtitle, ease(t / .4) * ease((T.intro - t) / .3), font);
-    if (T.beats.length && set.outro && t > T.end + .5) return card(c, W, H, set.outro, "", ease((t - T.end - .5) / .4), font);
+    if (T.beats.length && set.outro && t > T.total - 2.6) return card(c, W, H, set.outro, "", ease((t - T.total + 2.6) / .4), font);
     const last = T.beats[T.beats.length - 1], b = T.beats.find(q => t < q.t0 + q.dur) || last;
     if (!b) return backdrop(c, {scene:"plain"}, W, H, g, t);
     const q = Math.max(0, Math.min(t - b.t0, b.dur)), sq = q - Story.LEAD, MOVES = Story.MOVES, it = b.item;
@@ -178,7 +178,7 @@ const GraphicsEngine = (() => {
     if (cam === "auto") z = 1 + (set.autocam === "close" ? .75 : .2) * io; if (cam === "in") z = 1 + .5 * io; if (cam === "face") z = 1 + 1.1 * io; if (cam === "out") z = 1 + .4 * (q / b.dur);
     if (cam === "tilt"){ tilt = .07 * io; z = 1 + .22 * io; }
     if (cam === "pan"){ z = 1.3; fx = W * (.38 + .24 * q / b.dur); }
-    else if (z > 1 && b.who && on(b.who)){ fx = X(b.who); const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(b.who)]) * T.size * 236; fy = cam === "face" ? g - top : g - top * .7; }
+    else if (z > 1 && b.who && on(b.who)){ fx = X(b.who); const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(b.who)]) * b.size * 236; fy = cam === "face" ? g - top : g - top * .7; }
     if (cam === "shake"){ z = 1.05; dx = S(t * 61) * 9 * io; dy = S(t * 47) * 7 * io; }
     fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, fx)); fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, fy));
     c.save(); c.translate(W / 2 + dx, H / 2 + dy); c.rotate(tilt); c.scale(z, z); c.translate(-fx, -fy);
@@ -214,7 +214,7 @@ const GraphicsEngine = (() => {
         if (a === "no" || a === "search") shift = S(q * (a === "no" ? 9 : 2.4)) * 7;
         if (q < span) prop = PROP[a] || null;
       }
-      const at = CharacterEngine.draw(c, {x, ground:g, z:T.size, dir, pose:P, look, name:set.names ? k : "", font,
+      const at = CharacterEngine.draw(c, {x, ground:g, z:b.size, dir, pose:P, look, name:set.names ? k : "", font,
         face:{mood, open, blink:(t + i * 1.3) % 3.4 < .12, stool:sw, t, turn, shift, prop}});
       if (me){ head = at; side = dir; }
     });
@@ -229,8 +229,8 @@ const GraphicsEngine = (() => {
     if (set.captions !== "none" && b.say && !asBubble) caption(c, b.say, W, H, color, set, done, font);
 
     /* जगह बदलते समय का पर्दा */
-    const next = T.beats[T.beats.indexOf(b) + 1], D = .32; let k = 0, kind, into;
-    if (b.first && q < D && b !== T.beats[0]){ kind = b.place.trans; k = 1 - q / D; } else if (next && next.first && b.dur - q < D && t < b.t0 + b.dur){ kind = next.place.trans; k = 1 - (b.dur - q) / D; into = true; }
+    const next = T.beats[T.beats.indexOf(b) + 1] || (T.after && {first:true, place:T.after}), D = .32; let k = 0, kind, into;
+    if (b.first && q < D && (b !== T.beats[0] || T.cont)){ kind = b.place.trans; k = 1 - q / D; } else if (next && next.first && b.dur - q < D && t < b.t0 + b.dur){ kind = next.place.trans; k = 1 - (b.dur - q) / D; into = true; }
     if (kind && k > 0){
       c.fillStyle = kind === "white" ? "#fff" : INK; k = ease(k);
       if (kind === "iris"){ c.beginPath(); const r = Math.hypot(W, H) / 2 * (1 - k); c.rect(0, 0, W, H); c.moveTo(W / 2 + r, H / 2); c.arc(W / 2, H / 2, r, 0, TAU); c.fill("evenodd"); }
@@ -239,7 +239,7 @@ const GraphicsEngine = (() => {
     }
     /* ऊपर की चीज़ें */
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
-    if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * t / T.total, 8); }
+    if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * (T.bar ? T.bar[0] + (T.bar[1] - T.bar[0]) * t / T.total : t / T.total), 8); }
   }
   return {render};
 })();

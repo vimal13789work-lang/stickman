@@ -106,23 +106,26 @@ const AudioEngine = (() => {
       catch (e){ self.postMessage({n:d.n, err:String(e && e.message || e)}); }
     }); };
   }
-  let worker, seq = 0, ready = null; const waiting = {}, loaded = {};
-  function call(job, d, move = []){
-    if (!worker){
-      worker = new Worker(URL.createObjectURL(new Blob([`(${workerMain})()`], {type:"text/javascript"})));
-      worker.onmessage = ({data:m}) => { const w = waiting[m.n]; delete waiting[m.n]; m.err ? w[1](new Error(m.err)) : w[0](m.r); };
-      worker.onerror = e => { for (const n in waiting){ waiting[n][1](new Error(e.message || "worker")); delete waiting[n]; } };
-    }
-    return new Promise((res, rej) => { const n = ++seq; waiting[n] = [res, rej]; worker.postMessage({job, n, ...d}, move); });
+  // एक से ज़्यादा वर्कर हों तो लंबी कहानी की आवाज़ें साथ साथ बनती हैं
+  const pool = [], waiting = {}; let seq = 0;
+  function slot(i){
+    if (pool[i]) return pool[i];
+    const w = new Worker(URL.createObjectURL(new Blob([`(${workerMain})()`], {type:"text/javascript"})));
+    w.onmessage = ({data:m}) => { const p = waiting[m.n]; delete waiting[m.n]; m.err ? p[1](new Error(m.err)) : p[0](m.r); };
+    w.onerror = e => { for (const n in waiting) if (waiting[n][2] === i){ waiting[n][1](new Error(e.message || "worker")); delete waiting[n]; } };
+    return pool[i] = {w, ready:null, loaded:{}};
   }
-  function init(){
-    return ready ||= (async () => { const [wasm, data] = await Promise.all([file(WASM), file(PHON)]); await call("init", {ort:ORT, piper:PIPER, wasm, data}, [wasm, data]); })().catch(e => { ready = null; throw e; });
+  const call = (i, job, d, move = []) => new Promise((res, rej) => { const n = ++seq; waiting[n] = [res, rej, i]; slot(i).w.postMessage({job, n, ...d}, move); });
+  function init(i){
+    const s = slot(i);
+    return s.ready ||= (async () => { const [wasm, data] = await Promise.all([file(WASM), file(PHON)]); await call(i, "init", {ort:ORT, piper:PIPER, wasm, data}, [wasm, data]); })().catch(e => { s.ready = null; throw e; });
   }
-  function model(id, q, note){
+  function model(i, id, q, note){
+    const {loaded} = slot(i);
     return loaded[id + q] ||= (async () => {
       const [c, m] = voiceFiles(id, q), cfg = JSON.parse(new TextDecoder().decode(await file(c))), onnx = await file(m);
       note("आवाज़ तैयार हो रही है…");
-      await call("model", {id:id + q, cfg, onnx}, [onnx]);
+      await call(i, "model", {id:id + q, cfg, onnx}, [onnx]);
     })().catch(e => { delete loaded[id + q]; throw e; });
   }
 
@@ -140,16 +143,16 @@ const AudioEngine = (() => {
   const pick = (a, t) => { const x = t * FPS, i = Math.floor(x), p = a[Math.min(a.length - 1, i)] || 0, q = a[Math.min(a.length - 1, i + 1)] || 0; return p + (q - p) * (x - i); };
   const level = (c, t) => { const v = pick(c.env, t); return v < .12 ? 0 : v; };
   const power = (c, t) => pick(c.slow, t);
-  async function make(s, note){
+  async function make(s, note, i = 0){
     if (clip(s)) return clip(s);
     if (s.rec){
       const b = await Assets.read(s.rec); if (!b) throw new Error("एक लाइन की अपनी रिकॉर्डिंग नहीं मिली। उसे फिर से रिकॉर्ड करो या हटाओ।");
       const buffer = await decode(b), c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
       clips.set(keyOf(s), c); return c;
     }
-    await fetchFiles([s], note); await init(); const id = real(s.voice, s.q); await model(id, s.q, note);
+    await fetchFiles([s], note); await init(i); const id = real(s.voice, s.q); await model(i, id, s.q, note);
     // आवाज़ को पतला/भारी करने से रफ़्तार बदलती है, इसलिए उतना ही पहले से धीमा/तेज़ बनाते हैं।
-    const {pcm, rate} = await call("say", {id:id + s.q, text:s.text, stretch:s.pitch / s.speed});
+    const {pcm, rate} = await call(i, "say", {id:id + s.q, text:s.text, stretch:s.pitch / s.speed});
     if (!pcm.length) return null;
     const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0);
@@ -159,6 +162,19 @@ const AudioEngine = (() => {
   }
 
   const decode = async blob => { try { return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch { throw new Error("ये ऑडियो फ़ाइल नहीं खुली। MP3, WAV या M4A फ़ाइल चुनो।"); } };
+
+  // बहुत सारी लाइनें; on(कितनी बनीं, कुल, नोट)
+  async function makeAll(specs, on, signal){
+    const todo = [...new Map(specs.filter(s => !clip(s)).map(s => [keyOf(s), s])).values()], total = todo.length; let done = 0, next = 0;
+    if (!total) return;
+    const stop = () => cancel(); signal && signal.addEventListener("abort", stop);
+    try {
+      await fetchFiles(todo, t => on(0, total, t));
+      const lanes = total < 12 ? 1 : Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+      await Promise.all(Array.from({length:lanes}, async (_, i) => { while (next < total && !(signal && signal.aborted)){ const s = todo[next++]; await make(s, () => {}, i); on(++done, total, `आवाज़ बन रही है: ${done} / ${total}`); } }));
+    } finally { signal && signal.removeEventListener("abort", stop); }
+  }
+  const forget = specs => { for (const s of specs) clips.delete(keyOf(s)); };
 
   /* ---- साउंड और म्यूज़िक: दोनों यहीं कोड से बनते हैं, इसलिए कॉपीराइट का झंझट नहीं ---- */
   const RATE = 44100;
@@ -251,10 +267,10 @@ const AudioEngine = (() => {
       play(b.clip.buffer, b.t0 + Story.LEAD, dest);
     }
     if (P.music){
-      const v = +set.musicvol, g = gain(v), low = set.duck ? v * .35 : v, end = T.total;
+      const v = +set.musicvol, g = gain(v), song = T.song || 0, low = set.duck ? v * .35 : v, end = T.total;
       if (set.duck) for (const b of T.beats) if (b.clip && b.t0 + b.dur > from){ g.gain.setTargetAtTime(low, when(b.t0), .08); g.gain.setTargetAtTime(v, when(b.t0 + Story.LEAD + b.clip.dur), .2); }
-      g.gain.setTargetAtTime(0, when(Math.max(0, end - 1)), .3);
-      play(P.music, 0, g, end);
+      if (!T.more) g.gain.setTargetAtTime(0, when(Math.max(0, end - 1)), .3);
+      const n = a.createBufferSource(); n.buffer = P.music; n.loop = true; n.connect(g); n.start(when(from), (song + from) % P.music.duration); n.stop(when(end)); live.push(n);
     }
     return live;
   }
@@ -279,5 +295,5 @@ const AudioEngine = (() => {
     return new Blob([v], {type:"audio/wav"});
   }
   function preview(buffer){ const a = context(); stop(); const n = a.createBufferSource(); n.buffer = buffer; n.connect(a.destination); n.start(); live.push(n); }
-  return {VOICES, MUSIC, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  return {VOICES, MUSIC, makeAll, forget, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
 })();

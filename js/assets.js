@@ -16,6 +16,8 @@ const Assets = (() => {
   async function get(key){ if (memory.has(key)) return memory.get(key); const b = await store("readonly", s => s.get(key)); return b instanceof Blob ? b : null; }
   async function put(key, blob){ memory.set(key, blob); const ok = await store("readwrite", s => s.put(blob, key)); if (ok) memory.delete(key); return !!ok; }
   async function add(blob, id = Math.random().toString(36).slice(2, 12)){ await put("asset:" + id, blob); return id; }
+  const keys = async prefix => [...new Set([...memory.keys(), ...(await store("readonly", s => s.getAllKeys()) || [])])].filter(k => String(k).startsWith(prefix));
+  async function del(key){ memory.delete(key); await store("readwrite", s => s.delete(key)); }
   const read = id => get("asset:" + id);
   // चित्र तुरंत चाहिए होता है: तैयार हो तो मिलेगा, नहीं तो लोड होकर onready बुलाएगा
   function image(id){
@@ -27,6 +29,6 @@ const Assets = (() => {
   }
   const toURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
   function fromURL(u){ const [h, d] = u.split(","), s = atob(d), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type:(h.match(/data:([^;]+)/) || [])[1] || ""}); }
-  const api = {get, put, add, read, image, toURL, fromURL, onready(){}};
+  const api = {get, put, keys, del, add, read, image, toURL, fromURL, onready(){}};
   return api;
 })();
