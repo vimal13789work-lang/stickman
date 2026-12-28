@@ -243,7 +243,7 @@ const text = (k, label, ph) => el("label", {className:"f"}, label, el("input", {
 const slide = (k, label) => el("label", {className:"f"}, label, el("input", {type:"range", min:0, max:1, step:.05, value:set[k], oninput:e => apply(k, +e.target.value)}));
 const h3 = t => el("h3", {textContent:t}), grid = (...x) => el("div", {className:"tiles wide"}, ...x);
 const pic = (words, over, live) => { const c = small(220, 124), f = shot(c, words, over, live ? null : .9); if (live) return Live(c, f); f(0); return c; };
-async function setFile(k, kind){ const f = await choose(kind + "/*"); if (!f) return; try { kind === "image" ? (await createImageBitmap(f)).close() : await AudioEngine.decode(f); } catch { return say("ये फ़ाइल नहीं खुली। दूसरी चुनो।", true); } const id = await Assets.add(f); if (k === "musicfile") set.music = "own"; apply(k, id); redraw(); }
+async function setFile(k, kind){ const f = await choose(kind + "/*"); if (!f) return; try { kind === "image" ? (await createImageBitmap(f)).close() : await AudioEngine.decode(f); } catch { return say("ये फ़ाइल नहीं खुली। दूसरी चुनो।", true); } const id = await Assets.add(f); if (k === "musicfile"){ set.music = "own"; set.automusic = false; } apply(k, id); redraw(); }
 function lookTab(){
   const S = "राजू: आज मज़ा आ गया दोस्त\nमोहित: हाँ भाई, बहुत मज़ा आया", opt = (k, list, make) => grid(...list.map(([v, t]) => tile(t, make(v), String(set[k]) === v, () => { apply(k, v); redraw(); })));
   $("tab-look").replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"दिखावट"})),
@@ -256,22 +256,29 @@ function lookTab(){
     el("details", {className:"more"}, el("summary", {textContent:"क्वालिटी और बाकी सेटिंग"}), el("div", {className:"line"}, "क्वालिटी", seg("quality", [["1", "HD"], ["1.5", "Full HD"]])), el("div", {className:"line"}, "एक सेकंड में फ़्रेम", seg("fps", [["24", "24"], ["30", "30"], ["60", "60"]])), el("div", {className:"line"}, "लंबी मूवी के हिस्से", seg("part", [["5", "5 मिनट"], ["10", "10 मिनट"], ["15", "15 मिनट"]])), onoff("react", "सुनने वाले सिर हिलाएँ"), onoff("automark", "एक्शन के साथ निशान अपने आप"), onoff("bar", "वीडियो में नीचे प्रोग्रेस की लाइन")));
 }
 function soundTab(){
-  const music = el("div", {className:"list"}, ...AudioEngine.MUSIC.map(([v, t]) => { const b = el("button", {className:"pickrow", onclick:() => { if (v === "own" && !set.musicfile) return setFile("musicfile", "audio"); apply("music", v); redraw(); }}, el("span", {textContent:v === "own" ? (set.musicfile ? "अपनी फ़ाइल" : "अपनी फ़ाइल चुनो") : t})); b.setAttribute("aria-pressed", set.music === v); return el("div", {}, v !== "none" && v !== "own" ? el("button", {className:"ic", title:t + " सुनो", onclick:async () => { AudioEngine.unlock(); if (soundTab.on === v){ soundTab.on = ""; return AudioEngine.stop(); } soundTab.on = v; AudioEngine.preview(await AudioEngine.tune(v)); }}, icon("play")) : el("span", {className:"ic"}), b); }));
+  const music = el("div", {className:"list"}, ...AudioEngine.MUSIC.map(([v, t]) => { const b = el("button", {className:"pickrow", onclick:() => { if (v === "own" && !set.musicfile) return setFile("musicfile", "audio"); set.automusic = false; apply("music", v); redraw(); }}, el("span", {textContent:v === "own" ? (set.musicfile ? "अपनी फ़ाइल" : "अपनी फ़ाइल चुनो") : t})); b.setAttribute("aria-pressed", set.music === v); return el("div", {}, v !== "none" && v !== "own" ? el("button", {className:"ic", title:t + " सुनो", onclick:async () => { AudioEngine.unlock(); if (soundTab.on === v){ soundTab.on = ""; return AudioEngine.stop(); } soundTab.on = v; AudioEngine.preview(await AudioEngine.tune(v)); }}, icon("play")) : el("span", {className:"ic"}), b); }));
   $("tab-sound").replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"आवाज़"})),
     h3("किरदारों की आवाज़"), onoff("sound", "किरदार बोलें"), el("div", {className:"line"}, "क्वालिटी", seg("voiceq", [["light", "हल्की"], ["good", "अच्छी"]])), el("p", {className:"hint", textContent:"हल्की में हर आवाज़ करीब 18 MB की है, अच्छी में करीब 63 MB की। पहली बार ही डाउनलोड होती है। किरदार की आवाज़ उसके अपने पेज पर बदलती है।"}), el("div", {className:"line"}, "रफ़्तार", seg("speed", [["0.85", "धीमी"], ["1", "सामान्य"], ["1.2", "तेज़"]])), el("div", {className:"line"}, "कहानी सुनाने वाला", seg("narrator", AudioEngine.VOICES.map(([v, t]) => [v, t.split(" ")[0]]))),
-    h3("पीछे का म्यूज़िक"), music, set.musicfile ? el("div", {className:"chips"}, el("button", {textContent:"दूसरी फ़ाइल चुनो", onclick:() => setFile("musicfile", "audio")})) : null || "", slide("musicvol", "म्यूज़िक का वॉल्यूम"), onoff("duck", "बोलते समय म्यूज़िक धीमा"),
+    h3("पीछे का म्यूज़िक"), el("label", {className:"switch"}, el("span", {textContent:"AI की कहानी के साथ म्यूज़िक अपने आप"}), el("input", {type:"checkbox", checked:set.automusic, onchange:e => { set.automusic = e.target.checked; apply("music", set.automusic ? stories.find(s => s.id === sid)?.music || "none" : set.music); redraw(); }})), music, set.musicfile ? el("div", {className:"chips"}, el("button", {textContent:"दूसरी फ़ाइल चुनो", onclick:() => setFile("musicfile", "audio")})) : null || "", slide("musicvol", "म्यूज़िक का वॉल्यूम"), onoff("duck", "बोलते समय म्यूज़िक धीमा"),
     h3("साउंड"), onoff("autosfx", "एक्शन और बारिश की साउंड अपने आप"), slide("sfxvol", "साउंड का वॉल्यूम"));
 }
 
 /* ---------- फ़ाइलें ---------- */
-function openStory(s){ halt(); sid = s.id; items = copy(s.items); past = []; future = []; lastJSON = ""; active = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); refresh(); }
-function newStory(name, list){ const s = {id:uid(), name, items:list, at:Date.now()}; stories.unshift(s); openStory(s); saveStories(); return s; }
+function openStory(s){ halt(); sid = s.id; if (set.automusic){ set.music = s.music || "none"; store(); } items = copy(s.items); past = []; future = []; lastJSON = ""; active = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); refresh(); }
+// AI के तय किए नए किरदार लाइब्रेरी में जोड़ता है। जो पहले से हैं उन्हें कभी नहीं बदलता।
+function extras(text){
+  const m = Prompts.read(text); if (!m.looks.length) return m;
+  CharacterEngine.reload(); const colors = ["#1746d1", "#b3401f", "#227046", "#a02a6d", "#7a3a9c", "#0f6b75"]; let n = 0;
+  for (const l of m.looks) if (!CharacterEngine.nameError(l.name)){ const p = l.pitch || 1; CharacterEngine.put({color:colors[n % 6], shoes:"none", ...l, pitch:p + [0, .06, -.05][n % 3]}); n++; }
+  m.made = n; if (n){ tray.sig = ""; if (tabNow === "cast") cards(); } return m;
+}
+function newStory(name, list, music){ const s = {id:uid(), name, items:list, at:Date.now(), ...(music ? {music} : {})}; stories.unshift(s); openStory(s); saveStories(); return s; }
 function filesTab(){
   const list = el("ul", {className:"stories"});
   for (const s of stories.slice().sort((a, b) => b.at - a.at)){
     const o = el("button", {className:"open", onclick:() => { openStory(s); tab("story"); }}, el("b", {textContent:s.name}), el("span", {textContent:`${s.items.filter(i => i.type === "line").length} लाइनें, ${new Date(s.at).toLocaleDateString("hi-IN", {day:"numeric", month:"long"})}`})); o.setAttribute("aria-pressed", s.id === sid);
     const d = el("button", {className:"ic", title:"हटाओ", onclick:() => { const i = stories.indexOf(s); stories.splice(i, 1); if (!stories.length) newStory("नई कहानी", []); else if (s.id === sid) openStory(stories[0]); saveStories(); filesTab(); toast(`"${s.name}" हटा दी।`, () => { stories.splice(i, 0, s); saveStories(); openStory(s); filesTab(); }); }}, icon("del")); d.setAttribute("aria-label", s.name + " हटाओ");
-    list.append(el("li", {}, o, el("button", {textContent:"नकल", onclick:() => { newStory(s.name + " 2", copy(s.items)); filesTab(); }}), d));
+    list.append(el("li", {}, o, el("button", {textContent:"नकल", onclick:() => { newStory(s.name + " 2", copy(s.items), s.music); filesTab(); }}), d));
   }
   const b = (t, hint, f) => el("div", {className:"ex"}, el("button", {textContent:t, onclick:async () => { try { await f(); } catch (e){ console.error(e); say(explain(e), true); } }}), el("span", {className:"hint", textContent:hint}));
   $("tab-files").replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"फ़ाइलें"}), el("button", {className:"main", textContent:"नई कहानी", onclick:() => { newStory("नई कहानी", []); tab("story"); $("title").select(); }})),
@@ -327,12 +334,13 @@ async function generate(job){
       const text = await AI.chat(msgs, ctrl.signal, t => tell(t || what)), l = Story.parse(text);
       if (!l.some(x => x.type === "line" && x.who)) throw new Error("AI का जवाब कहानी के फ़ॉर्मेट में नहीं था। फिर कोशिश करो, या दूसरा मॉडल चुनो।");
       while (!["idle", "play"].includes(mode)){ await new Promise(r => setTimeout(r, 500)); if (ctrl.signal.aborted) throw new DOMException("", "AbortError"); } // वीडियो बन रहा हो तो रुको
-      if (!job.story) job.story = newStory(job.name, l).id;
+      const m = extras(text); job.made = (job.made || 0) + (m.made || 0);
+      if (!job.story) job.story = newStory(m.title || job.name, l, m.music).id;
       else if (job.story === sid){ halt(); items.push(...l); refresh(); }
       else { const s = stories.find(x => x.id === job.story); if (!s) throw new Error("ये कहानी हटा दी गई, इसलिए आगे नहीं लिखा।"); s.items.push(...l); s.at = Date.now(); saveStories(); }
       job.msgs = [...msgs, {role:"assistant", content:text}]; job.part++;
     }
-    toast(job.total > 1 ? `पूरी मूवी की कहानी बन गई: ${job.total} भाग।` : "कहानी बन गई।");
+    toast((job.total > 1 ? `पूरी मूवी की कहानी बन गई: ${job.total} भाग।` : "कहानी बन गई।") + (job.made ? ` ${job.made} नए किरदार भी बने।` : ""));
     if (job.home && job.home.isConnected && job.story === sid){ view("rows"); tab("story"); }
   } catch (e){
     if (e.name !== "AbortError"){ console.error(e.message); gen.err = explainAI(e); if (!job.home?.isConnected) toast(gen.err); }
@@ -340,19 +348,20 @@ async function generate(job){
   }
   gen.ctrl = null; tell("");
 }
-const ask = {type:0, topic:"", count:"17", ...load("stickman-prompt", {})}; if (ask.v !== 2){ ask.type = 0; ask.v = 2; } // नया टेम्पलेट सबसे ऊपर जुड़ा है if (!Prompts.TYPES[ask.type]) ask.type = 0;
+const ask = {type:0, topic:"", extra:"", count:"17", ...load("stickman-prompt", {})}; if (ask.v !== 2){ ask.type = 0; ask.v = 2; } // नया टेम्पलेट सबसे ऊपर जुड़ा है if (!Prompts.TYPES[ask.type]) ask.type = 0;
 function promptPanel(){
   const out = el("textarea", {className:"prompt", spellcheck:false}), chips = el("div", {className:"chips"}), tip = el("p", {className:"hint"}), done = el("p", {className:"hint"}), err = el("p", {className:"bad"}), back = el("textarea", {rows:5, placeholder:"AI का जवाब यहाँ पेस्ट करो", spellcheck:false});
   const topic = el("textarea", {rows:2, value:ask.topic, oninput:() => { ask.topic = topic.value; show(); }}), len = el("select", {onchange:() => { ask.count = len.value; show(); }}, ...Prompts.LENGTHS.map(([v, t]) => el("option", {value:v, textContent:t, selected:v === ask.count})));
-  const show = () => { out.value = Prompts.make(ask.type, ask.topic, ask.count, CharacterEngine.list().map(c => c.name)); const n = Prompts.partsOf(ask.count); tip.textContent = n > 1 ? `AI इतनी लंबी स्क्रिप्ट एक बार में नहीं दे पाता, इसलिए इसे ${n} भागों में देगा। पहला भाग पेस्ट करके "इससे कहानी बनाओ" दबाओ। फिर AI में "अगला" लिखो, और हर नया भाग "आगे जोड़ो" से जोड़ते जाओ।` : ""; topic.placeholder = "जैसे: " + Prompts.TYPES[ask.type][2]; keep("stickman-prompt", JSON.stringify(ask)); [...chips.children].forEach((b, i) => b.setAttribute("aria-pressed", i === ask.type)); };
+  const extra = el("textarea", {rows:2, value:ask.extra, placeholder:"जैसे: एक पुलिस वाला ज़रूर हो, और म्यूज़िक डरावना हो", oninput:() => { ask.extra = extra.value; show(); }});
+  const show = () => { out.value = Prompts.make(ask.type, ask.topic, ask.count, CharacterEngine.list().map(c => c.name), ask.extra); const n = Prompts.partsOf(ask.count); tip.textContent = n > 1 ? `AI इतनी लंबी स्क्रिप्ट एक बार में नहीं दे पाता, इसलिए इसे ${n} भागों में देगा। पहला भाग पेस्ट करके "इससे कहानी बनाओ" दबाओ। फिर AI में "अगला" लिखो, और हर नया भाग "आगे जोड़ो" से जोड़ते जाओ।` : ""; topic.placeholder = "जैसे: " + Prompts.TYPES[ask.type][2]; keep("stickman-prompt", JSON.stringify(ask)); [...chips.children].forEach((b, i) => b.setAttribute("aria-pressed", i === ask.type)); };
   Prompts.TYPES.forEach((t, i) => chips.append(el("button", {textContent:t[0], onclick:() => { ask.type = i; show(); }})));
   const site = (n, u) => el("a", {className:"btn", href:u, target:"_blank", rel:"noopener", textContent:n});
   const use = more => {
     if (back.value.includes("फ़ॉर्मेट के नियम:")){ err.textContent = "ये तो प्रॉम्प्ट है। इसे AI को दो, और उसका जवाब यहाँ पेस्ट करो।"; return; }
     const l = Story.parse(back.value), n = l.filter(x => x.type === "line").length; if (!n){ err.textContent = "इसमें कोई डायलॉग नहीं मिला। AI का पूरा जवाब पेस्ट करो।"; return; }
-    back.value = err.textContent = "";
+    const m = extras(back.value); back.value = err.textContent = "";
     if (more){ items.push(...l); active = -1; build(); toast(`आगे जुड़ गया। अब कुल ${T.beats.length} लाइनें, लगभग ${clock(T.total)}।`); }
-    else { newStory((ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), l); toast(`कहानी बन गई: ${n} लाइनें।`); }
+    else { newStory(m.title || (ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), l, m.music); toast(`कहानी बन गई: ${n} लाइनें।`); }
     if (Prompts.partsOf(ask.count) === 1){ view("rows"); tab("story"); }
   };
   const go = el("button", {className:"main", textContent:"कहानी बनाओ", onclick:() => {
@@ -370,7 +379,7 @@ function promptPanel(){
   out.setAttribute("aria-label", "AI को जाने वाला प्रॉम्प्ट");
   const words = el("details", {className:"more"}, el("summary", {textContent:"प्रॉम्प्ट देखो या बदलो"}), out, el("p", {className:"hint", textContent:"यही AI को जाएगा। ऊपर कुछ बदलोगे, तो प्रॉम्प्ट फिर से नया बन जाएगा।"}));
   if (!gen.ctrl) gen.err = "";
-  sub("AI से लिखवाओ", [h3("1. कैसी कहानी चाहिए"), chips, el("label", {className:"f"}, "किस बारे में", topic), el("label", {className:"f"}, "लंबाई", len), words, h3("2. कहानी बनवाओ"), auto, hand], () => rows());
+  sub("AI से लिखवाओ", [h3("1. कैसी कहानी चाहिए"), chips, el("label", {className:"f"}, "किस बारे में", topic), el("label", {className:"f"}, "अपनी तरफ़ से कुछ तय करना हो (खाली छोड़ो तो सब AI तय करेगा)", extra), el("label", {className:"f"}, "लंबाई", len), words, h3("2. कहानी बनवाओ"), auto, hand], () => rows());
   gen.paint();
   show();
 }
@@ -413,6 +422,7 @@ function boot(){
     for (const it of items){ const m = it.type === "line" ? was.find(o => o.rec && o.who === it.who && o.say === it.say) : it.type === "scene" ? was.find(o => o.bg && o.type === "scene" && o.scene === it.scene) : null; if (m){ if (m.rec) it.rec = m.rec; if (m.bg) it.bg = m.bg; } }
     active = -1; buildSoon();
   };
+  $("story").onpaste = e => { const m = extras(e.clipboardData?.getData("text") || ""), s = stories.find(x => x.id === sid); if (m.music){ s.music = m.music; if (set.automusic){ set.music = m.music; store(); } } };
   $("addline").onclick = () => { const l = items.filter(x => x.type === "line" && x.who), last = l[l.length - 1], other = l.slice().reverse().find(x => x.who !== last.who); addLine(other ? other.who : last ? last.who : "", items.length); };
   $("addscene").onclick = () => { const at = active >= 0 && active < items.length ? active + 1 : items.length; items.splice(at, 0, {type:"scene", scene:"home"}); active = -1; change(at); PICK.scene(items[at], at); };
   $("autoact").onclick = autoActions; $("undo").onclick = undo; $("redo").onclick = redo; $("newchar").onclick = () => CharacterPage.open(); $("find").oninput = cards;

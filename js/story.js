@@ -126,7 +126,7 @@ const Story = (() => {
   function tidy(text){
     const block = [...text.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map(m => m[1]).join("\n");
     return (block.trim() ? block : text).split(/\r?\n/).map(l => l.replace(/\*\*|__|`/g, "").replace(/^\s*(?:#{1,6}\s+|>\s*|[-*•]\s+|\d{1,3}[.)]\s+)+/, "").replace(/^\s*([^:：\[\]()]{1,24}?)\s*\(([^)]{1,40})\)\s*[:：]\s*(.*)$/, (all, n, how, rest) => { const a = !/\[/.test(rest) && find(ACTIONS, how); return `${n}: ${rest}${a ? ` [${a[1]}]` : ""}`; }))
-      .filter(l => !/^\s*(?:-{3,}|={3,})\s*$/.test(l) && !/^\s*(?:शीर्षक|टाइटल|title)\s*[:：]/i.test(l) && !/^\s*[\[(]?\s*(?:भाग|part)\s*[\d०-९]+\s*[\])]?\s*(?:[:：-].*)?$/i.test(l)).join("\n");
+      .filter(l => !/^\s*(?:-{3,}|={3,})\s*$/.test(l) && !/^\s*(?:शीर्षक|टाइटल|title|म्यूज़िक|रूप)\s*[:：]/i.test(nfc(l)) && !/^\s*[\[(]?\s*(?:भाग|part)\s*[\d०-९]+\s*[\])]?\s*(?:[:：-].*)?$/i.test(l)).join("\n");
   }
 
   // लाइन के तीन प्रकार: {type:"scene"}, {type:"cast"} (चुपचाप खड़े किरदार), {type:"line"}

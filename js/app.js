@@ -4,9 +4,10 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false, tl:false, v:5};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false, tl:false, v:5};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
+if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
 if (old.v !== 5){ set.autocam = "auto"; set.fps = "30"; set.v = 5; } // कैमरा और 30 फ़्रेम अब पहले से चुने रहते हैं
 
 /* ---------- हालत ---------- */
@@ -269,14 +270,15 @@ async function importFile(f){
   if (/^audio\//.test(f.type)){ const it = items[active]; return it && it.type === "line" ? attach(it, f) : say("पहले वो लाइन चुनो जिस पर ये ऑडियो लगाना है।", true); }
   const text = await f.text();
   let d = null; try { d = JSON.parse(text); } catch {}
-  if (d === null){ const l = Story.parse(text); if (!l.length) return say("इस फ़ाइल में कहानी नहीं मिली।", true); newStory(f.name.replace(/\.[^.]+$/, ""), l); return toast("कहानी खुल गई।"); }
+  if (d === null){ const l = Story.parse(text); if (!l.length) return say("इस फ़ाइल में कहानी नहीं मिली।", true); const m = extras(text); newStory(m.title || f.name.replace(/\.[^.]+$/, ""), l, m.music); return toast("कहानी खुल गई।"); }
   if (d.app !== "stickman") return say("ये स्टिकमैन की फ़ाइल नहीं है।", true);
   for (const c of d.characters || []) if (c && typeof c.name === "string" && !CharacterEngine.get(c.name) && !CharacterEngine.nameError(c.name)) CharacterEngine.put({...c, id:undefined});
   for (const [id, u] of Object.entries(d.assets || {})) if (/^[a-z0-9]+$/.test(id) && /^data:/.test(u)) await Assets.add(Assets.fromURL(u), id);
   if (Array.isArray(d.items)){
     if (d.settings) for (const k in DEF) if (typeof d.settings[k] === typeof DEF[k]) set[k] = d.settings[k];
+    if (d.settings && d.settings.automusic === undefined) set.automusic = !set.music || set.music === "none";
     keep("stickman-settings", JSON.stringify(set)); if (tabNow !== "story") tab(tabNow);
-    newStory(String(d.name || "कहानी"), d.items.filter(i => i && ((i.type === "line" && typeof i.say === "string") || (i.type === "scene" && Story.label(Story.SCENES, i.scene)) || (i.type === "cast" && Array.isArray(i.names)))));
+    newStory(String(d.name || "कहानी"), d.items.filter(i => i && ((i.type === "line" && typeof i.say === "string") || (i.type === "scene" && Story.label(Story.SCENES, i.scene)) || (i.type === "cast" && Array.isArray(i.names)))), set.music);
   }
   cards(); toast(d.items ? "कहानी खुल गई।" : "किरदार जुड़ गए।");
 }

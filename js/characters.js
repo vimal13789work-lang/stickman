@@ -89,7 +89,7 @@ const CharacterEngine = (() => {
     if (!name) return "नाम लिखो।";
     if ([...name].length > 20) return "नाम 20 अक्षर से छोटा रखो।";
     if (/[:：\[\]|।!?,،]/.test(name)) return "नाम में सिर्फ़ अक्षर और नंबर रखो।";
-    if (/^(सीन|दृश्य|scene|किरदार|cast)$/i.test(name)) return "ये नाम कहानी में खास काम के लिए है। दूसरा नाम रखो।";
+    if (/^(सीन|दृश्य|scene|किरदार|cast|रूप|शीर्षक|म्यूज़िक)$/i.test(Story.nfc(name))) return "ये नाम कहानी में खास काम के लिए है। दूसरा नाम रखो।";
     if (lib.some(c => c.id !== id && same(c.name, name))) return "इस नाम का किरदार पहले से है।";
     return "";
   };
