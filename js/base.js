@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
 const ICONS = {
   story:"M5 4h14v16H5zM8 8h8M8 12h8M8 16h5", cast:"M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 10v6M12 16l-3 5M12 16l3 5M7 13l5-1 5 1", look:"M3 5h18v14H3zM3 15l5-5 5 5 3-3 5 5M16 9h.01", sound:"M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11", files:"M3 6h7l2 2h9v11H3z",
+  ai2:"M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   play:"M7 4l13 8-13 8z", pause:"M7 4v16M17 4v16", full:"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", small:"M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", loop:"M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5",
   undo:"M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3", redo:"M15 6l5 5-5 5M20 11H10a5 5 0 0 0 0 10h3", back:"M15 5l-7 7 7 7", del:"M6 6l12 12M18 6L6 18", more:"M5 12h.01M12 12h.01M19 12h.01", edit:"M4 20l1-5L16 4l4 4L9 19z", plus:"M12 5v14M5 12h14", ai:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", paste:"M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4", book:"M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14", dice:"M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01", photo:"M3 7h4l2-3h6l2 3h4v13H3zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", lines:"M4 7h16M4 12h16M4 17h10",
 };

@@ -1,10 +1,10 @@
 "use strict";
-/* पेज का दिखने वाला हिस्सा: बाईं पट्टी के पाँच हिस्से, कहानी की लाइनें, और तस्वीरों से चुनने वाली खिड़की। */
+/* पेज का दिखने वाला हिस्सा: बाईं पट्टी के छह हिस्से, कहानी की लाइनें, और तस्वीरों से चुनने वाली खिड़की। */
 
 /* ---------- पट्टी और पैनल ---------- */
-const TABS = [["story", "कहानी"], ["cast", "किरदार"], ["look", "दिखावट"], ["sound", "आवाज़"], ["files", "फ़ाइलें"]];
+const TABS = [["story", "कहानी"], ["cast", "किरदार"], ["look", "दिखावट"], ["sound", "आवाज़"], ["files", "फ़ाइलें"], ["ai", "सेटिंग"]];
 let tabNow = "story", subBack = null;
-const PAINT = {story(){ rows(); }, cast:cards, look:lookTab, sound:soundTab, files:filesTab};
+const PAINT = {story(){ rows(); }, cast:cards, look:lookTab, sound:soundTab, files:filesTab, ai:aiTab};
 function tab(id){
   tabNow = id; closeSub(true);
   for (const [k] of TABS) $("tab-" + k).hidden = k !== id;
@@ -286,10 +286,63 @@ function filesTab(){
 function ready(){ sub("तैयार कहानियाँ", [grid(...TEMPLATES.map(([n, text]) => { const c = small(220, 124); return tile(n, Live(c, shot(c, text.split("\n").slice(0, 3).join("\n"), {names:true})), false, () => { newStory(n, Story.parse(text)); tab("story"); }); }))]); }
 async function copyText(text, from){ try { await navigator.clipboard.writeText(text); return true; } catch { const t = from || el("textarea", {value:text}); if (!from) document.body.append(t); t.focus(); t.select(); const ok = document.execCommand("copy"); if (!from) t.remove(); return ok; } }
 
+/* ---------- सेटिंग: AI की key और मॉडल ---------- */
+function aiTab(){
+  const box = $("tab-ai"), top = box.scrollTop;
+  box.replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"सेटिंग"})), h3("कहानी लिखने वाला AI"),
+    el("p", {className:"hint", textContent:"\"API key बनाओ\" दबाओ, खुली साइट पर key बनाकर कॉपी करो, और यहाँ पेस्ट करके \"जोड़ो\" दबाओ। एक से ज़्यादा AI भी जोड़ सकते हो।"}),
+    ...Object.entries(AI.LIST).map(([id, p]) => aiCard(id, p)),
+    el("p", {className:"hint", textContent:"key सिर्फ़ इसी ब्राउज़र में सेव रहती है और सीधे उसी AI को जाती है। कहानी की फ़ाइल में नहीं जाती। किसी और के कंप्यूटर पर काम के बाद उसे हटा देना।"}));
+  box.scrollTop = top;
+}
+function aiCard(id, p){
+  const k = AI.st.keys[id], on = AI.st.use === id, err = el("p", {className:"bad"}); err.setAttribute("role", "status");
+  const key = el("input", {type:"password", placeholder:k ? "नई key डालनी हो तो यहाँ" : "key यहाँ पेस्ट करो", autocomplete:"off", spellcheck:false, onkeydown:e => { if (e.key === "Enter") add.click(); }}); key.setAttribute("aria-label", p.name + " की API key");
+  const add = el("button", {className:k ? "" : "main", textContent:k ? "key बदलो" : "जोड़ो", onclick:async () => {
+    add.disabled = true; err.textContent = ""; add.textContent = "जाँच रहे हैं…";
+    try { await AI.connect(id, key.value); if (box.isConnected) aiTab(); toast(`${p.name} जुड़ गया।`); }
+    catch (e){ console.error(e.message); err.textContent = explainAI(e); add.disabled = false; add.textContent = k ? "key बदलो" : "जोड़ो"; }
+  }});
+  const model = k && el("select", {onchange:() => { k.model = model.value; AI.save(); }}, ...k.models.map(m => el("option", {value:m.id, textContent:m.name + (m.free && !/free/i.test(m.name) ? " (मुफ़्त)" : ""), selected:m.id === k.model})));
+  const box = el("section", {className:"ai" + (on ? " on" : "")},
+    el("div", {className:"head"}, el("h3", {textContent:p.name}), el("a", {className:"btn", href:p.keys, target:"_blank", rel:"noopener", textContent:"API key बनाओ"})),
+    el("p", {className:"hint", textContent:p.hint}), el("div", {className:"keyrow"}, key, add), err,
+    k ? el("label", {className:"f"}, "मॉडल", model) : null,
+    k ? el("div", {className:"chips"}, on ? el("b", {textContent:"कहानी इसी से बनेगी"}) : el("button", {textContent:"इसी से कहानी बनाओ", onclick:() => { AI.st.use = id; AI.save(); aiTab(); }}),
+      el("button", {textContent:"key हटाओ", onclick:() => { AI.forget(id); aiTab(); toast(`${p.name} की key हटा दी।`); }})) : null);
+  return box;
+}
+const explainAI = e => /[\u0900-\u097f]/.test(e.message) ? e.message : "कुछ गड़बड़ हो गई। फिर से कोशिश करो।";
+
 /* ---------- AI से कहानी ---------- */
-const ask = {type:0, topic:"", count:"17", ...load("stickman-prompt", {})}; if (!Prompts.TYPES[ask.type]) ask.type = 0;
+// कहानी बनते समय दूसरा पन्ना खोल सकते हैं, इसलिए हालत यहाँ रहती है, पन्ने में नहीं
+const gen = {ctrl:null, note:"", err:"", job:null, paint(){}};
+async function generate(job){
+  const ctrl = gen.ctrl = new AbortController(), tell = t => { gen.note = t; gen.paint(); };
+  gen.job = null; gen.err = "";
+  try {
+    while (job.part < job.total){
+      const what = job.total > 1 ? `भाग ${job.part + 1} / ${job.total} लिखा जा रहा है…` : "कहानी लिखी जा रही है…"; tell(what);
+      const msgs = job.part ? [...job.msgs, {role:"user", content:`अगला। अब भाग ${job.part + 1} लिखो, उसी फ़ॉर्मेट में, एक ही कोड ब्लॉक में।`}] : job.msgs;
+      const text = await AI.chat(msgs, ctrl.signal, t => tell(t || what)), l = Story.parse(text);
+      if (!l.some(x => x.type === "line" && x.who)) throw new Error("AI का जवाब कहानी के फ़ॉर्मेट में नहीं था। फिर कोशिश करो, या दूसरा मॉडल चुनो।");
+      while (!["idle", "play"].includes(mode)){ await new Promise(r => setTimeout(r, 500)); if (ctrl.signal.aborted) throw new DOMException("", "AbortError"); } // वीडियो बन रहा हो तो रुको
+      if (!job.story) job.story = newStory(job.name, l).id;
+      else if (job.story === sid){ halt(); items.push(...l); refresh(); }
+      else { const s = stories.find(x => x.id === job.story); if (!s) throw new Error("ये कहानी हटा दी गई, इसलिए आगे नहीं लिखा।"); s.items.push(...l); s.at = Date.now(); saveStories(); }
+      job.msgs = [...msgs, {role:"assistant", content:text}]; job.part++;
+    }
+    toast(job.total > 1 ? `पूरी मूवी की कहानी बन गई: ${job.total} भाग।` : "कहानी बन गई।");
+    if (job.home && job.home.isConnected && job.story === sid){ view("rows"); tab("story"); }
+  } catch (e){
+    if (e.name !== "AbortError"){ console.error(e.message); gen.err = explainAI(e); if (!job.home?.isConnected) toast(gen.err); }
+    if (job.part && stories.some(s => s.id === job.story)) gen.job = job;
+  }
+  gen.ctrl = null; tell("");
+}
+const ask = {type:0, topic:"", count:"17", ...load("stickman-prompt", {})}; if (ask.v !== 2){ ask.type = 0; ask.v = 2; } // नया टेम्पलेट सबसे ऊपर जुड़ा है if (!Prompts.TYPES[ask.type]) ask.type = 0;
 function promptPanel(){
-  const out = el("textarea", {className:"prompt", readOnly:true, spellcheck:false}), chips = el("div", {className:"chips"}), tip = el("p", {className:"hint"}), done = el("p", {className:"hint"}), err = el("p", {className:"bad"}), back = el("textarea", {rows:5, placeholder:"AI का जवाब यहाँ पेस्ट करो", spellcheck:false});
+  const out = el("textarea", {className:"prompt", spellcheck:false}), chips = el("div", {className:"chips"}), tip = el("p", {className:"hint"}), done = el("p", {className:"hint"}), err = el("p", {className:"bad"}), back = el("textarea", {rows:5, placeholder:"AI का जवाब यहाँ पेस्ट करो", spellcheck:false});
   const topic = el("textarea", {rows:2, value:ask.topic, oninput:() => { ask.topic = topic.value; show(); }}), len = el("select", {onchange:() => { ask.count = len.value; show(); }}, ...Prompts.LENGTHS.map(([v, t]) => el("option", {value:v, textContent:t, selected:v === ask.count})));
   const show = () => { out.value = Prompts.make(ask.type, ask.topic, ask.count, CharacterEngine.list().map(c => c.name)); const n = Prompts.partsOf(ask.count); tip.textContent = n > 1 ? `AI इतनी लंबी स्क्रिप्ट एक बार में नहीं दे पाता, इसलिए इसे ${n} भागों में देगा। पहला भाग पेस्ट करके "इससे कहानी बनाओ" दबाओ। फिर AI में "अगला" लिखो, और हर नया भाग "आगे जोड़ो" से जोड़ते जाओ।` : ""; topic.placeholder = "जैसे: " + Prompts.TYPES[ask.type][2]; keep("stickman-prompt", JSON.stringify(ask)); [...chips.children].forEach((b, i) => b.setAttribute("aria-pressed", i === ask.type)); };
   Prompts.TYPES.forEach((t, i) => chips.append(el("button", {textContent:t[0], onclick:() => { ask.type = i; show(); }})));
@@ -302,7 +355,23 @@ function promptPanel(){
     else { newStory((ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), l); toast(`कहानी बन गई: ${n} लाइनें।`); }
     if (Prompts.partsOf(ask.count) === 1){ view("rows"); tab("story"); }
   };
-  sub("AI से लिखवाओ", [h3("1. कैसी कहानी चाहिए"), chips, el("label", {className:"f"}, "किस बारे में", topic), el("label", {className:"f"}, "लंबाई", len), h3("2. प्रॉम्प्ट कॉपी करके AI को दो"), out, el("div", {className:"chips"}, el("button", {className:"main", textContent:"प्रॉम्प्ट कॉपी करो", onclick:async () => { done.textContent = await copyText(out.value, out) ? "कॉपी हो गया। अब इसे AI में पेस्ट करो।" : "कॉपी नहीं हुआ। ऊपर का टेक्स्ट चुनकर Ctrl+C दबाओ।"; }}), site("ChatGPT", "https://chatgpt.com/"), site("Gemini", "https://gemini.google.com/app"), site("Claude", "https://claude.ai/new")), done, h3("3. जो जवाब आए, यहाँ पेस्ट करो"), tip, back, err, el("div", {className:"chips"}, el("button", {className:"main", textContent:"इससे कहानी बनाओ", onclick:() => use(false)}), el("button", {textContent:"इसी कहानी में आगे जोड़ो", onclick:() => use(true)}))], () => rows());
+  const go = el("button", {className:"main", textContent:"कहानी बनाओ", onclick:() => {
+    if (ask.type === Prompts.TYPES.length - 1 && !ask.topic.trim()){ gen.err = "पहले ऊपर अपनी कहानी लिखो या पेस्ट करो।"; return gen.paint(); }
+    generate({part:0, total:Prompts.partsOf(ask.count), name:(ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), msgs:[{role:"user", content:out.value}], home:auto});
+  }}), more = el("button", {onclick:() => { gen.job.home = auto; generate(gen.job); }}), stop = el("button", {textContent:"रोको", onclick:() => gen.ctrl?.abort()});
+  const who = el("p", {className:"hint"}), note = el("p", {className:"writing"}), bad = el("p", {className:"bad"}), setup = el("button", {onclick:() => tab("ai")}); note.setAttribute("role", "status");
+  const auto = el("div", {}, who, el("div", {className:"chips"}, go, more, stop, setup), note, bad);
+  gen.paint = () => {
+    const r = AI.ready(), busy = !!gen.ctrl; who.textContent = r ? `${r.name}, मॉडल: ${r.model}` : "सीधे यहीं कहानी बनवाने के लिए पहले किसी AI की key जोड़ो। Gemini की key मुफ़्त बनती है।";
+    go.hidden = !r || busy; stop.hidden = !busy; more.hidden = busy || !r || !gen.job; if (gen.job) more.textContent = `भाग ${gen.job.part + 1} से आगे लिखवाओ`;
+    setup.hidden = busy; setup.className = r ? "" : "main"; setup.textContent = r ? "AI बदलो" : "सेटिंग में AI जोड़ो"; note.textContent = gen.note; bad.textContent = gen.err;
+  };
+  const hand = el("details", {className:"more", open:!AI.ready()}, el("summary", {textContent:"या खुद कॉपी पेस्ट करो"}), el("div", {className:"chips"}, el("button", {textContent:"प्रॉम्प्ट कॉपी करो", onclick:async () => { done.textContent = await copyText(out.value) ? "कॉपी हो गया। अब इसे AI में पेस्ट करो।" : "कॉपी नहीं हुआ। ऊपर प्रॉम्प्ट खोलो, टेक्स्ट चुनो और Ctrl+C दबाओ।"; }}), site("ChatGPT", "https://chatgpt.com/"), site("Gemini", "https://gemini.google.com/app"), site("Claude", "https://claude.ai/new")), done, tip, back, err, el("div", {className:"chips"}, el("button", {textContent:"इससे कहानी बनाओ", onclick:() => use(false)}), el("button", {textContent:"इसी कहानी में आगे जोड़ो", onclick:() => use(true)})));
+  out.setAttribute("aria-label", "AI को जाने वाला प्रॉम्प्ट");
+  const words = el("details", {className:"more"}, el("summary", {textContent:"प्रॉम्प्ट देखो या बदलो"}), out, el("p", {className:"hint", textContent:"यही AI को जाएगा। ऊपर कुछ बदलोगे, तो प्रॉम्प्ट फिर से नया बन जाएगा।"}));
+  if (!gen.ctrl) gen.err = "";
+  sub("AI से लिखवाओ", [h3("1. कैसी कहानी चाहिए"), chips, el("label", {className:"f"}, "किस बारे में", topic), el("label", {className:"f"}, "लंबाई", len), words, h3("2. कहानी बनवाओ"), auto, hand], () => rows());
+  gen.paint();
   show();
 }
 
@@ -335,7 +404,7 @@ function view(v){
 }
 function boot(){
   $("app").hidden = false;
-  for (const [k, t] of TABS){ const b = el("button", {onclick:() => tab(k)}, icon(k), el("span", {textContent:t})); b.dataset.t = k; $("rail").append(b); }
+  for (const [k, t] of TABS){ const b = el("button", {onclick:() => tab(k)}, icon(k === "ai" ? "ai2" : k), el("span", {textContent:t})); b.dataset.t = k; $("rail").append(b); }
   for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
   $("full").replaceChildren(icon("full"), el("span", {textContent:"पूरी स्क्रीन"}));
   $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("b-ready").onclick = ready;

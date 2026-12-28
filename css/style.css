@@ -9,7 +9,7 @@ h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 h2{font:700 21px/1.3 var(--head)}
 h3{font:600 17px/1.35 var(--head);margin:22px 0 8px}
 .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
-button,.btn,select,input[type=text]{font:inherit;color:inherit;min-height:38px;padding:4px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--paper)}
+button,.btn,select,input[type=text],input[type=password]{font:inherit;color:inherit;min-height:38px;padding:4px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--paper)}
 button,.btn{cursor:pointer;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 button:hover:not(:disabled),.btn:hover{border-color:var(--ink)}
 button:disabled,input:disabled{opacity:.42;cursor:default}
@@ -115,6 +115,8 @@ details.more{margin-top:8px}summary{cursor:pointer;font-weight:500;min-height:32
 #sub .tiles:has(canvas[width="220"]),#sub .tiles:has(canvas[width="200"]){grid-template-columns:repeat(2,minmax(0,1fr))}#sub .tiles:has(canvas[width="220"]) .none,#sub .tiles:has(canvas[width="200"]) .none{aspect-ratio:16/9}
 .list>div{display:flex;gap:6px;align-items:center}.pickrow{flex:1;justify-content:flex-start;border-color:transparent;margin:2px 0}.pickrow[aria-pressed=true]{background:var(--mark);color:#15181f;font-weight:700}
 .prompt{height:130px;font-size:14px;line-height:1.45;background:var(--wash);border-color:transparent}
+.ai{border:1.5px solid var(--line);border-radius:14px;padding:6px 14px 12px;margin:12px 0}.ai.on{border-color:var(--mark);background:var(--mark-soft)}
+.ai h3{margin:0}.keyrow{display:flex;gap:8px;margin-top:8px}.keyrow input{flex:1;min-width:0}.keyrow button{flex:none}.ai .bad:empty,.writing:empty{display:none}.writing{font-weight:500}
 #find{width:100%;margin:8px 0}
 #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .card{width:100%;flex-direction:column;gap:0;padding:4px;background:var(--wash);border-color:transparent;height:auto;font-weight:700;line-height:1.3;border-radius:var(--r) var(--r) 0 0}

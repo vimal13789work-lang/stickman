@@ -1,0 +1,85 @@
+"use strict";
+/* AI इंजन: जेमिनाई और बाकी AI से सीधे बात। key सिर्फ़ इसी ब्राउज़र में रहती है ("stickman-ai" में, सेटिंग से अलग),
+   इसलिए कहानी की फ़ाइल एक्सपोर्ट करने पर उसमें नहीं जाती। मॉडल की लिस्ट हर बार AI से ही आती है। */
+const AI = (() => {
+  const bearer = k => ({Authorization:"Bearer " + k});
+  // ChatGPT, Groq और OpenRouter एक ही तरीके से बात करते हैं
+  const openai = base => ({
+    head:bearer, listURL:base + "/models", rows:d => d.data || [],
+    ask:(model, msgs) => ({url:base + "/chat/completions", body:{model, messages:msgs}}),
+    read:d => { const c = d.choices?.[0]?.message?.content; return Array.isArray(c) ? c.map(x => x.text || "").join("") : c || ""; },
+  });
+  const NOT = /audio|realtime|image|tts|transcribe|embed|moderation|search|codex|instruct|whisper|guard|orpheus|safeguard|robotics|computer|live|omni|veo|lyria|nano|gemma|deep-research/i;
+  const free = m => m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0;
+  // want: पहले से कौन सा मॉडल चुना जाए, जो सबसे पहले मिल जाए
+  const LIST = {
+    gemini:{name:"Gemini", hint:"Google का। मुफ़्त में भी चलता है, रोज़ की एक सीमा तक।", keys:"https://aistudio.google.com/apikey",
+      head:k => ({"x-goog-api-key":k}), listURL:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      rows:d => (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => ({id:m.name.replace(/^models\//, ""), name:m.displayName})),
+      keep:m => /^gemini/.test(m.id) && !NOT.test(m.id), want:[/^gemini-flash-latest$/, /^gemini-[\d.]+-flash$/, /flash/],
+      ask:(model, msgs) => ({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, body:{contents:msgs.map(m => ({role:m.role === "user" ? "user" : "model", parts:[{text:m.content}]}))}}),
+      read:d => (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("")},
+    openai:{name:"ChatGPT", hint:"OpenAI का। इसकी API के पैसे लगते हैं, ChatGPT के प्लान से अलग।", keys:"https://platform.openai.com/api-keys",
+      ...openai("https://api.openai.com/v1"), keep:m => /^(gpt-|o\d|chatgpt)/.test(m.id) && !NOT.test(m.id) && !/-pro/.test(m.id), want:[/^gpt-[\d.]+-mini$/, /mini/]},
+    claude:{name:"Claude", hint:"Anthropic का। इसकी API के पैसे लगते हैं, Claude के प्लान से अलग।", keys:"https://platform.claude.com/settings/keys",
+      head:k => ({"x-api-key":k, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"}), listURL:"https://api.anthropic.com/v1/models?limit=1000",
+      rows:d => (d.data || []).map(m => ({id:m.id, name:m.display_name, max:m.max_tokens})), keep:() => true, want:[/sonnet/],
+      ask:(model, msgs, max) => ({url:"https://api.anthropic.com/v1/messages", body:{model, max_tokens:Math.min(max || 8000, 16000), messages:msgs}}),
+      read:d => (d.content || []).filter(p => p.type === "text").map(p => p.text).join("")},
+    groq:{name:"Groq", hint:"मुफ़्त में भी चलता है और बहुत तेज़ है। लंबी मूवी में इसकी मुफ़्त सीमा जल्दी आ सकती है।", keys:"https://console.groq.com/keys",
+      ...openai("https://api.groq.com/openai/v1"), keep:m => !NOT.test(m.id), want:[/llama-3\.3-70b/, /120b/, /70b/]},
+    openrouter:{name:"OpenRouter", hint:"एक ही key से बहुत सारे AI। लिस्ट में \"मुफ़्त\" वाले मॉडल ऊपर हैं।", keys:"https://openrouter.ai/keys",
+      ...openai("https://openrouter.ai/api/v1"), testURL:"https://openrouter.ai/api/v1/key", rows:d => (d.data || []).map(m => ({id:m.id, name:m.name, free:free(m)})), keep:m => !NOT.test(m.id), want:[]},
+  };
+
+  const st = {use:"", keys:{}, ...load("stickman-ai", {})};
+  const save = () => keep("stickman-ai", JSON.stringify(st));
+  const fail = (text, code) => Object.assign(new Error(text), {code});
+  async function call(id, key, url, body, signal){
+    let r; const p = LIST[id];
+    try { r = await fetch(url, {method:body ? "POST" : "GET", headers:{...p.head(key), ...(body ? {"Content-Type":"application/json"} : {})}, body:body && JSON.stringify(body), signal}); }
+    catch (e){ if (e.name === "AbortError") throw e; throw fail(`${p.name} तक नहीं पहुँच पाए। इंटरनेट देखो और फिर कोशिश करो।`, "net"); }
+    let d = {}; try { d = await r.json(); } catch (e){ if (e.name === "AbortError") throw e; }
+    if (Array.isArray(d)) d = d[0] || {};
+    if (r.ok && !d.error) return d;
+    const why = String(d.error?.message || ""), s = r.ok ? +d.error?.code || 500 : r.status;
+    if (s === 401 || /api.?key.*(not valid|invalid|expired)|(invalid|incorrect).*api.?key/i.test(why)) throw fail(`${p.name} ने ये key नहीं मानी। key दोबारा कॉपी करके डालो, या नई बनाओ।`, "key");
+    if (s === 402 || /insufficient_quota|credit balance|billing/i.test(why + (d.error?.code || ""))) throw fail(`${p.name} के खाते में पैसे या मुफ़्त सीमा नहीं बची। दूसरा AI या मॉडल चुनो।`, "money");
+    if (s === 413 || /too large|context.?length|too long|maximum context/i.test(why)) throw fail("कहानी इस मॉडल के लिए बहुत लंबी हो गई। दूसरा मॉडल चुनो।", "long");
+    if (s === 429) throw fail(`${p.name} की सीमा अभी पूरी हो गई। थोड़ी देर बाद कोशिश करो, या दूसरा मॉडल चुनो।`, "wait");
+    if (s === 403) throw fail(`${p.name} ने इस key को इजाज़त नहीं दी। ${why}`.trim(), "key");
+    if (s === 404) throw fail("ये मॉडल अब नहीं मिल रहा। सेटिंग में दूसरा मॉडल चुनो।", "model");
+    if (s >= 500) throw fail(`${p.name} अभी बहुत व्यस्त है। थोड़ी देर बाद कोशिश करो।`, "wait");
+    throw fail(`${p.name} से जवाब नहीं आया। ${why}`.trim(), "other");
+  }
+  // key जाँचकर उसके मॉडल लाता है, और सब ठीक हो तभी सेव करता है
+  async function connect(id, key){
+    const p = LIST[id]; key = key.trim(); if (!key) throw fail("पहले key डालो।");
+    if (/[^\x21-\x7e]/.test(key)) throw fail("ये key सही नहीं लगती। सिर्फ़ key कॉपी करो, आसपास का कुछ नहीं।");
+    if (p.testURL) await call(id, key, p.testURL);
+    let models = p.rows(await call(id, key, p.listURL)).filter(p.keep).map(m => ({id:m.id, name:m.name || m.id, ...(m.max ? {max:m.max} : {}), ...(m.free ? {free:true} : {})}));
+    if (!models.length) throw fail("इस key पर कहानी लिखने वाला कोई मॉडल नहीं मिला।");
+    models.sort((a, b) => !!b.free - !!a.free || (id === "claude" ? 0 : b.id.localeCompare(a.id, "en", {numeric:true})));
+    const was = st.keys[id]?.model, hit = p.want.map(w => models.find(m => w.test(m.id))).find(Boolean) || models[0];
+    st.keys[id] = {key, models, model:models.some(m => m.id === was) ? was : hit.id};
+    if (!st.keys[st.use]) st.use = id; save();
+  }
+  function forget(id){ delete st.keys[id]; if (st.use === id) st.use = Object.keys(LIST).find(k => st.keys[k]) || ""; save(); }
+  const ready = () => { const k = st.keys[st.use]; return k ? {id:st.use, name:LIST[st.use].name, model:(k.models.find(m => m.id === k.model) || {name:k.model}).name} : null; };
+  const nap = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(new DOMException("", "AbortError")); }, t = setTimeout(() => { signal.removeEventListener("abort", stop); ok(); }, ms); if (signal.aborted) stop(); else signal.addEventListener("abort", stop, {once:true}); });
+  async function chat(msgs, signal, note){
+    const id = st.use, p = LIST[id], k = st.keys[id]; if (!k) throw fail("पहले सेटिंग में किसी AI की key डालो।", "key");
+    let list = msgs;
+    for (let tries = 0;;){
+      const q = p.ask(k.model, list, k.models.find(m => m.id === k.model)?.max);
+      try { const text = p.read(await call(id, k.key, q.url, q.body, signal)); if (!text.trim()) throw fail(`${p.name} ने खाली जवाब दिया। फिर कोशिश करो, या कहानी का विषय थोड़ा बदलो।`, "empty"); return text; }
+      catch (e){
+        // लंबी मूवी में पुरानी बातचीत बड़ी हो जाए, तो प्रॉम्प्ट और आख़िरी दो भाग ही भेजते हैं
+        if (e.code === "long" && list === msgs && msgs.length > 5){ list = [msgs[0], ...msgs.slice(-4)]; continue; }
+        if (e.code !== "wait" || ++tries > 2) throw e;
+        note(`${p.name} ने थोड़ा रुकने को कहा है। ${tries * 20} सेकंड में अपने आप फिर कोशिश होगी।`); await nap(tries * 20000, signal); note("");
+      }
+    }
+  }
+  return {LIST, st, save, connect, forget, ready, chat};
+})();
