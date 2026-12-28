@@ -1,71 +1,193 @@
 "use strict";
-/* ग्राफ़िक इंजन: जगह, किरदार और लिखे हुए डायलॉग मिलाकर किसी भी पल का चित्र बनाता है। */
+/* ग्राफ़िक इंजन: जगह, मौसम, कैमरा, किरदार और लिखे हुए डायलॉग मिलाकर किसी भी पल का चित्र बनाता है। */
 const GraphicsEngine = (() => {
-  const FONT = 'Kalam,"Nirmala UI","Noto Sans Devanagari",sans-serif', S = Math.sin;
+  const S = Math.sin, C = Math.cos, TAU = Math.PI * 2;
   const {poses:{idle, seat, talk, walk, action, mix, ease}, INK, textColor} = CharacterEngine;
+  const FONTS = {hand:'Kalam,"Nirmala UI","Noto Sans Devanagari",sans-serif', plain:'Mukta,"Nirmala UI","Noto Sans Devanagari",sans-serif', heavy:'"Baloo 2","Nirmala UI","Noto Sans Devanagari",sans-serif'};
+  const rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy"};
+  const PROP = {phone:"phone", selfie:"phone", read:"book", drink:"cup", eat:"food", bat:"bat", sing:"mic", drum:"dhol"};
+  const MARK = {sleep:"zzz", sing:"note", think:"idea", surprise:"ex", hug:"heart"};
 
-  function backdrop(c, scene, W, H, g){
-    const night = scene === "night", bg = night ? "#dfe4f1" : "#fff";
-    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  /* ---- जगहें ---- */
+  function backdrop(c, place, W, H, g, t){
+    const scene = place.scene, night = scene === "night" || scene === "space", bg = night ? "#dfe4f1" : "#fff";
+    c.fillStyle = bg; c.fillRect(-W, -H, W * 3, H * 3);
+    const img = Assets.image(place.bg);
+    if (img){ const k = Math.max(W / img.width, H / img.height); c.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); return; }
     c.strokeStyle = c.fillStyle = "#a3acb8"; c.lineWidth = 3.5; c.lineCap = c.lineJoin = "round";
     const ln = (...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[i], p[i + 1]); c.stroke(); };
     const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); };
+    const box = (x, y, w, h) => { c.fillStyle = bg; c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h); };
+    const poly = (...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[i], p[i + 1]); c.closePath(); c.fillStyle = bg; c.fill(); c.stroke(); };
+    const text = (s, x, y, z) => { c.fillStyle = "#8b96a0"; c.font = `700 ${z}px ${FONTS.hand}`; c.textAlign = "center"; c.fillText(s, x, y); };
+    const sun = () => { circ(W * .86, H * .13, 34); for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4 + t * .15; ln(W * .86 + S(a) * 46, H * .13 + C(a) * 46, W * .86 + S(a) * 62, H * .13 + C(a) * 62); } };
+    const cloud = (x, y, s) => { x = (x + t * 7) % (W + 300) - 100; c.beginPath(); c.arc(x, y, 20 * s, Math.PI * .5, Math.PI * 1.5); c.arc(x + 24 * s, y - 20 * s, 24 * s, Math.PI, TAU); c.arc(x + 58 * s, y, 20 * s, Math.PI * 1.5, Math.PI * .5); c.closePath(); c.stroke(); };
     const tree = (x, s) => {
       ln(x - 9 * s, g, x - 7 * s, g - 110 * s); ln(x + 9 * s, g, x + 7 * s, g - 110 * s);
       c.beginPath();
-      for (let i = 0; i <= 8; i++){ const a = i / 8 * Math.PI * 2, X = x + S(a) * 48 * s, Y = g - 165 * s + Math.cos(a) * 42 * s; c.moveTo(X + 26 * s, Y); c.arc(X, Y, 26 * s, 0, 7); }
+      for (let i = 0; i <= 8; i++){ const a = i / 8 * TAU, X = x + S(a) * 48 * s, Y = g - 165 * s + C(a) * 42 * s; c.moveTo(X + 26 * s, Y); c.arc(X, Y, 26 * s, 0, 7); }
       c.stroke(); c.fillStyle = bg; c.beginPath(); c.ellipse(x, g - 165 * s, 62 * s, 56 * s, 0, 0, 7); c.fill();
     };
-    ln(0, g, W, g);
-    if (scene === "park"){
-      circ(W * .86, H * .13, 34);
-      for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; ln(W * .86 + S(a) * 46, H * .13 + Math.cos(a) * 46, W * .86 + S(a) * 62, H * .13 + Math.cos(a) * 62); }
-      tree(W * .1, 1.5); tree(W * .92, 1.15);
-      for (let x = 30; x < W; x += 95) ln(x, g + 22, x + 5, g + 10, x + 10, g + 22, x + 16, g + 12);
-    } else if (scene === "home"){
-      const w = Math.min(210, W * .24), y = g - 390;
-      c.strokeRect(W * .12, y, w, 170); ln(W * .12 + w / 2, y, W * .12 + w / 2, y + 170); ln(W * .12, y + 85, W * .12 + w, y + 85);
-      c.strokeRect(W * .78, g - 310, w * .72, 310); circ(W * .78 + 18, g - 150, 5);
-    } else if (scene === "road"){
-      const bw = W / 6;
-      for (let i = 0; i < 6; i++){
-        const h = [230, 330, 190, 370, 260, 310][i]; c.strokeRect(i * bw + 8, g - h, bw - 16, h);
-        for (let y = g - h + 26; y < g - 60; y += 52) for (let k = 0; k < 3; k++) c.strokeRect(i * bw + bw * (.2 + k * .23), y, bw * .12, 22);
-      }
-      c.setLineDash([46, 34]); ln(0, g + 34, W, g + 34); c.setLineDash([]);
-    } else if (night){
-      c.fillStyle = "#fff"; c.beginPath(); c.arc(W * .85, H * .13, 38, 0, 7); c.fill(); c.stroke();
-      for (let i = 0; i < 16; i++){ const x = (i * 397 + 60) % W, y = (i * 83 + 30) % (H * .34); if (Math.abs(x - W * .85) > 70){ ln(x - 5, y, x + 5, y); ln(x, y - 5, x, y + 5); } }
-      tree(W * .09, 1.4);
+    const grass = () => { for (let x = 30; x < W; x += 95) ln(x, g + 22, x + 5, g + 10, x + 10, g + 22, x + 16, g + 12); };
+    const stars = () => { for (let i = 0; i < 22; i++){ const x = (i * 397 + 60) % W, y = (i * 83 + 30) % (H * .4), r = 3 + 3 * Math.abs(S(t * 1.5 + i)); if (Math.abs(x - W * .85) > 70){ ln(x - r, y, x + r, y); ln(x, y - r, x, y + r); } } };
+    const window_ = (x, y, w, h) => { box(x, y, w, h); ln(x + w / 2, y, x + w / 2, y + h); ln(x, y + h / 2, x + w, y + h / 2); };
+    ln(-W, g, W * 2, g);
+    switch (scene){
+      case "park": sun(); cloud(W * .3, H * .16, 1.1); tree(W * .1, 1.5); tree(W * .92, 1.15); grass(); break;
+      case "home": { const w = Math.min(210, W * .24); window_(W * .12, g - 390, w, 170); c.strokeRect(W * .78, g - 310, w * .72, 310); circ(W * .78 + 18, g - 150, 5); break; }
+      case "road": { const bw = W / 6; for (let i = 0; i < 6; i++){ const h = [230, 330, 190, 370, 260, 310][i]; c.strokeRect(i * bw + 8, g - h, bw - 16, h); for (let y = g - h + 26; y < g - 60; y += 52) for (let k = 0; k < 3; k++) c.strokeRect(i * bw + bw * (.2 + k * .23), y, bw * .12, 22); } c.setLineDash([46, 34]); ln(0, g + 34, W, g + 34); c.setLineDash([]); break; }
+      case "night": c.fillStyle = "#fff"; c.beginPath(); c.arc(W * .85, H * .13, 38, 0, 7); c.fill(); c.stroke(); stars(); tree(W * .09, 1.4); break;
+      case "school": box(W * .24, g - 420, W * .52, 190); text("अ आ इ ई   1 2 3", W * .5, g - 310, Math.min(46, W * .04)); ln(W * .24, g - 222, W * .76, g - 222); for (const x of [.06, .84]){ box(W * x, g - 96, W * .11, 16); ln(W * (x + .01), g - 80, W * (x + .01), g); ln(W * (x + .1), g - 80, W * (x + .1), g); } break;
+      case "temple": { const x = W * .5, w = Math.min(330, W * .4); box(x - w / 2, g - 210, w, 210); poly(x - w * .4, g - 210, x - w * .1, g - 440, x + w * .1, g - 440, x + w * .4, g - 210); ln(x, g - 440, x, g - 500); poly(x, g - 500, x + 46, g - 486, x, g - 470); c.beginPath(); c.moveTo(x - 40, g); c.lineTo(x - 40, g - 90); c.arc(x, g - 90, 40, Math.PI, 0); c.lineTo(x + 40, g); c.stroke(); circ(x, g - 165, 9); ln(x, g - 210, x, g - 174); for (const k of [-.36, .36]) ln(x + w * k, g, x + w * k, g - 210); break; }
+      case "market": { const w = W / 4; for (let i = 0; i < 4; i++){ const x = i * w + 14, ww = w - 28; box(x, g - 190, ww, 190); ln(x, g - 74, x + ww, g - 74); poly(x - 10, g - 190, x + 14, g - 262, x + ww - 14, g - 262, x + ww + 10, g - 190); for (let k = 1; k < 5; k++) ln(x - 10 + k * (ww + 20) / 5, g - 190, x + 14 + k * (ww - 28) / 5, g - 262); text(["फल", "चाय", "कपड़े", "मिठाई"][i], x + ww / 2, g - 280, 26); for (let k = 0; k < 4; k++) circ(x + ww * (.2 + k * .2), g - 88, 12); } break; }
+      case "beach": sun(); cloud(W * .1, H * .15, 1); for (let r = 0; r < 3; r++){ c.beginPath(); for (let x = 0; x <= W; x += 10){ const y = g - 96 + r * 28 + S(x * .03 + t * 1.6 + r * 2) * 7; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } poly(W * .62, g - 130, W * .74, g - 130, W * .71, g - 104, W * .65, g - 104); poly(W * .68, g - 134, W * .68, g - 230, W * .73, g - 146); ln(W * .08, g, W * .11, g - 210); for (let i = 0; i < 6; i++){ const a = -2.7 + i * .5; c.beginPath(); c.moveTo(W * .11, g - 210); c.quadraticCurveTo(W * .11 + C(a) * 60, g - 250 + S(a) * 26, W * .11 + C(a) * 105, g - 196 + S(a) * 30); c.stroke(); } break;
+      case "hills": sun(); poly(-20, g, W * .2, g - 330, W * .42, g); poly(W * .28, g, W * .56, g - 420, W * .84, g); poly(W * .66, g, W * .88, g - 280, W * 1.1, g); ln(W * .5, g - 330, W * .53, g - 300, W * .56, g - 335, W * .59, g - 305, W * .62, g - 330); ln(W * .155, g - 256, W * .19, g - 236, W * .22, g - 262, W * .245, g - 254); cloud(W * .55, H * .14, 1); grass(); break;
+      case "village": { sun(); const x = W * .8; box(x - 85, g - 130, 170, 130); poly(x - 112, g - 124, x, g - 226, x + 112, g - 124); box(x - 22, g - 80, 44, 80); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++){ const X = W * (.03 + i * .045) + r * 10, y = g - 14 - r * 30; ln(X, y, X, y - 30); ln(X, y - 14, X - 8, y - 26); ln(X, y - 14, X + 8, y - 26); } cloud(W * .35, H * .17, 1); break; }
+      case "office": window_(W * .06, g - 400, W * .2, 160); window_(W * .74, g - 400, W * .2, 160); circ(W * .5, g - 360, 36); ln(W * .5, g - 360, W * .5, g - 384); ln(W * .5, g - 360, W * .5 + 16, g - 350); box(W * .38, g - 104, W * .24, 14); ln(W * .39, g - 90, W * .39, g); ln(W * .61, g - 90, W * .61, g); box(W * .46, g - 172, W * .08, 54); ln(W * .5, g - 118, W * .5, g - 104); break;
+      case "hospital": box(W * .06, g - 72, W * .24, 26); ln(W * .06, g - 130, W * .06, g); ln(W * .3, g - 100, W * .3, g); box(W * .07, g - 92, W * .06, 20); ln(W * .34, g, W * .34, g - 220, W * .37, g - 220); box(W * .36, g - 216, 24, 38); window_(W * .72, g - 390, W * .18, 150); c.strokeStyle = "#d58b86"; c.lineWidth = 12; ln(W * .5, g - 390, W * .5, g - 320); ln(W * .5 - 35, g - 355, W * .5 + 35, g - 355); break;
+      case "ground": for (let i = 0; i < 3; i++) ln(0, g - 90 - i * 34, W, g - 90 - i * 34); for (let i = 0; i < W / 26; i++) for (let r = 0; r < 3; r++) circ(i * 26 + r * 9 + 8, g - 103 - r * 34 - Math.abs(S(t * 4 + i * 1.7 + r)) * 5, 7); for (const x of [.1, .9]){ ln(W * x, g - 90, W * x, g - 380); box(W * x - 40, g - 420, 80, 42); } for (const k of [-10, 0, 10]) ln(W * .5 + k, g, W * .5 + k, g - 66); grass(); break;
+      case "station": { ln(0, g + 26, W, g + 26); for (let x = 0; x < W; x += 60) ln(x, g + 26, x - 16, g + 46); const x = W * .5; for (let i = -1; i < 3; i++){ const X = i * W * .36 + 10; box(X, g - 250, W * .34, 210); for (let k = 0; k < 4; k++) c.strokeRect(X + W * (.02 + k * .08), g - 214, W * .055, 62); circ(X + W * .07, g - 24, 18); circ(X + W * .27, g - 24, 18); } box(x - 95, g - 396, 190, 62); text("स्टेशन", x, g - 354, 34); break; }
+      case "kitchen": box(W * .04, g - 120, W * .4, 120); for (let i = 1; i < 4; i++) ln(W * (.04 + i * .1), g - 120, W * (.04 + i * .1), g); box(W * .1, g - 138, W * .13, 18); box(W * .13, g - 184, W * .07, 44); for (let i = 0; i < 3; i++){ c.beginPath(); c.moveTo(W * (.145 + i * .02), g - 194); c.quadraticCurveTo(W * (.145 + i * .02) + 10, g - 212, W * (.145 + i * .02) + S(t * 3 + i) * 5, g - 234); c.stroke(); } box(W * .05, g - 400, W * .38, 90); box(W * .82, g - 320, W * .13, 320); ln(W * .82, g - 200, W * .95, g - 200); break;
+      case "desert": sun(); c.beginPath(); c.moveTo(-20, g - 40); c.quadraticCurveTo(W * .22, g - 190, W * .5, g - 50); c.quadraticCurveTo(W * .75, g - 200, W + 20, g - 60); c.stroke(); for (const [x, s] of [[W * .1, 1.2], [W * .9, .9]]){ c.lineWidth = 20 * s; c.beginPath(); c.moveTo(x, g); c.lineTo(x, g - 150 * s); c.moveTo(x, g - 70 * s); c.lineTo(x + 40 * s, g - 70 * s); c.lineTo(x + 40 * s, g - 116 * s); c.moveTo(x, g - 50 * s); c.lineTo(x - 36 * s, g - 50 * s); c.lineTo(x - 36 * s, g - 90 * s); c.stroke(); c.lineWidth = 3.5; } break;
+      case "space": stars(); c.fillStyle = "#fff"; c.beginPath(); c.arc(W * .8, H * .18, 58, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.ellipse(W * .8, H * .18, 98, 18, -.3, 0, 7); c.stroke(); for (const [x, r] of [[.12, 40], [.36, 24], [.66, 34], [.9, 22]]){ c.beginPath(); c.ellipse(W * x, g + 26, r, r * .28, 0, 0, 7); c.stroke(); } { const y = H * .2 + S(t) * 12, x = W * .18; poly(x - 20, y + 50, x - 20, y - 10, x, y - 48, x + 20, y - 10, x + 20, y + 50); circ(x, y, 9); poly(x - 20, y + 30, x - 38, y + 60, x - 20, y + 50); poly(x + 20, y + 30, x + 38, y + 60, x + 20, y + 50); } break;
+      case "stage": for (const s of [-1, 1]) for (let i = 0; i < 4; i++){ const x = W * .5 + s * (W * .5 - i * W * .035); c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x - s * 26, g * .5, x, g); c.stroke(); } for (let i = 0; i < 9; i++){ c.beginPath(); c.arc(W * (i + .5) / 9, 0, W / 18, 0, Math.PI); c.stroke(); } c.fillStyle = "rgba(242,194,48,.16)"; for (const x of [.3, .7]){ const a = S(t * .8 + x * 9) * .06; c.beginPath(); c.moveTo(W * x, 0); c.lineTo(W * (x + a - .13), g); c.lineTo(W * (x + a + .13), g); c.fill(); } ln(0, g + 40, W, g + 40); break;
     }
   }
+
+  /* ---- मौसम, रोशनी और असर ---- */
+  function weather(c, kind, W, H, t){
+    c.save(); c.lineCap = "round";
+    const each = (n, f) => { for (let i = 0; i < n; i++) f(i, rnd(i), rnd(i + 500)); };
+    if (kind === "rain" || kind === "storm"){
+      const wind = kind === "storm" ? .5 : .12; c.strokeStyle = "rgba(47,127,208,.5)"; c.lineWidth = 2.5;
+      each(kind === "storm" ? 190 : 120, (i, a, b) => { const y = ((b + t * (1.2 + a * .5)) % 1) * (H + 60) - 30, x = ((a * 1.3 - .1) * W + y * -wind + W * 1.3) % (W * 1.2); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 26 * wind, y + 26); c.stroke(); });
+      if (kind === "storm" && t % 4.2 < .16){ c.fillStyle = "rgba(255,255,255,.75)"; c.fillRect(0, 0, W, H); c.strokeStyle = "#f2c230"; c.lineWidth = 7; c.beginPath(); c.moveTo(W * .3, 0); c.lineTo(W * .26, H * .16); c.lineTo(W * .32, H * .18); c.lineTo(W * .25, H * .42); c.stroke(); }
+    }
+    if (kind === "snow"){ c.fillStyle = "#fff"; c.strokeStyle = "#8fb0d0"; c.lineWidth = 1.5; each(90, (i, a, b) => { const y = ((b + t * (.09 + a * .07)) % 1) * (H + 20) - 10, x = a * W + S(t + i) * 22; c.beginPath(); c.arc(x, y, 3 + a * 4, 0, 7); c.fill(); c.stroke(); }); }
+    if (kind === "leaves" || kind === "petals") each(34, (i, a, b) => { const y = ((b + t * (.1 + a * .06)) % 1) * (H + 40) - 20, x = ((a + t * .03) % 1) * W + S(t * 1.4 + i) * 40; c.save(); c.translate(x, y); c.rotate(t * 1.5 + i); c.fillStyle = kind === "leaves" ? ["#c2702d", "#d9a03a", "#8a9a3a"][i % 3] : ["#e58ab0", "#f2c230", "#f0a0a0"][i % 3]; c.beginPath(); c.ellipse(0, 0, 11, 5, 0, 0, 7); c.fill(); c.restore(); });
+    if (kind === "fog") for (let i = 0; i < 6; i++){ const x = ((i * .23 + t * .02) % 1.4 - .2) * W, y = H * (.35 + (i % 3) * .16), g = c.createRadialGradient(x, y, 0, x, y, W * .34); g.addColorStop(0, "rgba(225,230,235,.75)"); g.addColorStop(1, "rgba(225,230,235,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    c.restore();
+  }
+  function light(c, kind, W, H){
+    if (!kind) return; c.save(); c.globalCompositeOperation = "multiply";
+    c.fillStyle = {morning:"#fff3d6", evening:"#ffd0a3", dark:"#8f9bc4"}[kind]; c.fillRect(0, 0, W, H); c.restore();
+  }
+  const heart = (c, x, y, r) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.6, y - r * .2, x - r * .7, y - r * 1.3, x, y - r * .4); c.bezierCurveTo(x + r * .7, y - r * 1.3, x + r * 1.6, y - r * .2, x, y + r); c.fill(); };
+  const COL = ["#1746d1", "#d6336c", "#f2c230", "#227046", "#b3401f", "#7a3a9c"];
+  function effect(c, kind, q, dur, W, H, at){
+    c.save();
+    if (kind === "confetti") for (let i = 0; i < 110; i++){ const a = rnd(i), y = -40 + q * (190 + rnd(i + 9) * 240) - rnd(i + 70) * 220; if (y > H) continue; c.save(); c.translate(a * W + S(q * 3 + i) * 22, y); c.rotate(q * 4 + i); c.fillStyle = COL[i % 6]; c.fillRect(-6, -4, 12, 8); c.restore(); }
+    if (kind === "hearts") for (let i = 0; i < 26; i++){ const y = H + 30 - q * (170 + rnd(i) * 200) + rnd(i + 40) * 260; c.globalAlpha = .85; c.fillStyle = i % 3 ? "#d6336c" : "#e58ab0"; heart(c, rnd(i + 5) * W + S(q * 2 + i) * 18, y, 9 + rnd(i + 8) * 12); }
+    if (kind === "fireworks") for (let k = 0; k < 6; k++){ const s = q - k * .45; if (s < 0 || s > 1.3) continue; const x = W * (.15 + rnd(k + 3) * .7), y = H * (.12 + rnd(k + 23) * .24), r = ease(s / .9) * 120; c.globalAlpha = 1 - s / 1.3; c.strokeStyle = COL[k % 6]; c.lineWidth = 5; c.lineCap = "round"; for (let i = 0; i < 14; i++){ const a = i / 14 * TAU; c.beginPath(); c.moveTo(x + C(a) * r * .65, y + S(a) * r * .65 + s * s * 26); c.lineTo(x + C(a) * r, y + S(a) * r + s * s * 30); c.stroke(); } }
+    if (kind === "boom" && q < 1.1){ const k = ease(q / .18), {x, y} = at || {x:W / 2, y:H * .4}; c.globalAlpha = Math.min(1, (1.1 - q) * 3); c.translate(x, y - 40); c.scale(k, k); const star = (r1, r2, f) => { c.beginPath(); for (let i = 0; i < 24; i++){ const r = i % 2 ? r2 : r1 * (.85 + rnd(i) * .3), a = i / 24 * TAU; c.lineTo(C(a) * r, S(a) * r); } c.closePath(); c.fillStyle = f; c.fill(); }; star(200, 120, "#a8281a"); star(160, 95, "#f2c230"); c.fillStyle = INK; c.font = `700 58px ${FONTS.hand}`; c.textAlign = "center"; c.fillText("धड़ाम!", 0, 20); }
+    if (kind === "speed"){ c.strokeStyle = "rgba(21,24,31,.45)"; for (let i = 0; i < 46; i++){ const a = i / 46 * TAU + rnd(i + Math.floor(q * 14)) * .1, r = Math.max(W, H) * (.42 + rnd(i * 3 + Math.floor(q * 14)) * .12); c.lineWidth = 2 + rnd(i) * 5; c.beginPath(); c.moveTo(W / 2 + C(a) * r, H * .45 + S(a) * r * .75); c.lineTo(W / 2 + C(a) * W, H * .45 + S(a) * W); c.stroke(); } }
+    if (kind === "flash" && q < .5){ c.globalAlpha = 1 - q * 2; c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); }
+    c.restore();
+  }
+  function mark(c, kind, h, q, side){
+    const r = h.r, x = h.x + side * r * 1.35, y = h.y - r * 1.05, k = ease(q / .2); c.save(); c.translate(x, y); c.scale(k * r / 34, k * r / 34); c.lineCap = c.lineJoin = "round"; c.textAlign = "center";
+    const big = (s, col) => { c.font = `700 58px ${FONTS.hand}`; c.lineWidth = 8; c.strokeStyle = "#fff"; c.fillStyle = col; c.strokeText(s, 0, 12); c.fillText(s, 0, 12); };
+    c.rotate(S(q * 5) * .08);
+    if (kind === "q") big("?", "#1746d1"); if (kind === "ex") big("!", "#a8281a");
+    if (kind === "heart"){ c.fillStyle = "#d6336c"; heart(c, 0, -4, 17 + S(q * 8) * 3); }
+    if (kind === "note") for (const [d, o] of [[0, 0], [30, 1.6]]){ const u = (q * .8 + o) % 2; c.globalAlpha = Math.max(0, 1 - u / 2); c.fillStyle = c.strokeStyle = "#7a3a9c"; c.lineWidth = 4; c.beginPath(); c.ellipse(d, 4 - u * 30, 8, 6, -.3, 0, 7); c.fill(); c.beginPath(); c.moveTo(d + 7, 2 - u * 30); c.lineTo(d + 7, -26 - u * 30); c.lineTo(d + 18, -20 - u * 30); c.stroke(); }
+    if (kind === "zzz") for (let i = 0; i < 3; i++){ const u = (q * .6 + i / 3) % 1; c.globalAlpha = 1 - u; c.font = `700 ${22 + u * 26}px ${FONTS.plain}`; c.fillStyle = "#1746d1"; c.fillText("Z", u * 38, -u * 62); }
+    if (kind === "idea"){ c.fillStyle = "#f2c230"; c.strokeStyle = INK; c.lineWidth = 3.5; c.beginPath(); c.arc(0, -12, 17, 0, 7); c.fill(); c.stroke(); c.strokeRect(-7, 6, 14, 10); for (let i = 0; i < 5; i++){ const a = -2.7 + i * .57; c.beginPath(); c.moveTo(C(a) * 25, -12 + S(a) * 25); c.lineTo(C(a) * 34, -12 + S(a) * 34); c.stroke(); } }
+    if (kind === "anger"){ c.strokeStyle = "#a8281a"; c.lineWidth = 6; for (let i = 0; i < 4; i++){ c.save(); c.rotate(i * Math.PI / 2); c.beginPath(); c.moveTo(5, -18); c.quadraticCurveTo(5, -5, 18, -5); c.stroke(); c.restore(); } }
+    if (kind === "sweat"){ c.fillStyle = "#7db8ea"; c.strokeStyle = "#2f7fd0"; c.lineWidth = 3; const d = q * 16 % 14; c.beginPath(); c.moveTo(0, -14 + d); c.quadraticCurveTo(13, 6 + d, 0, 12 + d); c.quadraticCurveTo(-13, 6 + d, 0, -14 + d); c.fill(); c.stroke(); }
+    c.restore();
+  }
+
+  /* ---- लिखे हुए डायलॉग ---- */
   function wrap(c, text, max){
     const rows = []; let row = "";
     for (const w of text.split(" ")){ const s = row ? row + " " + w : w; if (row && c.measureText(s).width > max){ rows.push(row); row = w; } else row = s; }
     rows.push(row); return rows;
   }
-  function caption(c, text, W, H, color){
-    const box = H * (H > W ? .2 : .195); let fs = 40, rows;
-    do { fs -= 2; c.font = `700 ${fs}px ${FONT}`; rows = wrap(c, text, W - 110); }
-    while (fs > 18 && (rows.length * fs * 1.4 > box || rows.some(r => c.measureText(r).width > W - 60)));
-    const lh = fs * 1.38; let y = H - 22 - box / 2 - (rows.length - 1) * lh / 2 + fs * .33;
-    c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 9; c.strokeStyle = "#fff"; c.fillStyle = color;
-    for (const r of rows){ c.strokeText(r, W / 2, y); c.fillText(r, W / 2, y); y += lh; }
+  // done: 0 से 1, कितना बोला जा चुका है (शब्द साथ साथ रंगने के लिए)
+  function lines(c, rows, x, y, lh, color, done, halo){
+    const total = rows.join("").length; let n = 0; c.textAlign = "left"; c.lineJoin = "round";
+    for (const r of rows){
+      let X = x - c.measureText(r).width / 2;
+      if (done >= 1){ if (halo){ c.lineWidth = halo; c.strokeStyle = "#fff"; c.strokeText(r, X, y); } c.fillStyle = color; c.fillText(r, X, y); n += r.length; }
+      else for (const w of r.split(/(?<= )/)){ if (halo){ c.lineWidth = halo; c.strokeStyle = "#fff"; c.strokeText(w, X, y); } c.fillStyle = n / total <= done ? color : "#a3acb8"; c.fillText(w, X, y); X += c.measureText(w).width; n += w.length; }
+      y += lh;
+    }
+  }
+  function caption(c, text, W, H, color, set, done, font){
+    const box = H * (H > W ? .2 : .195), k = +set.capsize; let fs = 38 * k + 2, rows;
+    do { fs -= 2; c.font = `700 ${fs}px ${font}`; rows = wrap(c, text, W - 110); }
+    while (fs > 18 && (rows.length * fs * 1.4 > box * Math.max(1, k) || rows.some(r => c.measureText(r).width > W - 60)));
+    const lh = fs * 1.38, top = set.captions === "top", mid = top ? 30 + box * .42 : H - 22 - box / 2;
+    if (set.capbox){ const w = Math.max(...rows.map(r => c.measureText(r).width)) + 48, h = rows.length * lh + 18; c.fillStyle = "rgba(255,255,255,.9)"; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, mid - h / 2, w, h, 8); c.fill(); c.stroke(); }
+    lines(c, rows, W / 2, mid - (rows.length - 1) * lh / 2 + fs * .33, lh, color, done, 9);
+  }
+  function bubble(c, text, h, view, color, set, done, kind, font, q){
+    const W = view.w;
+    const fs = 28 * +set.capsize; c.font = `700 ${fs}px ${font}`;
+    const rows = wrap(c, text, Math.min(W * .5, 380 * +set.capsize)), lh = fs * 1.36, w = Math.max(60, ...rows.map(r => c.measureText(r).width)) + 44, H = rows.length * lh + 26;
+    const x = Math.max(view.x + w / 2 + 14, Math.min(view.x + W - w / 2 - 14, h.x)), y = Math.max(view.y + H / 2 + 12, h.top - 26 - H / 2), k = ease(q / .18);
+    c.save(); c.translate(h.x, h.top); c.scale(k, k); c.translate(-h.x, -h.top);
+    c.fillStyle = "#fff"; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = "round"; c.beginPath();
+    if (kind === "shout"){ const n = 30; for (let i = 0; i < n; i++){ const a = i / n * TAU, r = i % 2 ? 1.02 : 1.24; c.lineTo(x + C(a) * w * .56 * r, y + S(a) * (H * .62 + 8) * r); } c.closePath(); c.fill(); c.stroke(); }
+    else {
+      c.roundRect(x - w / 2, y - H / 2, w, H, kind === "think" ? H / 2 : 18); c.fill(); c.stroke();
+      const b = y + H / 2, tx = Math.max(x - w / 2 + 30, Math.min(x + w / 2 - 30, h.x));
+      if (kind === "think") for (const [d, r] of [[8, 8], [22, 5]]){ c.beginPath(); c.arc(tx, b + d, r, 0, 7); c.fill(); c.stroke(); }
+      else { c.beginPath(); c.moveTo(tx - 12, b - 2); c.lineTo(h.x, b + 24); c.lineTo(tx + 12, b - 2); c.fill(); c.beginPath(); c.moveTo(tx - 12, b); c.lineTo(h.x, b + 24); c.lineTo(tx + 12, b); c.stroke(); }
+    }
+    lines(c, rows, x, y - (rows.length - 1) * lh / 2 + fs * .33, lh, color, done, 0); c.restore();
+  }
+  function card(c, W, H, title, sub, k, font){
+    c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = k; c.fillStyle = INK; c.textAlign = "center";
+    let fs = W * .085 + 4, rows; do { fs -= 4; c.font = `700 ${fs}px ${font}`; rows = wrap(c, title, W * .84); } while (fs > 26 && (rows.length > 3 || rows.some(r => c.measureText(r).width > W * .9)));
+    let y = H * .47 - (rows.length - 1) * fs * .65; for (const r of rows){ c.fillText(r, W / 2, y); y += fs * 1.3; }
+    if (sub){ c.font = `400 ${Math.max(24, W * .028)}px ${font}`; c.fillStyle = "#56616b"; c.fillText(sub, W / 2, y + 4, W * .86); }
+    c.restore();
   }
 
-  function render(c, T, t, {names = true, captions = true} = {}){
-    const {W, H} = T, g = H * (H > W ? .7 : .74);
-    const last = T.beats[T.beats.length - 1];
-    // कहानी में अभी कोई डायलॉग न हो तो भी किरदार खड़े दिखें
-    const b = T.beats.find(q => t < q.t0 + q.dur) || last;
-    if (!b){ backdrop(c, "plain", W, H, g); return; }
-    const q = Math.min(t - b.t0, b.dur), sq = q - Story.LEAD, MOVES = Story.MOVES;
-    backdrop(c, b.scene, W, H, g);
+  /* ---- एक फ़्रेम ---- */
+  function render(c, T, t, set){
+    c.save(); const q = +set.quality; c.setTransform(q, 0, 0, q, 0, 0); frame(c, T, t, set);
+    c.restore(); theme(c, T, t, set);
+  }
+  function theme(c, T, t, set){
+    const f = {black:"invert(1) hue-rotate(180deg)", bw:"grayscale(1)", old:"sepia(.75) contrast(1.05)"}[set.theme], cv = c.canvas;
+    if (f){ c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "copy"; c.filter = f; c.drawImage(cv, 0, 0); c.restore(); }
+    c.save(); const q = +set.quality; c.setTransform(q, 0, 0, q, 0, 0);
+    if (set.theme === "copy"){ c.globalCompositeOperation = "multiply"; c.fillStyle = "#fffbe8"; c.fillRect(0, 0, T.W, T.H); c.strokeStyle = "#c4d8ea"; c.lineWidth = 2; for (let y = 40; y < T.H; y += 40){ c.beginPath(); c.moveTo(0, y); c.lineTo(T.W, y); c.stroke(); } c.strokeStyle = "#e9a5a5"; c.beginPath(); c.moveTo(64, 0); c.lineTo(64, T.H); c.stroke(); }
+    // लोगो सबसे बाद में, ताकि कागज़ का रंग बदलने से उसके रंग न बदलें
+    const logo = Assets.image(set.logo), s = Math.min(T.W, T.H) * .11;
+    if (logo){ const kk = s / Math.max(logo.width, logo.height); c.drawImage(logo, T.W - logo.width * kk - 20, 20, logo.width * kk, logo.height * kk); }
+    if (set.theme === "old"){ c.strokeStyle = "rgba(60,40,20,.35)"; c.lineWidth = 1.5; const k = Math.floor(t * 12); for (let i = 0; i < 4; i++){ const x = rnd(k + i * 31) * T.W; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 4, T.H); c.stroke(); } }
+    c.restore();
+  }
+  function frame(c, T, t, set){
+    const {W, H} = T, font = FONTS[set.font], g = H * (H > W ? .7 : .74);
+    if (T.intro && t < T.intro) return card(c, W, H, set.title, set.subtitle, ease(t / .4) * ease((T.intro - t) / .3), font);
+    if (T.beats.length && set.outro && t > T.end + .5) return card(c, W, H, set.outro, "", ease((t - T.end - .5) / .4), font);
+    const last = T.beats[T.beats.length - 1], b = T.beats.find(q => t < q.t0 + q.dur) || last;
+    if (!b) return backdrop(c, {scene:"plain"}, W, H, g, t);
+    const q = Math.max(0, Math.min(t - b.t0, b.dur)), sq = q - Story.LEAD, MOVES = Story.MOVES, it = b.item;
     const X = k => b.from[k] + (b.to[k] - b.from[k]) * (b.who === k && MOVES[b.action] ? Math.min(1, q / b.act) : 1);
     const on = k => X(k) > -100 && X(k) < W + 100;
+
+    /* कैमरा: z = कितना पास, (fx, fy) = किस पर */
+    let z = 1, fx = W / 2, fy = H / 2, dx = 0, dy = 0, tilt = 0; const cam = it.cam || (set.autocam && b.who ? "auto" : ""), io = ease(q / .45) * ease((b.dur - q) / .3);
+    if (cam === "auto") z = 1 + .16 * io; if (cam === "in") z = 1 + .5 * io; if (cam === "face") z = 1 + 1.1 * io; if (cam === "out") z = 1 + .4 * (q / b.dur);
+    if (cam === "tilt"){ tilt = .07 * io; z = 1 + .22 * io; }
+    if (cam === "pan"){ z = 1.3; fx = W * (.38 + .24 * q / b.dur); }
+    else if (z > 1 && b.who && on(b.who)){ fx = X(b.who); const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(b.who)]) * T.size * 236; fy = cam === "face" ? g - top : g - top * .7; }
+    if (cam === "shake"){ z = 1.05; dx = S(t * 61) * 9 * io; dy = S(t * 47) * 7 * io; }
+    fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, fx)); fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, fy));
+    c.save(); c.translate(W / 2 + dx, H / 2 + dy); c.rotate(tilt); c.scale(z, z); c.translate(-fx, -fy);
+    backdrop(c, b.place, W, H, g, t);
+
+    let head = null, side = 1;
     T.names.forEach((k, i) => {
       if (!on(k)) return;
-      const x = X(k), me = b.who === k, moving = me && MOVES[b.action] && q < b.act && b.from[k] !== b.to[k];
+      const x = X(k), me = b.who === k, moving = me && MOVES[b.action] && q < b.act && b.from[k] !== b.to[k], look = T.cast[i];
       const speaking = me && sq >= 0 && sq < b.talk;
       const target = !me && b.who && on(b.who) ? b.who : T.names.filter(n => n !== k && on(n)).sort((m, n) => Math.abs(X(m) - x) - Math.abs(X(n) - x))[0];
       let dir = target ? (X(target) >= x ? 1 : -1) : (x > W / 2 ? -1 : 1);
@@ -74,27 +196,50 @@ const GraphicsEngine = (() => {
       let P = mix(idle(t, i * 2), seat(t), sw);
       const edge = (at, len, r) => ease(at / r) * ease((len - at) / r);
       const legs = v => { if (sw > .5) for (const j of [4, 5, 6, 7]) v[j] = P[j]; return v; };
-      let open = 0;
+      let open = 0, mood = me ? it.mood || MOOD[b.action] || null : null, turn = 0, shift = 0, prop = null;
       if (speaking){
         const clip = b.clip;
         open = clip ? AudioEngine.level(clip, sq) : Math.abs(S(t * 10.5) * S(t * 6.7 + 1)) + .1;
-        const power = clip ? AudioEngine.power(clip, sq) : .6;
-        const v = talk(t, power); for (const j of [4, 5, 6, 7]) v[j] = P[j];
+        const v = talk(t, clip ? AudioEngine.power(clip, sq) : .6); for (const j of [4, 5, 6, 7]) v[j] = P[j];
         P = mix(P, v, edge(sq, b.talk, .25));
-      }
-      let mood = null;
+      } else if (!me && b.who && set.react){ P = P.slice(); P[10] += Math.max(0, S(t * 2.2 + i)) * .09; }
       if (me && b.action){
-        if (moving) P = mix(P, walk(q * 8.2), edge(q, b.act, .15));
-        const span = b.action === "jump" ? 2 : b.dur - .1, ap = q < span ? action(b.action, q) : null;
-        if (ap) P = mix(P, legs(ap), edge(q, span, .22));
-        if (/laugh|cry|angry/.test(b.action)) mood = b.action;
-        if (b.action === "dance") mood = "laugh";
-        if (mood === "laugh" && !speaking && !b.clip) open = .5;
+        const a = b.action, own = {run:1, sneak:1}[a], after = a === "hug" ? b.act : 0;
+        if (moving) P = mix(P, own ? action(a, q) : walk(q * 8.2), edge(q, b.act, .15));
+        if (moving && a === "sneak"){ const w = walk(q * 5); for (const j of [4, 6]) P[j] = w[j] * .8; P[5] = w[5] - .35; P[7] = w[7] - .35; }
+        const span = (a === "jump" ? 2 : b.dur - .1), qa = q - after, ap = !own && qa >= 0 && q < span ? action(a, qa) : null;
+        if (ap) P = mix(P, legs(ap), edge(qa, span - after, .22));
+        if (a === "laugh" && !speaking && !b.clip) open = .5;
+        if (a === "spin") turn = q * 7;
+        if (a === "no" || a === "search") shift = S(q * (a === "no" ? 9 : 2.4)) * 7;
+        if (q < span) prop = PROP[a] || null;
       }
-      CharacterEngine.draw(c, {x, ground:g, z:T.size, dir, pose:P, look:T.cast[i], name:names ? k : "", font:FONT,
-        face:{mood, open, blink:(t + i * 1.3) % 3.4 < .12, stool:sw, t}});
+      const at = CharacterEngine.draw(c, {x, ground:g, z:T.size, dir, pose:P, look, name:set.names ? k : "", font,
+        face:{mood, open, blink:(t + i * 1.3) % 3.4 < .12, stool:sw, t, turn, shift, prop}});
+      if (me){ head = at; side = dir; }
     });
-    if (captions && b.say) caption(c, b.say, W, H, b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK);
+    weather(c, b.place.weather, W, H, t); light(c, b.place.light, W, H);
+    const mk = it.mark || (set.automark && MARK[b.action]); if (mk && head) mark(c, mk, head, q, -side);
+    if (it.fx) effect(c, it.fx, q, b.dur, W, H, head);
+    const color = b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK;
+    const done = set.karaoke && b.talk && q < b.t0 + b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;
+    const asBubble = set.captions === "bubble" && b.say && head && on(b.who) && z < 1.35;
+    if (asBubble) bubble(c, b.say, head, {x:fx - W / 2 / z, y:fy - H / 2 / z, w:W / z}, color, set, done, b.action === "think" ? "think" : /[!！]{2,}\s*$/.test(b.say) || b.action === "angry" || it.mood === "angry" ? "shout" : "say", font, q);
+    c.restore();
+    if (set.captions !== "none" && b.say && !asBubble) caption(c, b.say, W, H, color, set, done, font);
+
+    /* जगह बदलते समय का पर्दा */
+    const next = T.beats[T.beats.indexOf(b) + 1], D = .32; let k = 0, kind, into;
+    if (b.first && q < D && b !== T.beats[0]){ kind = b.place.trans; k = 1 - q / D; } else if (next && next.first && b.dur - q < D && t < b.t0 + b.dur){ kind = next.place.trans; k = 1 - (b.dur - q) / D; into = true; }
+    if (kind && k > 0){
+      c.fillStyle = kind === "white" ? "#fff" : INK; k = ease(k);
+      if (kind === "iris"){ c.beginPath(); const r = Math.hypot(W, H) / 2 * (1 - k); c.rect(0, 0, W, H); c.moveTo(W / 2 + r, H / 2); c.arc(W / 2, H / 2, r, 0, TAU); c.fill("evenodd"); }
+      else if (kind === "slide") c.fillRect(into ? 0 : W * (1 - k), 0, W * k + 1, H);
+      else { c.save(); c.globalAlpha = k; c.fillRect(0, 0, W, H); c.restore(); }
+    }
+    /* ऊपर की चीज़ें */
+    if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
+    if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * t / T.total, 8); }
   }
   return {render};
 })();

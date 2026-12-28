@@ -7,21 +7,27 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%2315181f' stroke-width='3' stroke-linecap='round'><circle cx='16' cy='8' r='5' fill='white'/><path d='M16 13v9M16 22l-5 8M16 22l5 8M16 16l-7 4M16 16l8-6'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Mukta:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Kalam:wght@400;700&family=Mukta:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="bar">
   <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5"/><path d="M16 13v9M16 22l-5 8M16 22l5 8M16 16l-7 4M16 16l8-6"/></svg>
   <h1>स्टिकमैन</h1>
+  <input type="text" id="title" aria-label="कहानी का नाम" maxlength="60">
+  <button id="undo" title="पिछला बदलाव हटाओ (Ctrl+Z)" aria-label="पिछला बदलाव हटाओ">↶</button><button id="redo" title="वापस लाओ (Ctrl+Y)" aria-label="हटाया बदलाव वापस लाओ">↷</button>
   <p id="status" role="status"></p>
-  <button id="fresh">नई कहानी</button>
+  <button id="b-stories">कहानियाँ</button>
+  <button id="b-save">सेव और एक्सपोर्ट</button>
+  <button id="b-set">सेटिंग</button>
+  <button id="b-help" aria-label="कीबोर्ड शॉर्टकट और मदद">?</button>
   <button class="main" id="make">वीडियो बनाओ</button>
   <a class="btn" id="dl" hidden>फिर से डाउनलोड करो</a>
 </header>
 <main>
   <section class="lib" aria-labelledby="h-lib">
     <div class="head"><h2 id="h-lib">किरदार</h2><button id="newchar">नया किरदार</button></div>
+    <input type="text" id="find" placeholder="किरदार खोजो" aria-label="किरदार खोजो">
     <p class="hint">खींचकर किसी लाइन पर छोड़ो, तो वो लाइन वही बोलेगा। चित्र पर छोड़ो, तो बिना बोले खड़ा रहेगा। दबाओ, तो उसकी नई लाइन जुड़ेगी।</p>
     <ul id="cards"></ul>
   </section>
@@ -29,15 +35,10 @@
     <div class="stage" id="stage"><canvas id="cv" width="1280" height="720" role="img" aria-label="स्टिकमैन का वीडियो"></canvas></div>
     <div class="transport">
       <button id="play">चलाओ</button>
+      <button id="back" aria-label="एक सेकंड पीछे">◂</button><button id="ahead" aria-label="एक सेकंड आगे">▸</button>
       <output id="time"></output>
-      <span class="opts">
-        <label>आकार <select id="shape"><option value="wide">चौड़ा, YouTube</option><option value="tall">खड़ा, Reels</option></select></label>
-        <label>बोलने की रफ़्तार <select id="speed"><option value="0.85">धीमी</option><option value="1">सामान्य</option><option value="1.2">तेज़</option></select></label>
-        <label class="audio">कहानी सुनाने वाला <select id="narrator"></select></label>
-        <label class="check audio"><input type="checkbox" id="sound"> आवाज़</label>
-        <label class="check"><input type="checkbox" id="names"> नाम दिखाओ</label>
-        <label class="check"><input type="checkbox" id="captions"> डायलॉग दिखाओ</label>
-      </span>
+      <span class="opts" id="quick"></span>
+      <button id="full">पूरी स्क्रीन</button>
     </div>
     <div class="tracks" id="tracks"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="वीडियो में आगे पीछे जाओ"><div id="lanes"></div><i id="head"></i></div>
   </section>
@@ -47,12 +48,13 @@
     </div>
     <div id="rowsbox">
       <ol id="rows"></ol>
-      <div class="add"><button id="addline">लाइन जोड़ो</button><button id="addscene">जगह बदलो</button></div>
+      <div class="add"><button id="addline">लाइन जोड़ो</button><button id="addscene">जगह बदलो</button><button id="autoact">एक्शन अपने आप</button></div>
     </div>
     <div id="textbox" hidden>
       <textarea id="story" spellcheck="false" aria-label="पूरी कहानी"></textarea>
-      <p class="hint">पूरी कहानी यहाँ पेस्ट कर सकते हो। हर लाइन ऐसे: <b>राजू: नमस्ते! [हाथ हिलाओ]</b>। जगह बदलने के लिए: <b>सीन: पार्क</b>। बिना नाम वाली लाइन कहानी सुनाने वाला बोलेगा।</p>
+      <p class="hint">पूरी कहानी यहाँ पेस्ट कर सकते हो। हर लाइन ऐसे: <b>राजू: नमस्ते! [हाथ हिलाओ]</b>। जगह बदलने के लिए: <b>सीन: पार्क</b>। WhatsApp की चैट या ‘राजू ने कहा, "नमस्ते"’ जैसी सादी कहानी भी चलेगी। बिना नाम वाली लाइन कहानी सुनाने वाला बोलेगा।</p>
     </div>
+    <p id="stats" class="hint"></p>
     <p id="warn" role="status" hidden></p>
   </section>
 </main>
@@ -64,14 +66,18 @@
       <div class="fields" id="fields"></div>
     </div>
     <p id="ederr" role="alert"></p>
-    <div class="edfoot"><button type="button" id="eddel">हटाओ</button><button type="button" id="edcopy">नकल बनाओ</button><span></span><button type="button" id="edcancel">रहने दो</button><button class="main" id="edsave">सेव करो</button></div>
+    <div class="edfoot"><button type="button" id="eddel">हटाओ</button><button type="button" id="edcopy">नकल बनाओ</button><button type="button" id="edpng">फ़ोटो सेव करो</button><span></span><button type="button" id="edcancel">रहने दो</button><button class="main" id="edsave">सेव करो</button></div>
   </form>
 </dialog>
+<dialog id="panel" aria-labelledby="p-title"><div class="head"><h2 id="p-title"></h2><button id="p-close">बंद करो</button></div><div id="p-body"></div></dialog>
+<input type="file" id="file" hidden>
 <div id="toast" role="status" hidden><span></span><button></button></div>
+<script src="js/assets.js"></script>
 <script src="js/story.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/graphics.js"></script>
+<script src="js/templates.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
