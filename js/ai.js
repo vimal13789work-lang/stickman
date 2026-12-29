@@ -17,7 +17,7 @@ const AI = (() => {
       head:k => ({"x-goog-api-key":k}), listURL:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
       rows:d => (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => ({id:m.name.replace(/^models\//, ""), name:m.displayName})),
       keep:m => /^gemini/.test(m.id) && !NOT.test(m.id), want:[/^gemini-flash-latest$/, /^gemini-[\d.]+-flash$/, /flash/],
-      ask:(model, msgs) => ({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, body:{contents:msgs.map(m => ({role:m.role === "user" ? "user" : "model", parts:[...(m.image ? [{inline_data:{mime_type:"image/jpeg", data:m.image}}] : []), {text:m.content}]}))}}),
+      ask:(model, msgs) => ({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, sse:true, body:{contents:msgs.map(m => ({role:m.role === "user" ? "user" : "model", parts:[...(m.image ? [{inline_data:{mime_type:"image/jpeg", data:m.image}}] : []), {text:m.content}]}))}}),
       read:d => (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("")},
     openai:{name:"ChatGPT", hint:"OpenAI का। इसकी API के पैसे लगते हैं, ChatGPT के प्लान से अलग।", keys:"https://platform.openai.com/api-keys",
       ...openai("https://api.openai.com/v1"), keep:m => /^(gpt-|o\d|chatgpt)/.test(m.id) && !NOT.test(m.id) && !/-pro/.test(m.id), want:[/^gpt-[\d.]+-mini$/, /mini/]},
@@ -35,11 +35,19 @@ const AI = (() => {
   const st = {use:"", keys:{}, ...load("stickman-ai", {})};
   const save = () => keep("stickman-ai", JSON.stringify(st));
   const fail = (text, code) => Object.assign(new Error(text), {code});
-  async function call(id, key, url, body, signal){
+  /* जवाब टुकड़ों में आता रहे तो फ़ोन का नेटवर्क लंबे इंतज़ार में कनेक्शन नहीं काटता */
+  async function stream(r, p, tick){
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", err = null, seen = false;
+    const eat = l => { if (!l.startsWith("data:")) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } seen = true; if (d.error) err = d.error; else text += p.read(d); };
+    for (;;){ let t; const x = await Promise.race([rd.read(), new Promise((_, no) => { t = setTimeout(() => no(new Error("stuck")), 120000); })]).finally(() => clearTimeout(t)); if (x.done) break; buf += dec.decode(x.value, {stream:true}); const l = buf.split(/\r?\n/); buf = l.pop(); l.forEach(eat); tick && tick(text); }
+    eat(buf); return err ? {error:err} : seen ? {candidates:[{content:{parts:[{text}]}}]} : {};
+  }
+  async function call(id, key, url, body, signal, tick){
     let r; const p = LIST[id];
     try { r = await fetch(url, {method:body ? "POST" : "GET", headers:{...p.head(key), ...(body ? {"Content-Type":"application/json"} : {})}, body:body && JSON.stringify(body), signal}); }
     catch (e){ if (e.name === "AbortError") throw e; throw fail(`${p.name} तक नहीं पहुँच पाए। इंटरनेट देखो और फिर कोशिश करो।`, "net"); }
-    let d = {}; try { d = await r.json(); } catch (e){ if (e.name === "AbortError") throw e; }
+    let d = {}; const live = r.ok && /event-stream/.test(r.headers.get("content-type") || "");
+    try { d = live ? await stream(r, p, tick) : await r.json(); } catch (e){ if (e.name === "AbortError") throw e; if (r.ok) throw fail(`${p.name} का जवाब बीच में कट गया। फिर कोशिश करो।`, "net"); }
     if (Array.isArray(d)) d = d[0] || {};
     if (r.ok && !d.error) return d;
     const why = String(d.error?.message || ""), s = r.ok ? +d.error?.code || 500 : r.status;
@@ -69,13 +77,16 @@ const AI = (() => {
   const nap = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(new DOMException("", "AbortError")); }, t = setTimeout(() => { signal.removeEventListener("abort", stop); ok(); }, ms); if (signal.aborted) stop(); else signal.addEventListener("abort", stop, {once:true}); });
   async function chat(msgs, signal, note){
     const id = st.use, p = LIST[id], k = st.keys[id]; if (!k) throw fail("पहले सेटिंग में किसी AI की key डालो।", "key");
-    let list = msgs;
+    let list = msgs, cuts = 0; const tick = t => { const n = t.split("\n").filter(x => x.trim()).length; if (n > 2) note(`AI लिख रहा है, अब तक ${n} लाइनें…`); };
     for (let tries = 0;;){
       const q = p.ask(k.model, list, k.models.find(m => m.id === k.model)?.max);
-      try { const text = p.read(await call(id, k.key, q.url, q.body, signal)); if (!text.trim()) throw fail(`${p.name} ने खाली जवाब दिया। फिर कोशिश करो, या कहानी का विषय थोड़ा बदलो।`, "empty"); return text; }
+      try { const text = p.read(await call(id, k.key, q.url, q.body, signal, tick)); if (!text.trim()) throw fail(`${p.name} ने खाली जवाब दिया। फिर कोशिश करो, या कहानी का विषय थोड़ा बदलो।`, "empty"); return text; }
       catch (e){
         // लंबी मूवी में पुरानी बातचीत बड़ी हो जाए, तो प्रॉम्प्ट और आख़िरी दो भाग ही भेजते हैं
         if (e.code === "long" && list === msgs && msgs.length > 5){ list = [msgs[0], ...msgs.slice(-4)]; continue; }
+        // इंटरनेट पल भर को गया, या फ़ोन की स्क्रीन बंद होने से कनेक्शन कटा: खुद फिर से कोशिश
+        if (e.code === "net" && cuts < 4){ cuts++; note(`कनेक्शन कट गया, अपने आप फिर कोशिश हो रही है (${cuts} / 4)…`); await nap([1500, 4000, 9000, 18000][cuts - 1], signal); for (let i = 0; i < 60 && (document.hidden || !navigator.onLine); i++) await nap(2000, signal); continue; }
+        if (e.code === "net") throw fail(navigator.onLine ? `${p.name} से कनेक्शन बार बार कट रहा है। स्क्रीन चालू रखो, VPN या ad blocker हो तो बंद करो, फिर "वहीं से आगे चलाओ" दबाओ।` : "फ़ोन में इंटरनेट नहीं चल रहा। इंटरनेट आने पर \"वहीं से आगे चलाओ\" दबाओ।", "net");
         if (e.code !== "wait" || ++tries > 2) throw e;
         note(`${p.name} ने थोड़ा रुकने को कहा है। ${tries * 20} सेकंड में अपने आप फिर कोशिश होगी।`); await nap(tries * 20000, signal); note("");
       }

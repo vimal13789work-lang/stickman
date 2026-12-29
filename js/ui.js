@@ -483,7 +483,7 @@ async function autoRun(job){
   Object.assign(auto, {busy:true, err:"", made:null, frac:0, state:null}); AudioEngine.unlock(); ui();
   const n = Prompts.partsOf(auto.count), j = auto.job = job || Videos.make({auto:true, name:auto.theme.trim().split("\n")[0].slice(0, 40), theme:auto.theme, count:+auto.count, parts:n, part:0, plan:"", sum:"", tail:"", items:[], shape:set.shape, ...(auto.prev ? {prev:auto.prev} : {})}); auto.prev = null; auto.last = null;
   // पूरी पट्टी का पहला चौथाई कहानी का, बाकी वीडियो का
-  const W = .25, done = () => W * j.part / j.parts;
+  const W = .25, done = () => W * j.part / j.parts; let lock = null; try { lock = await navigator.wakeLock.request("screen"); } catch {} // स्क्रीन बंद होने से कनेक्शन कटता है
   try {
     Videos.live = j.id; await Videos.save(j); if (j.shape && j.shape !== set.shape) apply("shape", j.shape);
     if (j.part < j.parts) j.status = "writing";
@@ -506,7 +506,7 @@ async function autoRun(job){
     signal.removeEventListener("abort", stop);
     if (r && r.blob){ auto.made = {v:j, r, url}; auto.last = j; auto.job = null; if (queue.on) auto.made = null; } else if (!signal.aborted && j.status === "stopped") auto.err = $("status").textContent;
   } catch (e){ j.status = "stopped"; await Videos.save(j); if (e.name !== "AbortError"){ console.error(e.message); auto.err = explainAI(e); } }
-  finally { Videos.live = ""; if (gen.ctrl === ctrl) gen.ctrl = null; auto.busy = false; auto.note = ""; gen.paint(); ui(); if (!queue.on && (auto.made || auto.err || auto.box?.isConnected && $("panel").open)) autoPanel(); }
+  finally { try { lock && lock.release(); } catch {} Videos.live = ""; if (gen.ctrl === ctrl) gen.ctrl = null; auto.busy = false; auto.note = ""; gen.paint(); ui(); if (!queue.on && (auto.made || auto.err || auto.box?.isConnected && $("panel").open)) autoPanel(); }
 }
 // वीडियो की कहानी खोलता है; हटा दी गई हो तो हिसाब में रखी कॉपी से वापस बनाता है
 function openVideoStory(v){ const s = stories.find(x => x.id === v.story); if (s){ if (sid !== s.id) openStory(s); } else { v.story = newStory(v.name || "कहानी", copy(v.items || []), v.music).id; } }
