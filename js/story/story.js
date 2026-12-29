@@ -383,10 +383,10 @@ const Story = (() => {
       let to = items.findIndex((b, i) => i > from && b.type === "scene"); if (to < 0) to = items.length;
       const here = items.slice(from < 0 ? 0 : from, to), pos = from >= 0 && items[from].pos || {}; who = [...new Set([...names(here), ...(from >= 0 && items[from].with || []).filter(k => all.includes(k)), ...always])];
       const n = who.length, gap = Math.min(W / (n + .4), 420 * Math.max(u, .75));
-      const sc = from >= 0 ? items[from] : {}; slots = who.filter(k => (sc.crew || []).includes(k) || here.some(b => b.type === "line" && !b.mute && (b.who === k && [b.action, ...(b.then || [])].includes("row") || (b.also || []).some(o => o.who === k && o.action === "row")))); size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); if (W > H * .9 && here.some(b => Object.values(b.goals || {}).some(o => o.act === "climb"))) size = Math.min(size, .86); /* पेड़ पर चढ़ा पात्र भी पूरा दिखे */ home = i => pos[who[i]] ? pos[who[i]].x / 100 * W : W / 2 + (i - (n - 1) / 2) * gap; st = {};
+      const sc = from >= 0 ? items[from] : {}; slots = who.filter(k => (sc.crew || []).includes(k) || here.some(b => b.type === "line" && !b.mute && (b.who === k && [b.action, ...(b.then || [])].includes("row") || (b.also || []).some(o => o.who === k && o.action === "row")))); size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); if (W > H * .9 && (sc.goals || here.some(b => Object.values(b.goals || {}).some(o => o.act === "climb")))) size = Math.min(size, .86); /* पेड़ पर चढ़ा पात्र भी पूरा दिखे */ home = i => pos[who[i]] ? pos[who[i]].x / 100 * W : W / 2 + (i - (n - 1) / 2) * gap; st = {};
       who.forEach((k, i) => {
         const first = here.find(b => b.type === "line" && b.who === k && !b.mute), right = home(i) >= W / 2 && n > 1;
-        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:"", form:"", mess:"", sea:sc.aboard && slots.includes(k) ? "ride" : afloat(here, k), up:!!sc.goals?.[k]?.up};
+        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:"", form:"", mess:"", sea:sc.aboard && slots.includes(k) ? "ride" : afloat(here, k), up:sc.goals?.[k]?.up || false};
         if (st[k].up) st[k].x = sc.goals[k].x / 100 * W;
       });
       boat = slots.length ? {x:sc.boatX != null ? sc.boatX / 100 * W : home(who.indexOf(slots[0]))} : null; for (const k of slots) if (["row", "ride"].includes(st[k].sea)) st[k].x = boat.x;
@@ -411,9 +411,10 @@ const Story = (() => {
       else if (a === "exit") me.x = me.x < W / 2 ? -off : W + off;
       else if (a === "enter") me.x = home(i);
       else if (["walk", "run", "sneak", "cycle", "drive", "crawl", "limp", "swim", "bike", "row", "skate"].includes(a)){ // जिधर खाली जगह हो उधर; एक बार जिधर चला, बेवजह वापस नहीं आता
-        const room = d => { const pad = wet ? 60 * (slots.length || 1) * size * .7 : 0; let r = d > 0 ? hi - pad - me.x : me.x - lo - pad; if (!wet) for (const o of who) if (o !== k && seen(o) && Math.sign(st[o].x - me.x) === d) r = Math.min(r, Math.abs(st[o].x - me.x) - minGap); return Math.max(0, r); }, R = room(1), L = room(-1), d = a === "row" && !me.went && R !== L ? (R > L ? 1 : -1) : a === "run" && near ? -side : me.went && room(me.went) > 60 ? me.went : R === L ? -side : R > L ? 1 : -1, far = Math.min(step, room(d)); const jam = who.some(o => o !== k && seen(o) && Math.sign(st[o].x - me.x) === d); if (a === "run" && (far < 150 || jam) && near && lastSay(k)){ me.x = d > 0 ? W + off : -off; me.gone = true; } else if (far > 40){ me.x += d * far; me.went = d; } }
+        const room = d => { const pad = wet ? 60 * (slots.length || 1) * size * .7 : 0; let r = d > 0 ? hi - pad - me.x : me.x - lo - pad; if (!wet) for (const o of who) if (o !== k && seen(o) && Math.sign(st[o].x - me.x) === d) r = Math.min(r, Math.abs(st[o].x - me.x) - minGap); return Math.max(0, r); }, R = room(1), L = room(-1), d = a === "row" && !me.went && R !== L ? (R > L ? 1 : -1) : a === "run" && near ? -side : me.went && room(me.went) > 60 ? me.went : R === L ? -side : R > L ? 1 : -1, far = Math.min(step, room(d)); const jam = who.some(o => o !== k && seen(o) && Math.sign(st[o].x - me.x) === d); if (a === "run" && (far < 150 || jam) && near && lastSay(k)){ me.x = d > 0 ? W + off : -off; me.gone = true; } else if (far > 40 && !(boat && a === "row" && b0?.cam !== "track")){ // नाव की चाल नीचे cruise() देखता है
+          me.x += d * far; me.went = d; } }
       if (SEA[a]) me.sea = SEA[a]; else if (MOVES[a] || a === "climb") me.sea = "";
-      if (me.gone) delete me.gone; else if (a && a !== "exit" && MOVES[a]) me.x = Math.max(lo, Math.min(hi, me.x)); if (a && MOVES[a] && !["hug", "exit"].includes(a) && !wet && me.x > 0 && me.x < W) apart(k, x0); if (a === "climb" && goal) me.up = true; else if (MOVES[a]) me.up = false;
+      if (me.gone) delete me.gone; else if (a && a !== "exit" && MOVES[a]) me.x = Math.max(lo, Math.min(hi, me.x)); if (a && MOVES[a] && !["hug", "exit"].includes(a) && !wet && me.x > 0 && me.x < W) apart(k, x0); if (a === "climb" && goal) me.up = goal.seat || true; else if (MOVES[a]) me.up = false;
       if (a === "sit") me.sit = true; else if (DOWN.includes(a) || MOVES[a]) me.sit = false;
       return near;
     };
@@ -451,6 +452,23 @@ const Story = (() => {
       beats.push(bt); if (give){ const c = cast(give.from, all.indexOf(give.from)); give.kind = st[give.from].held && st[give.from].held !== "none" ? st[give.from].held : !st[give.from].held && c.held !== "none" && c.beast === "none" ? c.held : "gift"; if (give.kind !== "gift") st[give.from].held = "none"; st[give.to].held = give.kind; }
       t += dur; fresh = false; for (const k in segs) if (segs[k].some(s => s.a === "vanish")) st[k].x = -off;
     });
+    /* नाव पानी में चलती रहती है: जब तक कोई बैठा है, धीरे धीरे; "तेज़" बोला तो तेज़। किनारे पास आए तो मुड़ जाती है।
+       किसी के चढ़ते या उतरते समय अपनी शुरू वाली जगह पर होती है। path = शुरू की जगह से कितनी दूर, हर 1/30 सेकंड */
+    const IN = {row:1, ride:1}, SPEED = {stop:0, slow:24, go:46, row:72, fast:200}, FPS = 30;
+    for (let i = 0; i < beats.length; i++) if (beats[i].sail && !beats[i].sail.path){
+      const l = []; for (let j = i; j < beats.length && beats[j].place === beats[i].place; j++) if (beats[j].sail) l.push(beats[j]); const t0 = l[0].t0, last = l[l.length - 1], N = Math.ceil((last.t0 + last.dur - t0) * FPS) + 2, path = new Float32Array(N), vel = new Float32Array(N), f = Math.min(1, Math.max(.6, W / 1280)), lo = W * .17, hi = W * .83;
+      const dock = l.flatMap(n => { const k = n.sail.crew.filter(k => !!IN[n.sea0[k]] !== !!IN[n.sea1[k]]); if (!k.length) return []; const e = Math.max(...k.map(k => { const s = (n.segs[k] || []).find(s => s.a === "board" || MOVES[s.a]); return s ? s.t + s.len : 0; })); return [[n.t0 - t0, n.t0 - t0 + Math.min(n.dur, e + .5)]]; });
+      const beatAt = at => { let q = 0; while (q < l.length - 1 && l[q + 1].t0 - t0 <= at) q++; return l[q]; }, F = x => Math.max(0, Math.min(N - 1, x));
+      // a से b तक की चाल; back = b पर किनारे लगना है, इसलिए वहीं से उल्टा गिनते हैं। इससे "तेज़" वाली लाइन पर नाव सच में तेज़ ही रहती है
+      const run = (a, b, back) => { const out = new Map(); let d = 0, v = 0, dir = 0, was = ""; for (let i = 0; i <= b - a; i++){ const m = back ? b - i : a + i, n = beatAt(m / FPS), base = n.sail.to, x = base + d, rowing = Object.values(n.segs).flat().some(s => s.a === "row"), pace = n.track || !n.sail.crew.some(k => IN[n.sea0[k]] || IN[n.sea1[k]]) ? "stop" : n.item.pace || (rowing ? "row" : "go"), V = SPEED[pace] * f, A = (pace === "fast" || Math.abs(v) > 80 * f ? 170 : 70) * f, brake = v * v / 2 / A;
+        if (!dir || pace === "fast" && was !== "fast") dir = hi - x > x - lo ? 1 : -1; was = pace; if (dir > 0 && x + brake > hi) dir = -1; else if (dir < 0 && x - brake < lo) dir = 1; out.set(m, d); v += Math.max(-A / FPS, Math.min(A / FPS, dir * V - v)); d += v / FPS; } return out; };
+      const stops = dock.map(([a, b]) => [F(Math.floor(a * FPS)), F(Math.ceil(b * FPS))]), gaps = [[0, stops.length ? stops[0][0] : N - 1, false, !!stops.length], ...stops.map((s, i) => [s[1], i < stops.length - 1 ? stops[i + 1][0] : N - 1, true, i < stops.length - 1])];
+      for (const [a, b, left, right] of gaps){ if (b <= a) continue; if (!(left && right)){ for (const [m, d] of run(a, b, right)) path[m] = d; continue; }
+        const g = run(a, b, false), h = run(a, b, true); let cut = a, gap = 1e9; for (let m = a; m <= b; m++){ const e = Math.abs(g.get(m) - h.get(m)) + Math.abs(m - (a + b) / 2) * .02; if (e < gap){ gap = e; cut = m; } } const miss = h.get(cut) - g.get(cut), raw = []; for (let m = a; m <= b; m++) raw.push(m <= cut ? g.get(m) + miss * (cut > a ? (m - a) / (cut - a) : 1) : h.get(m)); // जहाँ जाना और लौटना मिलें वहीं मोड़
+        raw.forEach((_, i) => { const w = Math.min(14, i, raw.length - 1 - i); let sum = 0; for (let j = i - w; j <= i + w; j++) sum += raw[j]; path[a + i] = sum / (w * 2 + 1); }); }
+      for (let m = 1; m < N - 1; m++) vel[m] = (path[m + 1] - path[m - 1]) * FPS / 2; if (N > 2){ vel[N - 1] = vel[N - 2]; vel[0] = vel[1]; }
+      const get = (arr, n, at) => { const z = Math.max(0, Math.min(N - 1.001, (n.t0 + at - t0) * FPS)), j = Math.floor(z); return arr[j] + (arr[j + 1] - arr[j]) * (z - j); }; for (const n of l){ n.sail.path = at => get(path, n, at); n.sail.speed = at => get(vel, n, at); }
+    }
     for (let i = beats.length - 1, e = t, p = null; i >= 0; i--){ if (beats[i].place !== p){ p = beats[i].place; e = beats[i].t0 + beats[i].dur; } beats[i].s1 = e; }
     return {beats, names:all, cast:all.map((k, i) => cast(k, i)), intro, end:t, total:beats.length ? t + tail + outro : 0, W, H};
   }
