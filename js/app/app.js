@@ -305,7 +305,7 @@ async function importFile(f){
   if (/^audio\//.test(f.type)){ const it = items[active]; return it && it.type === "line" ? attach(it, f) : say("पहले वो लाइन चुनो जिस पर ये ऑडियो लगाना है।", true); }
   const text = await f.text();
   let d = null; try { d = JSON.parse(text); } catch {}
-  if (d === null){ const l = Story.parse(text); if (!l.length) return say("इस फ़ाइल में कहानी नहीं मिली।", true); const m = extras(text); newStory(m.title || f.name.replace(/\.[^.]+$/, ""), l, m.music); return toast("कहानी खुल गई।"); }
+  if (d === null){ const l = Story.parse(text); if (!l.length) return say("इस फ़ाइल में कहानी नहीं मिली।", true); const m = extras(text); newStory(m.title || f.name.replace(/\.[^.]+$/, ""), Auto.stage(l), m.music); return toast("कहानी खुल गई।"); }
   if (d.app === "stickman" && d.backup){ await Cloud.restore(d); return toast("बैकअप वापस आ गया। पुराना काम भी वैसा ही है।"); }
   if (d.app !== "stickman") return say("ये स्टिकमैन की फ़ाइल नहीं है।", true);
   for (const c of d.characters || []) if (c && typeof c.name === "string" && !CharacterEngine.get(c.name) && !CharacterEngine.nameError(c.name)) CharacterEngine.put({...c, id:undefined});

@@ -308,12 +308,16 @@ const ScenesEngine = (() => {
   function draw(c, place, W, H, g, t, cam, opt){
     const q = opt.q, x = get(place, W, H, g, q, opt), {z, fx, fy} = cam, d = opt.depth ? 1 : 0, mx = W / 2 + (fx - W / 2) * (d ? .9 : 1);
     if (opt.scroll){ // किरदार बीच में रहता है, दुनिया पीछे सरकती है
-      const lay = (cv, k, l, vh) => { const off = ((opt.scroll * k) % W + W) % W; for (let n = 0; n < 2; n++){ c.save(); shift(c, cam, z, W / 2, fy); c.translate(n * W - off, 0); c.beginPath(); c.rect(0, -PAD, W + 1, H + PAD * 2); c.clip(); c.drawImage(cv, PAD * q, 0, W * q, cv.height, 0, -PAD, W, H + PAD * 2); liveOf(x, c, l, t, opt); c.restore(); } };
+      const lay = (cv, k, l, vh) => { const off = ((opt.scroll * k) % W + W) % W; const odd = Math.floor(opt.scroll * k / W), plain = CameraEngine.SIGNS.has(place.scene) || place.sign; for (let n = 0; n < 2; n++){ c.save(); shift(c, cam, z, W / 2, fy); c.translate(n * W - off, 0); if (!plain && (odd + n) & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(0, -PAD, W + 1, H + PAD * 2); c.clip(); c.drawImage(cv, PAD * q, 0, W * q, cv.height, 0, -PAD, W, H + PAD * 2); liveOf(x, c, l, t, opt); c.restore(); } };
       if (x.far) lay(x.far, .3, "F"); lay(x.mid, 1, "M"); return x;
     }
     const b = opt.blur ? Math.max(0, Math.min(1, (z - 1.32) / .1)) : 0, k = d ? .4 : 1;
     const back = cc => { shift(cc, cam, 1 + (z - 1) * k, W / 2 + (fx - W / 2) * k, H / 2 + (fy - H / 2) * k); }, mid = cc => shift(cc, cam, z, mx, fy);
     const sky = cc => { const vh = Math.min(H + PAD * 2, x.h + PAD + 64); cc.drawImage(x.far, 0, 0, x.far.width, x.far.height * vh / (H + PAD * 2), -PAD, -PAD, W + PAD * 2, vh); };
+    if (opt.spin && opt.gentle){ // हल्का घूमना: दुनिया थोड़ी सी सरकती है और उतनी ही बड़ी होती है, ताकि किनारे पर उल्टी तस्वीर या उल्टी लिखाई कभी न दिखे
+      if (b < 1){ if (x.far){ c.save(); back(c); nudge(c, W, H, opt.spin * .4); sky(c); liveOf(x, c, "F", t, opt); c.restore(); } c.save(); mid(c); nudge(c, W, H, opt.spin); c.drawImage(x.mid, -PAD, -PAD, W + PAD * 2, H + PAD * 2); liveOf(x, c, "M", t, opt); c.restore(); }
+      if (b > 0){ c.save(); c.globalAlpha = b; mid(c); nudge(c, W, H, opt.spin); c.drawImage(soft(x, q), -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); } return x;
+    }
     if (opt.spin){ // कैमरा घूम रहा है: दुनिया एक सीधी, एक उलटी, ऐसे जुड़ी हुई सरकती है, इसलिए जोड़ नहीं दिखता
       const a = opt.spin, off = CameraEngine.sweep(a, W), one = (cv, l) => cc => { cc.drawImage(cv, PAD * cv.width / (W + PAD * 2), 0, W * cv.width / (W + PAD * 2), cv.height, 0, -PAD, W, H + PAD * 2); if (l) liveOf(x, cc, l, t, opt); };
       if (b < 1){ if (x.far){ c.save(); back(c); around(c, W, H, -S(a / 2) * W * .1, one(x.far, "F")); /* आसमान और दूर के पहाड़ कम सरकें, ताकि दो सूरज न दिखें */ c.restore(); } c.save(); mid(c); around(c, W, H, off - (d ? S(a) * W * .035 : 0), one(x.mid, "M")); c.restore(); }
@@ -329,6 +333,7 @@ const ScenesEngine = (() => {
     if (b > 0){ c.save(); c.globalAlpha = b; still("restS", mid, cc => cc.drawImage(soft(x, q), -PAD, -PAD, W + PAD * 2, H + PAD * 2)); c.restore(); }
     return x;
   }
+  function nudge(c, W, H, a){ const off = -S(a) * W * .11, k = 1 + 2 * Math.abs(off) / W; c.translate(W / 2, H * .7); c.scale(k, k); c.translate(-W / 2 + off, -H * .7); }
   function around(c, W, H, off, f){ const o = ((off % (W * 2)) + W * 2) % (W * 2); for (let n = -1; n < 4; n++){ const x0 = n * W - o; if (x0 > W + PAD || x0 + W < -PAD) continue; c.save(); c.translate(x0, 0); if (n & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(-.6, -PAD, W + 1.2, H + PAD * 2); c.clip(); f(c); c.restore(); } }
   function front(c, x, W, H, cam, opt){ if (!x.near || !opt.front) return; c.save(); if (opt.spin) c.globalAlpha = Math.max(0, 1 - Math.abs(S(opt.spin / 2)) * 2.4); shift(c, cam, cam.z, W / 2 + (cam.fx - W / 2) * 1.25, cam.fy); c.drawImage(x.front, -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
 
@@ -340,8 +345,11 @@ const ScenesEngine = (() => {
   }
   const WIDE = {chair:30, table:84, sofa:118, charpai:116, bed:122, tv:68, fridge:40, lamp:24, plant:26, bench:90, car:138, cycle:92, matka:34, box:46, gifts:52, board:60, well:74, tent:120, shelf:52, cart:98, rickshaw:94, cooler:40, swing:90, snowman:34, fan:28}, TALL = {tree:230, fridge:176, lamp:166, well:200, tent:168, shelf:186, swing:196, cart:200, rickshaw:140, board:158};
   for (const o of Objects.LIST) if (!o.air){ WIDE[o.id] = o.w; TALL[o.id] = o.h; }
+  /* "लाल कार": चीज़ का अपना मुख्य रंग (जो सबसे पहले चटक रंग आता है) कहे हुए रंग में बदल जाता है */
+  const mains = new Map();
+  function dye(k, tint, tone){ if (!mains.has(k)){ let main = null; const cv = newCanvas(8, 8), c = ctxOf(cv), spy = a => { if (!main && Math.max(...a) - Math.min(...a) > 60) main = a.join(); return a; }; try { PROPS[k][1](pen(c, spy, "#3a404c"), 0, false, 0); } catch {} mains.set(k, main); } const m = mains.get(k), to = hex(tint); return a => tone(a.join() === m ? to : a); }
   // more: {dir: -1 = बाईं तरफ़ मुँह, roll: पहिए कितने घूमे, on: छोटी मेज़ पर रखी}
-  function prop(c, k, x, y, s, t, tone, dim, sun, more = {}){ if (!PROPS[k]) return; if (more.on){ prop(c, "tables~3", x, y, s, t, tone, dim, sun); y -= 64 * s; sun = null; } s *= Objects.get(k)?.scale || 1; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); c.fill(); } const p = pen(c, tone, "#3a404c"); if (more.dir < 0){ c.scale(-1, 1); const say = p.t; p.t = (w, a, b, z, col) => { c.save(); c.translate(a, 0); c.scale(-1, 1); say(w, 0, b, z, col); c.restore(); return p; }; } PROPS[k][1](p, t, dim, more.roll || 0); c.restore(); }
+  function prop(c, k, x, y, s, t, tone, dim, sun, more = {}){ if (!PROPS[k]) return; if (more.on){ prop(c, "tables~3", x, y, s, t, tone, dim, sun); y -= 64 * s; sun = null; } s *= Objects.get(k)?.scale || 1; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); c.fill(); } const p = pen(c, more.tint ? dye(k, more.tint, tone) : tone, "#3a404c"); if (more.dir < 0){ c.scale(-1, 1); const say = p.t; p.t = (w, a, b, z, col) => { c.save(); c.translate(a, 0); c.scale(-1, 1); say(w, 0, b, z, col); c.restore(); return p; }; } PROPS[k][1](p, t, dim, more.roll || 0); c.restore(); }
   const same = a => a;
-  return {pen, draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
+  return {pen, nudge, draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
 })();

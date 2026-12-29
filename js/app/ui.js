@@ -219,7 +219,7 @@ function tray(){
     el("li", {}, el("button", {className:"mini", onclick:() => CharacterPage.open()}, el("span", {className:"av nar"}, icon("plus")), el("span", {textContent:"नया"}))));
 }
 function addLine(who, at = active >= 0 && active < items.length ? active + 1 : items.length){ view("rows"); items.splice(at, 0, {type:"line", who, say:"", action:""}); active = -1; change(at); }
-const GUESS = [["namaste", /नमस्ते|प्रणाम|राम राम/], ["laugh", /हा\s*हा|ही\s*ही|मज़ाक/], ["clap", /वाह|शाबाश|बधाई|मुबारक/], ["cry", /रोना|दुख|मर गया|माफ़ कर/], ["surprise", /अरे|हे भगवान|क्या\s*[!?]|बाप रे/], ["scared", /बचाओ|डर|भूत/], ["angry", /चुप|गुस्सा|निकल जा|बदतमीज़/], ["thumbs", /बहुत बढ़िया|बहुत अच्छ/], ["shout", /[!！]{2,}|सुनो सब/], ["beckon", /इधर आ|यहाँ आ|आओ ना/], ["stop", /^(रुको|ठहरो|रुक जा)/], ["pray", /हे प्रभु|भगवान से|दुआ/], ["ache", /भूख लगी|पेट में|दर्द हो/], ["tired", /थक गय|थक गई|हाँफ/], ["shiver", /ठंड लग|बहुत ठंड/], ["write", /लिख लो|लिखता|लिखती/], ["cook", /खाना बना|पका रह/], ["lookup", /ऊपर देखो|आसमान/], ["phone", /हेलो|हैलो|फ़ोन|फोन/], ["dance", /नाच|पार्टी/], ["wave", /बाय|अलविदा|फिर मिलेंगे/], ["think", /सोच|शायद|पता नहीं/], ["run", /भाग|दौड़/], ["yes", /^(हाँ|जी हाँ|ठीक है)/], ["no", /^(नहीं|ना)(\s|,|।|$)/], ["shrug", /\?\s*$/], ["point", /वो देख|वहाँ|तुम|इधर/]];
+const GUESS = [["namaste", /नमस्ते|प्रणाम|राम राम/], ["laugh", /हा\s*हा|ही\s*ही|मज़ाक/], ["clap", /वाह|शाबाश|बधाई|मुबारक/], ["cry", /रोना|दुख|मर गया|माफ़ कर/], ["surprise", /अरे|हे भगवान|क्या\s*[!?]|बाप रे/], ["scared", /बचाओ|डर|भूत/], ["angry", /चुप|गुस्सा|निकल जा|बदतमीज़/], ["thumbs", /बहुत बढ़िया|बहुत अच्छ/], ["shout", /[!！]{2,}|सुनो सब/], ["beckon", /इधर आ|यहाँ आ|आओ ना/], ["stop", /^(रुको|ठहरो|रुक जा)/], ["pray", /हे प्रभु|भगवान से|दुआ/], ["ache", /भूख लगी|पेट में|दर्द हो/], ["tired", /थक गय|थक गई|हाँफ/], ["shiver", /ठंड लग|बहुत ठंड/], ["write", /लिख लो|लिखता|लिखती/], ["cook", /खाना बना|पका रह/], ["lookup", /ऊपर देखो|आसमान/], ["phone", /हेलो|हैलो|फ़ोन|फोन/], ["dance", /नाच|पार्टी/], ["wave", /बाय|अलविदा|फिर मिलेंगे/], ["think", /सोच|शायद|पता नहीं/], ["run", /(?:^|[\s,!])(?:भागो|दौड़ो|भाग चलो|भाग रहा हूँ|भाग रही हूँ)/], ["yes", /^(हाँ|जी हाँ|ठीक है)/], ["no", /^(नहीं|ना)(\s|,|।|$)/], ["shrug", /\?\s*$/], ["point", /वो देख|वहाँ|तुम|इधर/]];
 function guessActions(list){ let n = 0; for (const it of list) if (it.type === "line" && it.who && !it.action){ const g = GUESS.find(x => new RegExp(x[1].source.normalize("NFC")).test(Story.nfc(it.say))); if (g){ it.action = g[0]; n++; } } return n; }
 function modeBar(){ const on = set.autofill !== false; $("m-auto").setAttribute("aria-pressed", on); $("m-hand").setAttribute("aria-pressed", !on); $("rethink").hidden = $("aithink").hidden = !on; $("autoact").hidden = on; }
 function setMode(on){ apply("autofill", on); modeBar(); rows(); toast(on ? "ऑटोमेटिक: एक्शन, भाव, रोशनी, मौसम, म्यूज़िक सब कहानी पढ़कर तय होंगे। जो खुद चुनोगे वो नहीं बदलेगा।" : "मैनुअल: सिर्फ़ वही दिखेगा जो आप खुद चुनोगे।"); }
@@ -441,8 +441,8 @@ function promptPanel(){
     if (back.value.includes("फ़ॉर्मेट के नियम:")){ err.textContent = "ये तो प्रॉम्प्ट है। इसे AI को दो, और उसका जवाब यहाँ पेस्ट करो।"; return; }
     const l = Story.parse(back.value), n = l.filter(x => x.type === "line").length; if (!n){ err.textContent = "इसमें कोई डायलॉग नहीं मिला। AI का पूरा जवाब पेस्ट करो।"; return; }
     const m = extras(back.value); back.value = err.textContent = "";
-    if (more){ items.push(...l); active = -1; build(); toast(`आगे जुड़ गया। अब कुल ${T.beats.length} लाइनें, लगभग ${clock(T.total)}।`); }
-    else { newStory(m.title || (ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), l, m.music); toast(`कहानी बन गई: ${n} लाइनें।`); }
+    if (more){ items.push(...Auto.tame(l)); active = -1; build(); toast(`आगे जुड़ गया। अब कुल ${T.beats.length} लाइनें, लगभग ${clock(T.total)}।`); }
+    else { newStory(m.title || (ask.topic.trim().split("\n")[0] || Prompts.TYPES[ask.type][0]).slice(0, 40), Auto.tame(Auto.stage(l)), m.music); toast(`कहानी बन गई: ${n} लाइनें।`); }
     if (Prompts.partsOf(ask.count) === 1){ view("rows"); tab("story"); }
   };
   const go = el("button", {className:"main", textContent:"कहानी बनाओ", onclick:() => {
@@ -500,7 +500,7 @@ async function autoRun(job){
     while (j.part < j.parts){
       const what = j.parts > 1 ? `कहानी का भाग ${j.part + 1} / ${j.parts} लिखा जा रहा है…` : "कहानी लिखी जा रही है…"; tell(what, done());
       const {body, sum} = await writePart(j, signal, t => tell(t || what)); if (signal.aborted) throw aborted(); await free();
-      const m = extras(body), l = Story.parse(body); guessActions(l); j.items.push(...copy(l));
+      const m = extras(body), l = Auto.tame(j.items.length ? Story.parse(body) : Auto.stage(Story.parse(body))); guessActions(l); j.items.push(...copy(l));
       const s = j.story && stories.find(x => x.id === j.story);
       if (!s){ j.name = j.part ? j.name : m.title || j.name; j.music = j.music || m.music; if (j.prev && !j.name.startsWith(j.prev.name)) j.name = `${j.prev.name} ${j.prev.ep}: ${j.name}`.slice(0, 60); const made = newStory(j.name, copy(j.items), j.music); j.story = made.id; if (j.prev){ made.series = {name:j.prev.name, ep:j.prev.ep, sum:(j.prev.sum + "\n" + j.prev.text).slice(-2500)}; saveStories(); } }
       else if (j.story === sid){ halt(); items.push(...l); refresh(); }
@@ -625,7 +625,7 @@ function audioPanel(){
     body.replaceChildren(h3("कौन सी आवाज़ किसकी है"), el("p", {className:"hint", textContent:"बटन दबाकर आवाज़ सुनो और किरदार चुनो।"}), list, el("div", {className:"chips"}, el("button", {className:"main", textContent:"कहानी बनाओ", onclick:async e => { e.target.disabled = true; const out = []; for (const x of ListenEngine.join(u, v.of)) out.push({type:"line", who:names[x.of], say:x.text, action:"", rec:await Assets.add(ListenEngine.cut(a, x.span))}); done(out, `${out.length} लाइनें बन गईं। शब्द और बोलने वाले एक बार देख लेना।`); }})));
   }
   function done(list, msg){
-    guessActions(list); if (!list.some(i => i.type === "scene")) list.unshift({type:"scene", scene:"park"}); if (!set.sound){ set.sound = true; store(); }
+    guessActions(list); list = Auto.stage(list); if (!set.sound){ set.sound = true; store(); }
     newStory(heard.file.name.replace(/\.[^.]+$/, "").slice(0, 40), list); heard.text = ""; view("rows"); subBack = null; tab("story"); toast(msg); say(msg);
   }
   sub("ऑडियो से बनाओ", [body], () => rows()); paint();
@@ -658,7 +658,7 @@ addEventListener("keydown", e => {
 function view(v){
   const t = v === "text"; if (t !== $("textbox").hidden) return;
   $("textbox").hidden = !t; $("rowsbox").hidden = t; $("m-rows").setAttribute("aria-pressed", !t); $("m-text").setAttribute("aria-pressed", t);
-  if (t){ $("story").value = Story.stringify(items); $("story").focus(); } else rows();
+  if (t){ $("story").value = Story.stringify(items); $("story").focus(); } else { const l = Auto.stage(items); if (l !== items && set.autofill !== false){ items = l; build(); toast("कहानी से जगह पहचानकर सीन जोड़ दिए।"); } rows(); }
 }
 // किरदार सेव, हटा या उसका नाम बदला
 function charactersChanged(rename){

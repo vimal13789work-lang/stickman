@@ -47,7 +47,7 @@ async function fromPhoto(file, note){
 
 /* ---------- ऑटोमेटिक: फिर से सोचो, और AI से ---------- */
 const storyNow = () => stories?.find(s => s.id === sid);
-function rethink(){ const s = storyNow(), was = s.mix || 0; s.mix = was + 1; saveStories(); refresh(); toast("एक्शन, रंग और कमरे नए तरीके से चुने। जो आपने खुद चुना वो नहीं बदला।", () => { s.mix = was; saveStories(); refresh(); }); }
+function rethink(){ const s = storyNow(), was = s.mix || 0, old = JSON.stringify(items); s.mix = was + 1; Auto.tame(items); const fixed = old !== JSON.stringify(items); saveStories(); refresh(); toast(fixed ? "नए तरीके से चुना, और बेवजह भागना या चलना हटा दिया।" : "एक्शन, रंग और कमरे नए तरीके से चुने। जो आपने खुद चुना वो नहीं बदला।", () => { if (fixed) items = JSON.parse(old); s.mix = was; saveStories(); refresh(); }); }
 const brainNeeded = () => { const l = items.filter(i => i.type === "line" && i.who); return set.aiauto && set.autofill !== false && AI.ready() && l.length > 2 && l.length <= 200 && l.filter(i => i.action || i.mood).length < l.length * .35 && storyNow()?.brain?.of !== brainOf(); };
 const brainOf = () => items.filter(i => i.type === "line").map(Auto.keyOf).join("");
 async function think(signal = new AbortController().signal, note = () => {}){

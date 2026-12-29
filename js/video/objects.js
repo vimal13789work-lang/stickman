@@ -216,7 +216,7 @@ const Objects = (() => {
   // सीन में रखी चीज़ इस पल कहाँ है। k.go: "" = अपने आप (हवाई जहाज़ उड़ता है, बाकी खड़े), right/left = चलाओ, none = रोको
   function place(k, x, t, W, size){
     const o = BY.get(k.k), dir = k.go === "left" ? -1 : k.go === "right" || !k.go && o?.air && o.go ? 1 : 0, out = {x, y:0, dir:dir || (k.go === "none" && k.flip ? -1 : 1), roll:0}; if (o?.air) out.y = -o.air * size; if (!dir) return out;
-    const v = (o?.go || 120) * size * (k.big || 1), far = v * t, m = (o?.w || 100) * size * 1.4 * (k.big || 1) + 40, span = W + m * 2; out.x = (((x + m + dir * far) % span) + span) % span - m; out.roll = far / 190 / size; if (o?.bounce) out.y = -Math.abs(S(t * 3.4)) * 70 * size; if (o?.air) out.y += S(t * 1.4) * 8 * size; return out;
+    const v = (o?.go || 120) * size * (k.big || 1), far = v * t, m = (o?.w || 100) * size * 1.4 * (k.big || 1) + 40, span = W + m * 2; out.x = k.since ? (dir > 0 ? -m + far : W + m - far) : (((x + m + dir * far) % span) + span) % span - m; out.roll = far / 190 / size; if (o?.bounce) out.y = -Math.abs(S(t * 3.4)) * 70 * size; if (o?.air) out.y += S(t * 1.4) * 8 * size; return out;
   }
   function draw(p, id, t, dim, r = 0){ const o = BY.get(id); roll = r; o.draw(p, t, dim); roll = 0; }
   const api = {learn, forget, own, LIST, GROUPS, place, draw, find, hold, HELD, get:id => BY.get(id), soccer, basket};
