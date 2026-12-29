@@ -2,7 +2,7 @@
 /* मूवी इंजन: कहानी को हिस्सों में बाँटता है, हर हिस्सा बनाकर इसी ब्राउज़र में सेव करता है, और आख़िर में सबको जोड़कर एक MP4 देता है।
    यहाँ वीडियो रिकॉर्ड नहीं होता, फ़्रेम सीधे बनते हैं। इसलिए लंबाई से कम समय में बन सकता है और फ़्रेम नहीं छूटते। */
 const MovieEngine = (() => {
-  const RATE = 48000, VERSION = "2", PREFIX = "movie:", STEP = 5; // STEP: इतने सेकंड का टुकड़ा बनते ही सेव
+  const RATE = 48000, VERSION = "4", PREFIX = "movie:", STEP = 5; // STEP: इतने सेकंड का टुकड़ा बनते ही सेव
   const supported = () => typeof VideoEncoder === "function" && typeof AudioEncoder === "function" && typeof Mp4Muxer === "object";
   const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 
@@ -38,6 +38,7 @@ const MovieEngine = (() => {
   async function configs(set, W, H){
     const fps = +set.fps, big = +set.quality > 1, base = {width:W, height:H, framerate:fps, bitrate:Math.round((big ? 5e6 : 2.6e6) * (fps > 30 ? 1.4 : 1)), avc:{format:"avc"}};
     let video, audio;
+    /* CFG */
     for (const codec of ["avc1.4d002a", "avc1.64002a", "avc1.42e02a", "avc1.42e01f"]){ const c = {...base, codec}; if ((await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported){ video = c; break; } }
     for (const codec of ["mp4a.40.2", "opus"]){ const c = {codec, sampleRate:RATE, numberOfChannels:1, bitrate:128e3}; if ((await AudioEncoder.isConfigSupported(c).catch(() => ({}))).supported){ audio = c; break; } }
     return video && audio ? {video, audio} : null;
@@ -64,7 +65,7 @@ const MovieEngine = (() => {
     if (old) try { meta.video = JSON.parse(await old.text()); } catch {}
     const init = (kind, m) => { if (m && m.decoderConfig && !meta[kind]){ const {description, ...c} = m.decoderConfig; meta[kind] = {...c, ...(description ? {description:[...new Uint8Array(description.buffer || description, description.byteOffset || 0, description.byteLength)]} : {})}; } };
     const ve = new VideoEncoder({output:(c, m) => { init("video", m); out.add(0, c, limit); }, error:e => { fail = e; }}); ve.configure(conf.video);
-    const cv = document.createElement("canvas"); cv.width = conf.video.width; cv.height = conf.video.height; const ctx = cv.getContext("2d", {alpha:false});
+    const cv = document.createElement("canvas"); cv.width = conf.video.width; cv.height = conf.video.height; const ctx = cv.getContext("2d", {alpha:false, willReadFrequently:true}); // फ़्रेम सीधे मेमोरी में बनें तो एनकोडर को दोगुनी तेज़ी से मिलते हैं;
     let ae = null;
     try {
       if (loud){
@@ -162,7 +163,7 @@ const MovieEngine = (() => {
       if (!p.made){
         p.state = "voice"; show();
         const specs = set.sound ? p.items.filter(o.speaks).map(o.voiceOf) : [], fresh = specs.filter(s => !AudioEngine.clip(s));
-        await AudioEngine.makeAll(specs, (k, m, note) => { p.frac = m ? k / m * .5 : 0; p.note = note; show(); }, signal, true); if (signal.aborted) return null;
+        await AudioEngine.makeAll(specs, (k, m, note) => { p.frac = m ? k / m * .5 : 0; p.note = note; show(); }, signal); if (signal.aborted) return null;
         const T = Story.timeline(p.items, {W:o.W, H:o.H, cast:CharacterEngine.resolve, clipOf:b => set.sound && o.speaks(b) ? AudioEngine.clip(o.voiceOf(b)) : null, speed:+set.speed,
           intro:i === 0 && set.title ? 2.4 : 0, outro:i === n - 1 && set.outro ? 2.6 : 0, tail:i === n - 1 ? .5 : 0});
         const next = parts[i + 1] && parts[i + 1].items.find(b => b.type === "scene"), begins = parts[i + 1] && parts[i + 1].items[0] === next;
@@ -176,7 +177,7 @@ const MovieEngine = (() => {
         { // सेव होने के बाद मेमोरी वाली कॉपी छोड़कर डिस्क वाली पकड़ो
           const ok = await Assets.put(p.key, r.blob) && await Assets.put(p.key + ":meta", new Blob([JSON.stringify({meta:r.meta, dur:r.dur, cues})]));
           if (ok) p.made = await saved(p.key) || p.made; else p.unsaved = true;
-          if (ok){ for (const k of await Assets.keys(p.key + ":s:")) await Assets.del(k); await AudioEngine.drop(specs); }
+          if (ok){ for (const k of await Assets.keys(p.key + ":s:")) await Assets.del(k); }
           if (n > 1) AudioEngine.forget(fresh);
         }
         p.state = "done"; p.frac = 1; show();

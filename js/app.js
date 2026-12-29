@@ -18,8 +18,9 @@ let past = [], future = [], lastJSON = "", lastPush = 0;
 
 const voiceOf = b => {
   if (b.rec) return {rec:b.rec};
+  const tone = Story.TONE[b.tone] || {};
   const c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1};
-  return {q:set.voiceq, voice:set.kokoro ? (!b.who && /priyamvada/.test(c.voice) ? "kokoro-hf_beta" : AudioEngine.twin(c.voice, c.pitch)) : c.voice, pitch:c.pitch, speed:+(+set.speed * (b.rate || 1)).toFixed(3), text:b.say.trim()};
+  return {q:set.voiceq, voice:set.kokoro ? (!b.who && /priyamvada/.test(c.voice) ? "kokoro-hf_beta" : AudioEngine.twin(c.voice, c.pitch)) : c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+set.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:b.say.trim()};
 };
 const speaks = b => b.type === "line" && !b.mute && !!(b.rec || /[\p{L}\p{N}]/u.test(b.say));
 const spoken = () => items.filter(speaks);
@@ -106,7 +107,8 @@ async function record(it){
 async function voices(only){
   const todo = pending().filter(b => !only || (only instanceof Set ? only.has(b) : b === only)), me = ++job; mode = "voice"; ui();
   try {
-    if (todo.length) await AudioEngine.fetchFiles(todo.map(voiceOf), t => me === job && say(t));
+    if (todo.length){ await AudioEngine.restore(todo.map(voiceOf)); if (me !== job) return false; }
+    if (todo.some(b => !AudioEngine.clip(voiceOf(b)))) await AudioEngine.fetchFiles(todo.map(voiceOf), t => me === job && say(t));
     if (me !== job) return false;
     for (let i = 0; i < todo.length; i++){
       say(`आवाज़ बन रही है: ${i + 1} / ${todo.length}`);
@@ -212,13 +214,14 @@ async function makeMovie(auto){
   try { lock && lock.release(); } catch {}
   if (r && r.blob){ const same = r.parts.every(p => !p.unsaved); Object.assign(v, {status:"done", frac:1, keys, conf:r.conf, dur:r.dur, size:r.blob.size, kept:same, done:Date.now()}); } else v.status = "stopped";
   await Videos.save(v); if (r && r.blob) await Videos.sweep(); Videos.live = "";
-  movie = null; mode = "idle"; build(true); if ($("p-title").textContent === "मूवी बन रही है") $("panel").close();
+  let pic = null; if (r && r.blob){ mode = "idle"; build(true); try { await Promise.all([CharacterEngine.photosReady(T.cast), ...items.map(b => Assets.ready(b.bg))]); pic = await new Promise(ok => GraphicsEngine.thumb(T, set, v.name).toBlob(ok, "image/jpeg", .92)); await Assets.put("thumb:" + v.id, pic); } catch (e){ console.error(e); } }
+  movie = null; mode = "idle"; build(true); if (r) r.pic = pic; if ($("p-title").textContent === "मूवी बन रही है") $("panel").close();
   if (ctl.signal.aborted) return say("रद्द कर दिया।");
   if (r && r.unsupported) return makeOld();
   if (err) return say(/[\u0900-\u097f]/.test(err.message) ? err.message : "वीडियो बीच में रुक गया। फिर से \"वीडियो बनाओ\" दबाओ, बने हुए हिस्से दोबारा नहीं बनेंगे।", true);
   if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.blob);
   const a = $("dl"); a.href = url; a.download = fileName("mp4"); a.hidden = false; a.click(); lastMovie = r.parts.length > 1 ? r : null;
-  say("वीडियो तैयार है और डाउनलोड हो गया।"); if (lastMovie && !quiet) movieDone(r); return r;
+  say("वीडियो तैयार है और डाउनलोड हो गया।"); if (!quiet){ if (lastMovie) movieDone(r); else showMade(v, url, r); } return r;
 }
 function movieDone(r){
   const cues = r.cues.map(([a, b, w, s], i) => `${i + 1}\n${stamp(a, ",")} --> ${stamp(b, ",")}\n${w ? w + ": " : ""}${s}\n`).join("\n"), size = r.blob.size > 1e9 ? (r.blob.size / 1e9).toFixed(1) + " GB" : Math.round(r.blob.size / 1e6) + " MB";

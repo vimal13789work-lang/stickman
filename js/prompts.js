@@ -82,11 +82,12 @@ const Prompts = (() => {
   /* AI कहानी के साथ शीर्षक, म्यूज़िक और नए किरदारों का रूप भी लिखता है:
      शीर्षक: ... | म्यूज़िक: ... | रूप: नाम | आवाज़: ... | बाल: ... */
   const O = CharacterEngine.OPTIONS, HER = "hi_IN-priyamvada-medium", HIM = "hi_IN-pratham-medium", HIM2 = "hi_IN-rohan-medium";
-  const VOICE = [[{voice:HIM, pitch:1}, "आदमी"], [{voice:HIM2, pitch:.86}, "भारी आवाज़ वाला आदमी"], [{voice:HIM2, pitch:.9}, "बूढ़ा आदमी"], [{voice:HER, pitch:1}, "औरत"], [{voice:HER, pitch:.9}, "बूढ़ी औरत"], [{voice:HER, pitch:1.16}, "छोटा लड़का"], [{voice:HER, pitch:1.26}, "छोटी लड़की"]];
+  const VOICE = CharacterEngine.VOICE_TYPES;
   const COLOR = [["#1746d1", "नीला"], ["#a8281a", "लाल"], ["#227046", "हरा"], ["#a02a6d", "गुलाबी"], ["#7a3a9c", "बैंगनी"], ["#b25a00", "नारंगी"], ["#6b4226", "भूरा"], ["#0f6b75", "फ़िरोज़ी"], ["#3a424b", "काला"]];
-  const LOOK = [["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held], ["आवाज़ का असर", "vfx", O.vfx]];
+  const LOOK = [["जीव", "beast", O.beast], ["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held], ["पीठ पर", "back", O.back], ["चमक", "aura", O.aura], ["पैर", "legs", O.legs], ["हाथ", "arms", O.arms], ["आवाज़ का असर", "vfx", O.vfx], ["स्वभाव", "trait", O.trait]];
   const TUNE = AudioEngine.MUSIC.filter(m => m[0] !== "own"), norm = s => Story.nfc(s).replace(/[\[\]।"'*`]/g, "").trim();
-  const pickOf = (l, v) => l.find(x => norm(x[1]) === norm(v)); // हूबहू वही शब्द, वरना छोड़ दो
+  // हूबहू वही शब्द; न हो तो जो सबसे ज़्यादा मिलता हो ("गुलाबी रंग", "लंबे काले बाल")
+  const pickOf = (l, v) => { const n = norm(v); if (!n) return; const hit = l.find(x => norm(x[1]) === n); if (hit) return hit; const words = n.split(/\s+/); let best, top = 0; for (const x of l){ const w = norm(x[1]).split(/\s+/), k = w.filter(q => words.some(z => z === q || (q.length > 3 && z.startsWith(q.slice(0, -1))))).length / w.length; if (k > top){ top = k; best = x; } } return top >= .5 ? best : undefined; };
   function read(text){
     const out = {title:"", music:"", looks:[]};
     for (const raw of Story.nfc(text).split(/\r?\n/)){
@@ -183,6 +184,7 @@ ${first ? `सबसे ऊपर, सीन से पहले, ये ला�
 रूप के नियम:
 - पहले से बने किरदार का रूप तय है, उसकी रूप वाली लाइन मत लिखो। वो कहानी में ठीक बैठे तभी लो, वरना नए नाम का किरदार बनाओ।
 - नए किरदार का रूप उसकी उम्र, काम और स्वभाव से मेल खाए, और सब एक दूसरे से अलग दिखें। आवाज़ हर नए किरदार की ज़रूर लिखो, बाकी में से जो ज़रूरी हो।
+- कहानी वाले किरदार और जानवर (जैसे शेर, खरगोश, परी, जादूगर, योद्धा, बौना, राक्षस, चुड़ैल, ड्रैगन, देव) का नाम ही लिख दो, रूप ऐप खुद पहचान लेता है। अलग रूप चाहिए तभी रूप वाली लाइन लिखो।
 - नाम छोटा हो, और डायलॉग में हूबहू वही नाम आए।${many ? `
 - अगले भागों में शीर्षक और म्यूज़िक मत दोहराना। रूप सिर्फ़ उस भाग में पहली बार आए नए किरदार का लिखो।` : ""}
 - सिर्फ़ इन शब्दों में से चुनो:
@@ -190,6 +192,7 @@ ${LOOK.map(([k, , l]) => `${k}: ${list(l)}`).join("\n")}
 
 साउंड, कैमरा और असर भी कहानी के हिसाब से खुद लगाओ। लाइन के आख़िर में, वहीं जहाँ वो बात हो रही हो, जैसे दरवाज़ा खटके तो दस्तक। हर सीन में एक या दो साउंड काफ़ी हैं, हर लाइन में मत लगाना:
 [भाव: ...] ${list(L.mood[1])}
+[लहजा: ...] ${list(L.tone[1])} (कैसे बोला गया; जहाँ ज़रूरत हो वहीं)
 [कैमरा: ...] ${list(L.cam[1])}
 [निशान: ...] ${list(L.mark[1])}
 [असर: ...] ${list(L.fx[1])}

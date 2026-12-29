@@ -9,13 +9,16 @@ const CharacterPage = (() => {
   function leave(){ if (!now) return; const {L, saved, from, dirty} = now, lost = dirty(); hide(); if (lost) toast("किरदार सेव नहीं किया था।", () => { start(L, saved, true); now.from = from; }); }
   addEventListener("beforeunload", e => { if (now && now.dirty()) e.preventDefault(); });
   const GROUPS = [
+    ["beast", "जीव", [["beast", "इंसान या कोई जीव", "full"]]],
     ["head", "सिर", [["head", "सिर कैसा हो", "bust"], ["skin", "चेहरे का रंग", "color"]]],
     ["hair", "बाल", [["hair", "बाल", "bust"], ["hairColor", "बालों का रंग", "color"]]],
     ["face", "चेहरा", [["beard", "दाढ़ी मूँछ", "bust"], ["glasses", "चश्मा या मास्क", "bust"]]],
     ["hat", "टोपी", [["hat", "सिर पर", "bust"]]],
     ["dress", "कपड़े", [["outfit", "कपड़े", "full"], ["color", "कपड़ों और नाम का रंग", "free"], ["shoes", "जूते", "full"]]],
     ["body", "शरीर", [["size", "कद", "full"], ["body", "बनावट", "full"], ["ink", "लाइन का रंग", "color"]]],
+    ["extra", "पंख और जादू", [["back", "पीठ पर", "full"], ["aura", "चमक", "full"], ["legs", "पैर या पूँछ", "full"], ["arms", "हाथ", "full"]]],
     ["held", "हाथ में", [["held", "हाथ में", "full"]]],
+    ["trait", "स्वभाव", [["trait", "स्वभाव कैसा हो", "full"]]],
   ];
   function start(look, saved, dirty = false){
     const root = $("charpage"), from = tabNow, thumbs = []; halt(); tab("cast"); // पट्टी में "किरदार" चुना दिखे
@@ -76,12 +79,13 @@ const CharacterPage = (() => {
     const voiceBox = el("div");
     function voice(){
       const seg = (k, list) => { const s = el("div", {className:"chips"}); for (const [v, t] of list) s.append(el("button", {textContent:t, onclick:() => { L[k] = v; dirty = true; voice(); }})), s.lastChild.setAttribute("aria-pressed", L[k] === v); return s; };
+      const kinds = el("div", {className:"chips"}); for (const [v, t] of CharacterEngine.VOICE_TYPES){ const on = L.voice === v.voice && Math.abs(L.pitch - v.pitch) < .005 && L.vfx === (v.vfx || "none"), k = el("button", {textContent:t, onclick:() => { Object.assign(L, {vfx:"none", ...v}); dirty = true; voice(); }}); k.setAttribute("aria-pressed", on); kinds.append(k); }
       const hear = el("button", {textContent:"आवाज़ सुनो", onclick:async () => {
         AudioEngine.unlock(); hear.disabled = true;
         try { const c = await AudioEngine.make({q:load("stickman-settings", {}).voiceq || "light", voice:L.voice, pitch:L.pitch, speed:1, text:`नमस्ते, मेरा नाम ${name.value.trim() || "स्टिकमैन"} है।`}, t => { hear.textContent = t; }); if (c) AudioEngine.preview(c.buffer); } catch (e){ err.textContent = explain(e); }
         hear.disabled = false; hear.textContent = "आवाज़ सुनो";
       }}, icon("play"));
-      voiceBox.replaceChildren(el("h3", {textContent:"किसकी आवाज़"}), seg("voice", AudioEngine.VOICES), el("label", {className:"f"}, "भारी या पतली", el("input", {type:"range", min:.75, max:1.4, step:.01, value:L.pitch, oninput:e => { L.pitch = +e.target.value; dirty = true; }})), el("h3", {textContent:"असर"}), seg("vfx", CharacterEngine.OPTIONS.vfx), el("div", {className:"chips"}, hear));
+      voiceBox.replaceChildren(el("h3", {textContent:"तैयार आवाज़ें"}), kinds, el("h3", {textContent:"किसकी आवाज़"}), seg("voice", AudioEngine.VOICES), el("label", {className:"f"}, "भारी या पतली", el("input", {type:"range", min:.65, max:1.5, step:.01, value:L.pitch, oninput:e => { L.pitch = +e.target.value; dirty = true; }})), el("h3", {textContent:"असर"}), seg("vfx", CharacterEngine.OPTIONS.vfx), el("div", {className:"chips"}, hear));
     }
     const jump = el("nav", {className:"jump"}), list = el("div", {className:"groups"});
     for (const [id, title, rows] of GROUPS){

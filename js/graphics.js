@@ -2,13 +2,16 @@
 /* ग्राफ़िक इंजन: जगह, मौसम, कैमरा, किरदार और लिखे हुए डायलॉग मिलाकर किसी भी पल का चित्र बनाता है। */
 const GraphicsEngine = (() => {
   const S = Math.sin, C = Math.cos, TAU = Math.PI * 2;
-  const {poses:{idle, seat, talk, walk, action, mix, ease}, INK, textColor} = CharacterEngine;
+  const {poses:{idle, stand, seat, talk, walk, action, mix, ease}, INK, textColor} = CharacterEngine;
   const FONTS = {hand:'Kalam,"Nirmala UI","Noto Sans Devanagari",sans-serif', plain:'Mukta,"Nirmala UI","Noto Sans Devanagari",sans-serif', heavy:'"Baloo 2","Nirmala UI","Noto Sans Devanagari",sans-serif'};
   const rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy"};
-  const PROP = {phone:"phone", selfie:"phone", read:"book", drink:"cup", eat:"food", bat:"bat", sing:"mic", drum:"dhol"};
-  const BIG = {jump:1, fly:1, fall:1, dance:1, spin:1, bat:1, kick:1, punch:1, drum:1, victory:1, squat:1, yoga:1, sleep:1, sit:1, salute:1, bow:1};
-  const MARK = {sleep:"zzz", sing:"note", think:"idea", surprise:"ex", hug:"heart"};
+  const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy", cook:"happy", cycle:"happy", tired:"sad", ache:"sad", shiver:"scared", hide:"scared", shout:"angry", push:"angry", thumbs:"happy", comfort:"happy", smile:"happy", pray:"sleep", tease:"wink", dizzy:"surprise", sneeze:"sleep", cough:"sad", facepalm:"sad", proud:"happy", guitar:"happy", flute:"sleep", stretch:"sleep", beckon:"happy", lookdown:"sad", swim:"happy", limp:"sad", give:"happy", photo:"wink", roar:"angry", attack:"angry", firebreath:"angry", swordfight:"angry", arrow:"angry", bless:"happy", magic:"happy", wag:"happy"};
+  const PROP = {phone:"phone", selfie:"phone", read:"book", drink:"cup", eat:"food", bat:"bat", sing:"mic", drum:"dhol", write:"pen", cook:"ladle", sweep:"broom", photo:"camera", flute:"flute", guitar:"guitar", dig:"shovel", throw:"ball", catch:"ball", lift:"box", give:"gift", limp:"stick", magic:"wand", swordfight:"sword", arrow:"bow"};
+  const RIDE = {cycle:"cycle", drive:"car", knock:"door", cook:"stove", type:"desk", climb:"ladder", push:"crate", pull:"rope", swim:"water", hide:"bush"};
+  // घर के बाहर वाली जगहें: रात में चाँद तारे और दोपहर में धूप यहीं दिखती है
+  const OPEN = new Set(["park", "road", "market", "beach", "hills", "village", "ground", "desert", "jungle", "river", "farm", "roof", "fair", "bus", "haunted", "temple", "dhaba", "plain", "night"]);
+  const BIG = {jump:1, fly:1, fall:1, dance:1, spin:1, bat:1, kick:1, punch:1, drum:1, victory:1, squat:1, yoga:1, sleep:1, sit:1, salute:1, bow:1, climb:1, sweep:1, dig:1, lift:1, throw:1, catch:1, cook:1, knock:1, type:1, push:1, pull:1, kneel:1, hide:1, stretch:1, guitar:1, roar:1, firebreath:1, attack:1, swordfight:1, arrow:1, magic:1, bless:1, vanish:1};
+  const MARK = {sleep:"zzz", sing:"note", think:"idea", surprise:"ex", hug:"heart", dizzy:"q", tired:"sweat", shout:"anger", guitar:"note", flute:"note", stretch:"zzz", ache:"sweat", push:"sweat", pull:"sweat"};
 
   /* ---- जगहें ---- */
   function backdrop(c, place, W, H, g, t){
@@ -22,7 +25,7 @@ const GraphicsEngine = (() => {
     const box = (x, y, w, h) => { c.fillStyle = bg; c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h); };
     const poly = (...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[i], p[i + 1]); c.closePath(); c.fillStyle = bg; c.fill(); c.stroke(); };
     const text = (s, x, y, z) => { c.fillStyle = "#8b96a0"; c.font = `700 ${z}px ${FONTS.hand}`; c.textAlign = "center"; c.fillText(s, x, y); };
-    const sun = () => { circ(W * .86, H * .13, 34); for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4 + t * .15; ln(W * .86 + S(a) * 46, H * .13 + C(a) * 46, W * .86 + S(a) * 62, H * .13 + C(a) * 62); } };
+    const sun = () => { if (place.light === "night" || place.light === "noon") return; circ(W * .86, H * .13, 34); for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4 + t * .15; ln(W * .86 + S(a) * 46, H * .13 + C(a) * 46, W * .86 + S(a) * 62, H * .13 + C(a) * 62); } };
     const cloud = (x, y, s) => { x = (x + t * 7) % (W + 300) - 100; c.beginPath(); c.arc(x, y, 20 * s, Math.PI * .5, Math.PI * 1.5); c.arc(x + 24 * s, y - 20 * s, 24 * s, Math.PI, TAU); c.arc(x + 58 * s, y, 20 * s, Math.PI * 1.5, Math.PI * .5); c.closePath(); c.stroke(); };
     const tree = (x, s) => {
       ln(x - 9 * s, g, x - 7 * s, g - 110 * s); ln(x + 9 * s, g, x + 7 * s, g - 110 * s);
@@ -34,7 +37,26 @@ const GraphicsEngine = (() => {
     const stars = () => { for (let i = 0; i < 22; i++){ const x = (i * 397 + 60) % W, y = (i * 83 + 30) % (H * .4), r = 3 + 3 * Math.abs(S(t * 1.5 + i)); if (Math.abs(x - W * .85) > 70){ ln(x - r, y, x + r, y); ln(x, y - r, x, y + r); } } };
     const window_ = (x, y, w, h) => { box(x, y, w, h); ln(x + w / 2, y, x + w / 2, y + h); ln(x, y + h / 2, x + w, y + h / 2); };
     ln(-W, g, W * 2, g);
+    const door = (x, w, h) => { box(x, g - h, w, h); circ(x + w - 14, g - h * .48, 5); }, bars = (x, y, w, h, n) => { for (let i = 0; i <= n; i++) ln(x + w * i / n, y, x + w * i / n, y + h); };
     switch (scene){
+      case "jungle": for (const [x, s] of [[.05, 1.9], [.2, 1.3], [.8, 1.4], [.95, 2]]) tree(W * x, s); for (let i = 0; i < 5; i++){ const x = W * (.12 + i * .19); c.beginPath(); c.moveTo(x, -10); c.quadraticCurveTo(x + S(t * .9 + i) * 16, H * .1, x + 10, H * (.16 + (i % 2) * .07)); c.stroke(); } grass(); break;
+      case "river": { sun(); cloud(W * .2, H * .15, 1); tree(W * .07, 1.4); for (let q = 0; q < 4; q++){ c.beginPath(); for (let x = 0; x <= W; x += 12){ const y = g - 74 + q * 18 + S(x * .035 + t * 1.8 + q * 2) * 4; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } ln(0, g - 94, W, g - 94); const x = W * .72 + S(t * .4) * 26; poly(x - 70, g - 74, x + 70, g - 74, x + 48, g - 46, x - 48, g - 46); ln(x, g - 74, x, g - 150); poly(x, g - 150, x + 46, g - 86, x, g - 86); break; }
+      case "farm": sun(); cloud(W * .35, H * .16, 1); for (let q = 0; q < 3; q++) for (let x = 20 + q * 22; x < W; x += 66){ const y = g - 18 - q * 34, s = S(t * 1.6 + x) * 5; ln(x, y, x + s, y - 44); ln(x + s * .5, y - 22, x - 10, y - 36); ln(x + s * .5, y - 22, x + 13, y - 36); } ln(W * .5, g - 110, W * .5, g - 270); ln(W * .5 - 56, g - 220, W * .5 + 56, g - 220); circ(W * .5, g - 292, 22); break;
+      case "dhaba": { const x = W * .5, w = Math.min(560, W * .7); box(x - w / 2, g - 260, w, 260); poly(x - w / 2 - 26, g - 260, x + w / 2 + 26, g - 260, x + w / 2, g - 316, x - w / 2, g - 316); text("ढाबा", x, g - 276, 38); ln(x - w / 2, g - 96, x + w / 2, g - 96); for (let i = 0; i < 4; i++){ const X = x - w * .36 + i * w * .24; box(X - 14, g - 124, 28, 28); c.beginPath(); c.moveTo(X, g - 132); c.quadraticCurveTo(X + 8, g - 148, X + S(t * 2 + i) * 6, g - 166); c.stroke(); } break; }
+      case "bus": { const x = W * .5, w = Math.min(520, W * .66); box(x - w / 2, g - 220, w, 176); for (let i = 0; i < 5; i++) box(x - w / 2 + 18 + i * (w - 110) / 5, g - 200, (w - 110) / 5 - 12, 62); box(x + w / 2 - 72, g - 200, 52, 150); for (const q of [-.3, .28]){ c.fillStyle = bg; c.beginPath(); c.arc(x + w * q, g - 40, 36, 0, 7); c.fill(); circ(x + w * q, g - 40, 36); circ(x + w * q, g - 40, 13); } ln(W * .06, g, W * .06, g - 270); box(W * .06 - 40, g - 316, 80, 48); text("BUS", W * .06, g - 283, 28); break; }
+      case "jail": bars(W * .06, g - 420, W * .5, 420, 9); ln(W * .06, g - 420, W * .56, g - 420); ln(W * .06, g - 210, W * .56, g - 210); box(W * .7, g - 400, W * .16, 110); bars(W * .7, g - 400, W * .16, 110, 5); ln(W * .64, g - 70, W * .94, g - 70); ln(W * .64, g - 120, W * .64, g); ln(W * .94, g - 70, W * .94, g); break;
+      case "thana": box(W * .08, g - 420, W * .34, 78); text("पुलिस थाना", W * .25, g - 368, Math.min(40, W * .033)); door(W * .16, W * .13, 280); bars(W * .56, g - 380, W * .36, 380, 7); ln(W * .56, g - 380, W * .92, g - 380); break;
+      case "court": { const x = W * .5, w = Math.min(430, W * .5); box(x - w / 2, g - 170, w, 170); ln(x - w / 2, g - 140, x + w / 2, g - 140); ln(x, g - 420, x, g - 300); ln(x - 80, g - 400, x + 80, g - 400); for (const q of [-80, 80]){ ln(x + q, g - 400, x + q - 26, g - 346, x + q + 26, g - 346, x + q, g - 400); c.beginPath(); c.arc(x + q, g - 346, 26, 0, Math.PI); c.stroke(); } text("न्याय", x, g - 250, 32); for (const q of [.06, .94]) ln(W * q, 0, W * q, g); break; }
+      case "library": for (let q = 0; q < 3; q++){ const X = W * (.05 + q * .32), w = W * .26; box(X, g - 420, w, 420); for (let y = 1; y < 5; y++){ ln(X, g - 420 + y * 84, X + w, g - 420 + y * 84); for (let i = 0; i < w / 17 - 1; i++){ const h = 42 + rnd(i + y * 9 + q * 50) * 28; c.strokeRect(X + 6 + i * 17, g - 420 + y * 84 - h, 12, h); } } } break;
+      case "palace": for (const q of [.05, .3, .7, .95]){ box(W * q - 24, g - 440, 48, 440); box(W * q - 36, g - 456, 72, 20); box(W * q - 36, g - 20, 72, 20); } for (const [a, b] of [[.05, .3], [.3, .7], [.7, .95]]){ c.beginPath(); c.moveTo(W * a + 24, g - 380); c.quadraticCurveTo(W * (a + b) / 2, g - 520, W * b - 24, g - 380); c.stroke(); } { const x = W * .5; poly(x - 62, g, x - 62, g - 210, x - 40, g - 270, x, g - 300, x + 40, g - 270, x + 62, g - 210, x + 62, g); ln(x - 62, g - 80, x + 62, g - 80); } break;
+      case "haunted": { const x = W * .5; box(x - 170, g - 260, 340, 260); poly(x - 196, g - 260, x, g - 400, x + 196, g - 260); door(x - 36, 72, 130); for (const q of [-110, 66]){ window_(x + q, g - 210, 46, 60); } ln(x - 20, g - 230, x + 6, g - 200, x - 8, g - 176, x + 16, g - 150); for (let i = 0; i < 4; i++){ const X = (W * (.12 + i * .25) + t * 34) % W, Y = H * (.12 + .06 * (i % 3)), f = S(t * 9 + i) * 9; ln(X - 24, Y - f, X - 10, Y - 6, X, Y + 2, X + 10, Y - 6, X + 24, Y - f); } for (const q of [.08, .92]){ ln(W * q, g, W * q - 6, g - 190); ln(W * q - 3, g - 100, W * q - 50, g - 170); ln(W * q - 4, g - 130, W * q + 44, g - 200); ln(W * q - 5, g - 160, W * q - 30, g - 230); } break; }
+      case "roof": for (let i = 0; i < 6; i++){ const h = [120, 190, 90, 220, 140, 170][i], bw = W / 6; c.strokeRect(i * bw + 10, g - 80 - h, bw - 20, h); } box(-10, g - 84, W + 20, 84); for (let x = 20; x < W; x += 54) ln(x, g - 84, x, g); ln(W * .1, g - 84, W * .1, g - 260); ln(W * .44, g - 84, W * .44, g - 260); c.beginPath(); c.moveTo(W * .1, g - 250); c.quadraticCurveTo(W * .27, g - 214, W * .44, g - 250); c.stroke(); for (const q of [.17, .26, .35]) poly(W * q - 22, g - 232, W * q + 22, g - 232, W * q + 17 + S(t * 2 + q * 9) * 5, g - 176, W * q - 17 + S(t * 2 + q * 9) * 5, g - 176); break;
+      case "bank": box(W * .1, g - 430, W * .8, 70); text("बैंक", W * .5, g - 380, 44); for (let i = 0; i < 4; i++){ const X = W * (.12 + i * .2), w = W * .16; box(X, g - 250, w, 250); ln(X, g - 110, X + w, g - 110); c.beginPath(); c.arc(X + w / 2, g - 118, w * .22, Math.PI, 0); c.stroke(); text(String(i + 1), X + w / 2, g - 268, 26); } break;
+      case "airport": window_(W * .04, g - 420, W * .92, 330); { const x = ((t * 46) % (W * .9)) + W * .04, y = g - 280; c.save(); c.beginPath(); c.rect(W * .04, g - 420, W * .92, 330); c.clip(); poly(x - 80, y, x + 60, y - 6, x + 92, y + 8, x + 60, y + 22, x - 74, y + 20, x - 100, y - 36, x - 84, y - 36); poly(x - 10, y + 10, x - 50, y + 58, x - 26, y + 58, x + 26, y + 10); c.restore(); } for (let i = 0; i < 6; i++){ const X = W * (.1 + i * .15); c.strokeRect(X, g - 62, W * .11, 24); ln(X + 8, g - 38, X + 8, g); ln(X + W * .11 - 8, g - 38, X + W * .11 - 8, g); } break;
+      case "gym": ln(W * .08, g - 160, W * .34, g - 160); for (const q of [.09, .115, .305, .33]) box(W * q - 7, g - 206, 14, 92); ln(W * .14, g - 160, W * .14, g); ln(W * .28, g - 160, W * .28, g); box(W * .66, g - 26, W * .24, 26); ln(W * .86, g - 26, W * .9, g - 210); ln(W * .8, g - 200, W * .91, g - 200); ln(W * .5, 0, W * .5, H * .16); c.beginPath(); c.roundRect(W * .5 - 34, H * .16, 68, 190, 26); c.fillStyle = bg; c.fill(); c.stroke(); break;
+      case "cave": c.beginPath(); c.moveTo(-10, g); c.lineTo(-10, -10); c.lineTo(W + 10, -10); c.lineTo(W + 10, g); c.lineTo(W * .93, g); c.quadraticCurveTo(W * .95, g * .3, W * .72, g * .22); c.quadraticCurveTo(W * .5, g * .08, W * .28, g * .2); c.quadraticCurveTo(W * .05, g * .3, W * .07, g); c.closePath(); c.save(); c.fillStyle = "#d3d9e2"; c.fill(); c.restore(); c.stroke(); for (let i = 0; i < 7; i++){ const x = W * (.2 + i * .1), y = g * (.24 - .1 * S((i + .5) / 7 * Math.PI)); poly(x - 14, y, x + 14, y, x, y + 46 + (i % 3) * 20); } break;
+      case "fair": { sun(); const x = W * .24, y = g - 230, R = 150; ln(x, y, x - 74, g); ln(x, y, x + 74, g); circ(x, y, R); circ(x, y, 14); for (let i = 0; i < 8; i++){ const a = t * .5 + i * Math.PI / 4, X = x + S(a) * R, Y = y + C(a) * R; ln(x, y, X, Y); poly(X - 15, Y + 6, X + 15, Y + 6, X + 11, Y + 26, X - 11, Y + 26); } const X = W * .74; poly(X - 150, g - 150, X, g - 300, X + 150, g - 150); box(X - 134, g - 150, 268, 150); poly(X - 30, g, X, g - 116, X + 30, g); poly(X, g - 300, X, g - 344, X + 40 + S(t * 4) * 5, g - 328); break; }
+      case "bedroom": { const w = Math.min(420, W * .42), x = W * .54; window_(W * .1, g - 390, Math.min(200, W * .22), 160); box(x, g - 66, w, 44); box(x - 14, g - 190, 18, 190); box(x + w - 4, g - 100, 18, 100); c.beginPath(); c.roundRect(x + 14, g - 92, 90, 28, 12); c.fillStyle = bg; c.fill(); c.stroke(); box(W * .36, g - 90, 70, 90); ln(W * .36 + 35, g - 90, W * .36 + 35, g - 130); poly(W * .36 + 8, g - 130, W * .36 + 62, g - 130, W * .36 + 50, g - 172, W * .36 + 20, g - 172); break; }
       case "park": sun(); cloud(W * .3, H * .16, 1.1); tree(W * .1, 1.5); tree(W * .92, 1.15); grass(); break;
       case "home": { const w = Math.min(210, W * .24); window_(W * .12, g - 390, w, 170); c.strokeRect(W * .78, g - 310, w * .72, 310); circ(W * .78 + 18, g - 150, 5); break; }
       case "road": { const bw = W / 6; for (let i = 0; i < 6; i++){ const h = [230, 330, 190, 370, 260, 310][i]; c.strokeRect(i * bw + 8, g - h, bw - 16, h); for (let y = g - h + 26; y < g - 60; y += 52) for (let k = 0; k < 3; k++) c.strokeRect(i * bw + bw * (.2 + k * .23), y, bw * .12, 22); } c.setLineDash([46, 34]); ln(0, g + 34, W, g + 34); c.setLineDash([]); break; }
@@ -70,8 +92,18 @@ const GraphicsEngine = (() => {
     if (kind === "fog") for (let i = 0; i < 6; i++){ const x = ((i * .23 + t * .02) % 1.4 - .2) * W, y = H * (.35 + (i % 3) * .16), g = c.createRadialGradient(x, y, 0, x, y, W * .34); g.addColorStop(0, "rgba(225,230,235,.75)"); g.addColorStop(1, "rgba(225,230,235,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
     c.restore();
   }
-  function light(c, kind, W, H){
-    if (!kind) return; c.save(); c.globalCompositeOperation = "multiply";
+  function light(c, kind, W, H, scene, t){
+    if (!kind) return; c.save(); const out = OPEN.has(scene);
+    if (kind === "noon"){ // तेज़ धूप: ऊपर से रोशनी, और बाहर सूरज की किरणें
+      const s = c.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "rgba(255,214,90,.42)"); s.addColorStop(.6, "rgba(255,236,170,.14)"); s.addColorStop(1, "rgba(255,236,170,.05)"); c.globalCompositeOperation = "multiply"; c.fillStyle = s; c.fillRect(0, 0, W, H);
+      if (out){ c.globalCompositeOperation = "source-over"; const x = W * .5, y = H * .1; c.strokeStyle = "rgba(242,180,20,.75)"; c.lineWidth = 6; c.lineCap = "round"; for (let i = 0; i < 12; i++){ const a = i * Math.PI / 6 + t * .2, q = 62 + S(t * 3 + i) * 5; c.beginPath(); c.moveTo(x + C(a) * 50, y + S(a) * 50); c.lineTo(x + C(a) * q * 1.25, y + S(a) * q * 1.25); c.stroke(); } c.fillStyle = "#ffd23f"; c.beginPath(); c.arc(x, y, 38, 0, 7); c.fill(); }
+      c.restore(); return;
+    }
+    if (kind === "night"){
+      c.globalCompositeOperation = "multiply"; c.fillStyle = "#8794c8"; c.fillRect(0, 0, W, H);
+      if (out && scene !== "night"){ c.globalCompositeOperation = "source-over"; c.fillStyle = "#fff8d6"; c.beginPath(); c.arc(W * .14, H * .13, 34, 0, 7); c.fill(); for (let i = 0; i < 26; i++){ const x = rnd(i + 3) * W, y = rnd(i + 60) * H * .36; if (Math.hypot(x - W * .14, y - H * .13) < 60) continue; c.globalAlpha = .55 + .45 * S(t * 2 + i); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } }
+      c.restore(); return;
+    } c.globalCompositeOperation = "multiply";
     c.fillStyle = {morning:"#fff3d6", evening:"#ffd0a3", dark:"#8f9bc4"}[kind]; c.fillRect(0, 0, W, H); c.restore();
   }
   const heart = (c, x, y, r) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.6, y - r * .2, x - r * .7, y - r * 1.3, x, y - r * .4); c.bezierCurveTo(x + r * .7, y - r * 1.3, x + r * 1.6, y - r * .2, x, y + r); c.fill(); };
@@ -83,6 +115,8 @@ const GraphicsEngine = (() => {
     if (kind === "fireworks") for (let k = 0; k < 6; k++){ const s = q - k * .45; if (s < 0 || s > 1.3) continue; const x = W * (.15 + rnd(k + 3) * .7), y = H * (.12 + rnd(k + 23) * .24), r = ease(s / .9) * 120; c.globalAlpha = 1 - s / 1.3; c.strokeStyle = COL[k % 6]; c.lineWidth = 5; c.lineCap = "round"; for (let i = 0; i < 14; i++){ const a = i / 14 * TAU; c.beginPath(); c.moveTo(x + C(a) * r * .65, y + S(a) * r * .65 + s * s * 26); c.lineTo(x + C(a) * r, y + S(a) * r + s * s * 30); c.stroke(); } }
     if (kind === "boom" && q < 1.1){ const k = ease(q / .18), {x, y} = at || {x:W / 2, y:H * .4}; c.globalAlpha = Math.min(1, (1.1 - q) * 3); c.translate(x, y - 40); c.scale(k, k); const star = (r1, r2, f) => { c.beginPath(); for (let i = 0; i < 24; i++){ const r = i % 2 ? r2 : r1 * (.85 + rnd(i) * .3), a = i / 24 * TAU; c.lineTo(C(a) * r, S(a) * r); } c.closePath(); c.fillStyle = f; c.fill(); }; star(200, 120, "#a8281a"); star(160, 95, "#f2c230"); c.fillStyle = INK; c.font = `700 58px ${FONTS.hand}`; c.textAlign = "center"; c.fillText("धड़ाम!", 0, 20); }
     if (kind === "speed"){ c.strokeStyle = "rgba(21,24,31,.45)"; for (let i = 0; i < 46; i++){ const a = i / 46 * TAU + rnd(i + Math.floor(q * 14)) * .1, r = Math.max(W, H) * (.42 + rnd(i * 3 + Math.floor(q * 14)) * .12); c.lineWidth = 2 + rnd(i) * 5; c.beginPath(); c.moveTo(W / 2 + C(a) * r, H * .45 + S(a) * r * .75); c.lineTo(W / 2 + C(a) * W, H * .45 + S(a) * W); c.stroke(); } }
+    if (kind === "sparkle"){ const {x, y} = at || {x:W / 2, y:H * .4}; for (let i = 0; i < 34; i++){ const u = (q * .9 + rnd(i)) % 1, a = rnd(i + 9) * TAU, r = 30 + u * 210, X = x + C(a) * r, Y = y + 50 + S(a) * r * .8 - u * 40, z = (1 - u) * (7 + rnd(i + 3) * 9); c.globalAlpha = Math.min(1, (1 - u) * 1.6); c.fillStyle = ["#f2c230", "#fff3b0", "#d86bd0", "#7db8ea"][i % 4]; c.beginPath(); for (let k = 0; k < 8; k++){ const b = k * Math.PI / 4 + q, m = k % 2 ? z * .35 : z; c.lineTo(X + C(b) * m, Y + S(b) * m); } c.closePath(); c.fill(); } }
+    if (kind === "smoke") for (let i = 0; i < 20; i++){ const {x, y} = at || {x:W / 2, y:H * .4}, u = (q * .55 + rnd(i)) % 1; c.globalAlpha = (1 - u) * .55; c.fillStyle = i % 2 ? "#c3c8d2" : "#e2e5ec"; c.beginPath(); c.arc(x + (rnd(i + 5) - .5) * 200 + S(q * 2 + i) * 14, y + 150 - u * 260, 20 + u * 46, 0, 7); c.fill(); }
     if (kind === "flash" && q < .5){ c.globalAlpha = 1 - q * 2; c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); }
     c.restore();
   }
@@ -148,6 +182,21 @@ const GraphicsEngine = (() => {
     c.restore();
   }
 
+  // धीरे शुरू, बीच में बराबर रफ़्तार, धीरे रुकना
+  function glide(q, len){ const r = Math.min(.38, len / 2), v = 1 / (len - r); return q <= 0 ? 0 : q >= len ? 1 : q < r ? v * q * q / (2 * r) : q < len - r ? v * (q - r / 2) : 1 - v * (len - q) ** 2 / (2 * r); }
+  // एक्शन में जाते समय ज़रा सा आगे निकलकर टिकना
+  const spring = x => x >= 1 ? 1 : x <= 0 ? 0 : 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
+  /* पूरी कहानी में सबसे दमदार पल चुनकर थंबनेल: किरदार पास से, और ऊपर बड़ा नाम */
+  function thumb(T, set, title){
+    const cv = document.createElement("canvas"); cv.width = T.W; cv.height = T.H; const c = cv.getContext("2d"), {W, H} = T; if (!T.beats.length) return cv;
+    const score = b => (b.who ? 3 : 0) + (BIG[b.action] ? 3 : b.action ? 2 : 0) + (b.item.mood || b.item.tone ? 1.5 : 0) + (b.item.fx ? 1.5 : 0) + (/[!?]/.test(b.say) ? 1 : 0) + Math.min(2, Object.values(b.to).filter(x => x > 0 && x < W).length * .7) - (["exit", "sleep", "hide"].includes(b.action) ? 4 : 0);
+    const best = T.beats.reduce((a, b) => score(b) > score(a) + .01 ? b : a), t = best.t0 + Math.min(1.05, best.dur * .55), item = best.item, cam = item.cam;
+    c.setTransform(1, 0, 0, 1, 0, 0); item.cam = "out"; try { frame(c, {...T, intro:0}, t, {...set, captions:"none", names:false, bar:false, watermark:"", outro:"", autocam:"none"}); } finally { if (cam === undefined) delete item.cam; else item.cam = cam; } theme(c, T, t, {...set, quality:"1"});
+    if (title){ let fs = W * (H > W ? .14 : .105), rows; do { fs -= 4; c.font = `700 ${fs}px ${FONTS.heavy}`; rows = wrap(c, title, W * .9); } while (fs > 30 && (rows.length > 2 || rows.some(q => c.measureText(q).width > W * .92)));
+      c.textAlign = "center"; c.lineJoin = "round"; const lh = fs * 1.16, top = H * .035 + fs; const pad = c.createLinearGradient(0, 0, 0, top + rows.length * lh); pad.addColorStop(0, "rgba(255,210,63,.95)"); pad.addColorStop(.7, "rgba(255,210,63,.75)"); pad.addColorStop(1, "rgba(255,210,63,0)"); c.fillStyle = pad; c.fillRect(0, 0, W, top + rows.length * lh);
+      rows.forEach((q, i) => { c.lineWidth = fs * .2; c.strokeStyle = "#fff"; c.strokeText(q, W / 2, top + i * lh); c.fillStyle = INK; c.fillText(q, W / 2, top + i * lh); }); }
+    return cv;
+  }
   /* ---- एक फ़्रेम ---- */
   function render(c, T, t, set){
     c.save(); const q = +set.quality; c.setTransform(q, 0, 0, q, 0, 0); frame(c, T, t, set);
@@ -171,12 +220,12 @@ const GraphicsEngine = (() => {
     const last = T.beats[T.beats.length - 1], b = T.beats.find(q => t < q.t0 + q.dur) || last;
     if (!b) return backdrop(c, {scene:"plain"}, W, H, g, t);
     const q = Math.max(0, Math.min(t - b.t0, b.dur)), sq = q - Story.LEAD, MOVES = Story.MOVES, it = b.item;
-    const X = k => b.from[k] + (b.to[k] - b.from[k]) * (b.who === k && MOVES[b.action] ? Math.min(1, q / b.act) : 1);
+    const X = k => b.from[k] + (b.to[k] - b.from[k]) * (b.who === k && MOVES[b.action] ? glide(q, b.act) : 1);
     const on = k => X(k) > -100 && X(k) < W + 100;
 
     /* कैमरा: z = कितना पास, (fx, fy) = किस पर। पिछली लाइन की जगह से नई जगह तक अपने आप सरकता है। */
     const aim = (n, at) => {
-      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? n.from[who] + (n.to[who] - n.from[who]) * (MOVES[n.action] ? Math.min(1, at / n.act) : 1) : W / 2;
+      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? n.from[who] + (n.to[who] - n.from[who]) * (MOVES[n.action] ? glide(at, n.act) : 1) : W / 2;
       let z = 1;
       if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, tilt:1.25, shake:1.06}[own] || 1;
       else if (!who || set.autocam === "none") z = 1;
@@ -206,38 +255,41 @@ const GraphicsEngine = (() => {
       let dir = target ? (X(target) >= x ? 1 : -1) : (x > W / 2 ? -1 : 1);
       if (moving) dir = b.to[k] > b.from[k] ? 1 : -1;
       const sw = b.sit0[k] === b.sit1[k] ? +b.sit1[k] : (b.sit1[k] ? ease(q / .45) : 1 - ease(q / .45));
-      let P = mix(idle(t, i * 2), seat(t), sw);
+      let P = mix(stand(t, i * 2, look.trait, look.held), seat(t), sw);
       const edge = (at, len, r) => ease(at / r) * ease((len - at) / r);
       const legs = v => { if (sw > .5) for (const j of [4, 5, 6, 7]) v[j] = P[j]; return v; };
-      let open = 0, mood = me ? it.mood || MOOD[b.action] || null : null, turn = 0, shift = 0, prop = null;
+      let open = 0, lips = null, mood = (me ? it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[b.action] : null) || (CharacterEngine.TRAIT[look.trait] || {}).mood || null, turn = 0, shift = 0, prop = null, ride = null;
       if (speaking){
         const clip = b.clip;
+        if (clip) lips = AudioEngine.mouth(clip, b.say, sq);
         open = clip ? AudioEngine.level(clip, sq) : Math.abs(S(t * 10.5) * S(t * 6.7 + 1)) + .1;
         const v = talk(t, clip ? AudioEngine.power(clip, sq) : .6); for (const j of [4, 5, 6, 7]) v[j] = P[j];
         P = mix(P, v, edge(sq, b.talk, .25));
       } else if (!me && b.who && set.react){ P = P.slice(); P[10] += Math.max(0, S(t * 2.2 + i)) * .09; }
       if (me && b.action){
-        const a = b.action, own = {run:1, sneak:1}[a], after = a === "hug" ? b.act : 0;
-        if (moving) P = mix(P, own ? action(a, q) : walk(q * 8.2), edge(q, b.act, .15));
+        const a = b.action, own = {run:1, sneak:1, cycle:1, drive:1, crawl:1, limp:1, swim:1}[a], after = a === "hug" ? b.act : 0;
+        if (moving) P = mix(P, own ? action(a, q) : walk(Math.abs(x - b.from[k]) * .0357 * 1.25 / b.size), edge(q, b.act, .15));
         if (moving && a === "sneak"){ const w = walk(q * 5); for (const j of [4, 6]) P[j] = w[j] * .8; P[5] = w[5] - .35; P[7] = w[7] - .35; }
-        const span = (a === "jump" ? 2 : b.dur - .1), qa = q - after, ap = !own && qa >= 0 && q < span ? action(a, qa) : null;
-        if (ap) P = mix(P, legs(ap), edge(qa, span - after, .22));
+        const span = (a === "jump" ? 2 : b.dur - .1), qa = q - after, ap = (!own || !moving) && qa >= 0 && q < span ? action(a, qa) : null;
+        if (ap) P = mix(P, legs(ap), Math.min(spring(qa / .34), ease((span - after - qa) / .26)));
         if (a === "laugh" && !speaking && !b.clip) open = .5;
         if (a === "spin") turn = q * 7;
         if (a === "no" || a === "search") shift = S(q * (a === "no" ? 9 : 2.4)) * 7;
-        if (q < span) prop = PROP[a] || null;
+        if (q < span){ prop = PROP[a] || null; ride = RIDE[a] || null; }
       }
+      if (me && b.action === "vanish"){ c.save(); c.globalAlpha = Math.max(0, 1 - ease((q - Math.max(.5, b.talk)) / .7)); }
       const at = CharacterEngine.draw(c, {x, ground:g, z:b.size, dir, pose:P, look, name:set.names ? k : "", font,
-        face:{mood, open, blink:(t + i * 1.3) % 3.4 < .12, stool:sw, t, turn, shift, prop}});
+        face:{mood, open, lips, act:me && q < b.dur - .1 ? b.action : "", q, moving, dist:Math.abs(x - b.from[k]) / b.size, blink:(t + i * 1.3) % 3.4 < .12, stool:ride ? 0 : sw, t, turn, shift, prop, ride}});
+      if (me && b.action === "vanish") c.restore();
       if (me){ head = at; side = dir; }
     });
-    weather(c, b.place.weather, W, H, t); light(c, b.place.light, W, H);
+    weather(c, b.place.weather, W, H, t); light(c, b.place.light, W, H, b.place.bg ? "" : b.place.scene, t);
     const mk = it.mark || (set.automark && MARK[b.action]); if (mk && head) mark(c, mk, head, q, -side);
-    if (it.fx) effect(c, it.fx, q, b.dur, W, H, head);
+    const glow = it.fx || {magic:"sparkle", bless:"sparkle", vanish:"smoke"}[b.action]; if (glow) effect(c, glow, q, b.dur, W, H, head);
     const color = b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK;
     const done = set.karaoke && b.talk && q < b.t0 + b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;
     const asBubble = set.captions === "bubble" && b.say && head && on(b.who) && z < 1.35;
-    if (asBubble) bubble(c, b.say, head, {x:fx - W / 2 / z, y:fy - H / 2 / z, w:W / z}, color, set, done, b.action === "think" ? "think" : /[!！]{2,}\s*$/.test(b.say) || b.action === "angry" || it.mood === "angry" ? "shout" : "say", font, q);
+    if (asBubble) bubble(c, b.say, head, {x:fx - W / 2 / z, y:fy - H / 2 / z, w:W / z}, color, set, done, b.action === "think" ? "think" : /[!！]{2,}\s*$/.test(b.say) || b.action === "angry" || b.action === "shout" || it.tone === "shout" || it.mood === "angry" ? "shout" : "say", font, q);
     c.restore();
     if (set.captions !== "none" && b.say && !asBubble) caption(c, b.say, W, H, color, set, done, font);
 
@@ -254,5 +306,5 @@ const GraphicsEngine = (() => {
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
     if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * (T.bar ? T.bar[0] + (T.bar[1] - T.bar[0]) * t / T.total : t / T.total), 8); }
   }
-  return {render, PROP, MOOD, MARK};
+  return {render, thumb, PROP, RIDE, MOOD, MARK};
 })();
