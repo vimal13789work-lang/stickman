@@ -209,7 +209,7 @@ function drag(e, what, pic){
     ghost.style.left = ev.clientX + 10 + "px"; ghost.style.top = ev.clientY + 10 + "px";
     clear();
     const under = document.elementFromPoint(ev.clientX, ev.clientY); if (!under) return;
-    const li = under.closest("#rows li"), st = under.closest("#stage"), list = $("rows"), box = list.getBoundingClientRect();
+    const li = under.closest("#rows li"), st = under.closest("#stage"), own = $("rows"), list = own.scrollHeight > own.clientHeight + 4 ? own : $("tab-story"), box = list.getBoundingClientRect();
     if (ev.clientX > box.left && ev.clientX < box.right){ if (ev.clientY > box.bottom - 30) list.scrollTop += 10; if (ev.clientY < box.top + 30) list.scrollTop -= 10; }
     if (li){
       const i = +li.dataset.i;
@@ -293,12 +293,13 @@ function galleryPanel(){
 }
 
 /* ---------- फ़ाइलें ---------- */
-function openStory(s){ halt(); sid = s.id; if (set.automusic){ set.music = s.music || "none"; store(); } items = copy(s.items); past = []; future = []; lastJSON = ""; active = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); refresh(); }
+function openStory(s){ halt(); sid = s.id; if (set.automusic){ set.music = s.music || "none"; store(); } items = copy(s.items); Story.heal(items); past = []; future = []; lastJSON = ""; active = -1; now = 0; $("title").value = s.name; keep("stickman-current", sid); refresh(); }
 // AI के तय किए नए किरदार लाइब्रेरी में जोड़ता है। जो पहले से हैं उन्हें कभी नहीं बदलता।
 function extras(text){
   const m = Prompts.read(text); if (!m.looks.length) return m;
   CharacterEngine.reload(); const colors = ["#1746d1", "#b3401f", "#227046", "#a02a6d", "#7a3a9c", "#0f6b75"]; let n = 0;
-  for (const l of m.looks) if (!CharacterEngine.nameError(l.name)){ const p = l.pitch || 1; CharacterEngine.put({color:colors[n % 6], shoes:"none", ...l, pitch:p + [0, .06, -.05][n % 3]}); n++; }
+  for (const l of m.looks) if (!CharacterEngine.nameError(l.name)){ const p = l.pitch || CharacterEngine.taleOf(l.name)?.pitch || 1; const known = CharacterEngine.taleOf(l.name); CharacterEngine.put({color:colors[n % 6], shoes:"none", ...(known || {}), ...l, // "शेर" लिखा हो तो शेर ही बने
+    pitch:p + [0, .06, -.05][n % 3]}); n++; }
   m.made = n; if (n){ tray.sig = ""; if (tabNow === "cast") cards(); } return m;
 }
 function newStory(name, list, music){ const s = {id:uid(), name, items:list, at:Date.now(), ...(music ? {music} : {})}; stories.unshift(s); openStory(s); saveStories(); return s; }

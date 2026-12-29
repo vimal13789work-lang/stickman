@@ -284,6 +284,20 @@ const Story = (() => {
     }
     return items;
   }
+  // पहले से सेव कहानी में जो शब्द तब समझ नहीं आए थे, उन्हें नई समझ से फिर पढ़ता है
+  function heal(items){
+    let place = null, n = 0;
+    for (const it of items){
+      if (it.type === "scene"){
+        if (it.unknown){ const p = parse("सीन: " + it.unknown).find(i => i.type === "scene"); if (p && !p.unknown){ if (it.scene === "plain") it.scene = find(SCENES, it.unknown) ? p.scene : place ? place.scene : "park"; for (const k of ["light", "weather"]) if (p[k] && !it[k]) it[k] = p[k]; delete it.unknown; n++; } }
+        place = it;
+      } else if (it.type === "line" && it.unknown){
+        const all = parse(`${it.who || "राजू"}: क [${it.unknown}]`), l = all.find(i => i.type === "line"), s = all.find(i => i.type === "scene"); if (!l || l.unknown) continue;
+        for (const k of ["action", "mood", "tone", "mark", "sfx", "fx", "cam", "pause"]) if (l[k] && !it[k]) it[k] = l[k]; if (s && place) for (const k of ["light", "weather"]) if (s[k] && !place[k]) place[k] = s[k]; delete it.unknown; n++;
+      }
+    }
+    return n;
+  }
   function stringify(items){
     return items.map(it => {
       if (it.type === "scene") return "सीन: " + (it.unknown || label(SCENES, it.scene)) + putExtras(it, PLACE);
@@ -352,5 +366,5 @@ const Story = (() => {
     });
     return {beats, names:all, cast:all.map((k, i) => cast(k, i)), intro, end:t, total:beats.length ? t + tail + outro : 0, W, H};
   }
-  return {TONE, MEAN, mean, teach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
+  return {heal, TONE, MEAN, mean, teach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
 })();

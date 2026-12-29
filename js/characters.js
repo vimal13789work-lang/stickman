@@ -147,7 +147,7 @@ const CharacterEngine = (() => {
   const uid = () => Math.random().toString(36).slice(2, 10);
   const complete = c => {
     const o = {...BASE, ...c, id:c.id || uid()};
-    for (const k in OPTIONS) if (!OPTIONS[k].some(v => v[0] === o[k])) o[k] = BASE[k];
+    for (const k in OPTIONS) if (!OPTIONS[k].some(v => v[0] === o[k]) && !(k === "skin" && /^#[0-9a-f]{6}$/i.test(o[k]))) o[k] = BASE[k];
     if (!/^data:image\/(webp|png|jpeg);base64,/.test(o.photo)) o.photo = "";
     o.photoSize = Math.max(.6, Math.min(2, +o.photoSize || 1));
     if (!/^#[0-9a-f]{6}$/i.test(o.color)) o.color = BASE.color;
@@ -672,5 +672,11 @@ const CharacterEngine = (() => {
     else if (look.size === "giant" || HATTOP[look.hat] > 36 || look.legs !== "normal" || look.back !== "none" || look.aura !== "none") draw(c, {...opt, look:{...look, size:look.size === "giant" ? "tall" : look.size}, x:W * .5, ground:H * .95, z:H / 430});
     else draw(c, {...opt, x:W * (ride && ride !== "water" ? .36 : .5), ground:H * .95, z:H / (ride ? 420 : 372)});
   }
+  /* जानवर जुड़ने से पहले बने किरदार: "शेर" नाम का इंसान, या इंसान के धड़ पर बिल्ली, कुत्ते, खरगोश का सिर। एक बार असली जानवर बना देते हैं। */
+  try { if (!localStorage.getItem(KEY + "-beasts")){
+    const auto = {cat:"cat", dog:"dog", rabbit:"rabbit"};
+    lib = lib.map(c => { if (c.beast !== "none" || c.photo) return c; const t = taleOf(c.name), id = t && t.beast || auto[c.head]; if (!id) return c; const fur = !(t && t.beast) && c.skin === "#ffffff" && c.hair !== "none" ? (c.hairColor === INK ? "#5a5e6b" : c.hairColor) : c.skin; return complete({...BASE, id:c.id, name:c.name, voice:c.voice, pitch:c.pitch, vfx:c.vfx, trait:c.trait, color:c.color, size:"normal", beast:id, skin:fur}); });
+    if (save()) localStorage.setItem(KEY + "-beasts", "1");
+  } } catch {}
   return {gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, stand, seat, talk, walk, action, mix, ease}};
 })();

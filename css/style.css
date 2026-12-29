@@ -56,11 +56,11 @@ html.dark .switch input:checked{background:#5b5530}
 .tab{height:100%;overflow-y:auto;padding:12px max(16px,calc((100% - 920px)/2)) 24px}
 .busy .side,.busy .rail{opacity:.5}
 
-#tab-story{display:flex;flex-direction:column;overflow:hidden;padding:12px max(0px,calc((100% - 920px)/2)) 8px;gap:8px}
-#tab-story>*{margin-inline:16px}
+#tab-story{display:flex;flex-direction:column;overflow:hidden auto;padding:12px max(0px,calc((100% - 920px)/2)) 8px;gap:8px}
+#tab-story>*{margin-inline:16px;flex-shrink:0}
 .starts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .starts button{font-size:14px;line-height:1.25;padding:5px;min-height:40px;background:var(--wash);border-color:transparent}
-#rowsbox,#textbox{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#rowsbox,#textbox{flex:1 0 360px;min-height:0;display:flex;flex-direction:column;gap:8px}
 #story{flex:1;font-size:17px;line-height:1.7;resize:none}
 #rowsbox{margin-inline:0!important}#rowsbox>*{margin-inline:16px}
 #tray{display:flex;gap:4px;overflow-x:auto;margin-inline:0!important;padding:2px 14px 6px;flex:none;scrollbar-width:thin}
@@ -202,3 +202,6 @@ label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items
 #warn select{color:var(--ink);margin:4px 6px 0 0;min-height:36px;max-width:100%;border-color:var(--red)}
 .thumb{display:flex;gap:12px;align-items:center;margin:10px 0}.thumb img{width:168px;max-height:120px;object-fit:contain;border-radius:8px;border:1px solid var(--line)}.thumb div{display:grid;gap:6px}img.mini{width:64px;height:44px;object-fit:cover;border-radius:6px;flex:none}
 #sub section{scroll-margin-top:8px}
+#rowsbox{flex-shrink:1;min-height:360px}#warn{max-height:24vh;overflow-y:auto}
+/* फ़ोन पर पूरी कहानी एक साथ सरकती है; न समझे शब्द ऊपर, और जोड़ने वाले बटन नीचे टिके रहते हैं */
+@media(max-width:860px){#warn,#stats{order:1}#rowsbox,#textbox{order:2}#rowsbox{flex:none;min-height:0}#rows{flex:none;overflow:visible}#rowsbox>.hint{display:none}#warn{max-height:none}.add{position:sticky;bottom:-8px;margin-inline:0!important;padding:8px 16px;background:var(--paper);border-top:1px solid var(--line);z-index:3}.add button{font-size:14px;line-height:1.2;min-height:44px}}
