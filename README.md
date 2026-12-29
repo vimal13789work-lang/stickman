@@ -97,7 +97,8 @@
 2. [Google Auth Platform](https://console.cloud.google.com/auth/overview) में ऐप का नाम और ईमेल भरो, Audience में External चुनो, और अपना Gmail टेस्ट यूज़र में जोड़ो। जिसे एडमिन बनाओ, उसकी Gmail भी यहीं जोड़ो।
 3. [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) चालू करो।
 4. [Clients](https://console.cloud.google.com/auth/clients) में Web application वाला client बनाओ, और Authorized redirect URIs में `https://stickman.privacy360.online/` डालो।
-5. मिली हुई Client ID को `js/config.js` में डालो (या ऐप की सेटिंग में)। Client secret कहीं मत डालना।
+5. सबके लिए खोलना हो: Branding में App name `Stickman`, Home page `https://stickman.privacy360.online/about`, Privacy policy `https://stickman.privacy360.online/privacy`, Terms `https://stickman.privacy360.online/terms`, Authorized domain `privacy360.online`; फिर Audience में Publish app। डेटा का इस्तेमाल बदले तो `privacy.html` भी बदलना।
+6. मिली हुई Client ID को `js/config.js` में डालो (या ऐप की सेटिंग में)। Client secret कहीं मत डालना।
 
 ## ऑडियो से वीडियो
 
