@@ -54,7 +54,7 @@ async function think(signal = new AbortController().signal, note = () => {}){
   const s = storyNow(), of = brainOf(), text = await AI.chat([{role:"user", content:Prompts.brain(items)}], signal, note), brain = Prompts.readBrain(text, items); if (!Object.keys(brain.lines).length && !brain.scenes.some(Boolean)) throw new Error("AI का जवाब समझ नहीं आया। फिर से कोशिश करो।");
   s.brain = {...brain, of}; saveStories(); return Object.keys(brain.lines).length;
 }
-async function thinkButton(e){ if (!needAI()) return; const b = e.currentTarget, was = storyNow().brain, s = storyNow(); b.disabled = true; say("AI कहानी पढ़ रहा है…"); try { const n = await think(undefined, t => t && say(t)); refresh(); say(""); toast(`AI ने ${n} लाइनों के लिए एक्शन और भाव चुने।`, () => { s.brain = was; saveStories(); refresh(); }); } catch (x){ say(explainAI(x), true); } b.disabled = false; }
+async function thinkButton(e){ if (!needAI()) return; const b = e.currentTarget, was = storyNow().brain, s = storyNow(); b.disabled = true; say("AI कहानी पढ़ रहा है…"); try { const [a, d] = await Promise.allSettled([think(undefined, t => t && say(t)), Things.needed() ? Things.fromStory() : []]); if (a.reason) throw a.reason; const n = a.value; refresh(); say(""); toast(`AI ने ${n} लाइनों के लिए एक्शन और भाव चुने।${d.value?.length ? " " + Things.said(d.value) + "।" : ""}`, () => { s.brain = was; saveStories(); refresh(); }); } catch (x){ say(explainAI(x), true); } b.disabled = false; }
 
 /* ---------- बोलकर लिखना ---------- */
 const Ear = window.SpeechRecognition || window.webkitSpeechRecognition;

@@ -64,6 +64,8 @@ const ScenesEngine = (() => {
   const LIVELY = new Set(["plant", "tree", "tv", "fan", "swing"]);
   for (const o of Objects.LIST) PROPS[o.id] = [o.name, (p, t, dim, r) => Objects.draw(p, o.id, t, dim, r)]; // बाकी सारी चीज़ें objects.js से
   const PROP_LIST = Object.entries(PROPS).map(([k, v]) => [k, v[0]]);
+  Objects.onlearn = o => { PROPS[o.id] = [o.name, (p, t, dim, r) => Objects.draw(p, o.id, t, dim, r)]; PROP_LIST.push([o.id, o.name]); if (!o.air){ WIDE[o.id] = o.w; TALL[o.id] = o.h; } if (o.small && typeof CharacterEngine !== "undefined") CharacterEngine.OPTIONS.held.push(["o:" + o.id, o.name]); };
+  Objects.onforget = o => { delete PROPS[o.id]; const i = PROP_LIST.findIndex(p => p[0] === o.id); if (i >= 0) PROP_LIST.splice(i, 1); const l = CharacterEngine.OPTIONS.held, j = l.findIndex(h => h[0] === "o:" + o.id); if (j >= 0) l.splice(j, 1); };
 
   const halos = new Map();
   const newCanvas = (w, h) => { const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w)); cv.height = Math.max(1, Math.round(h)); return cv; };

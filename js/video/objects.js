@@ -196,7 +196,18 @@ const Objects = (() => {
 
   /* ---- पहचानना: कहानी में कौन सी चीज़ का नाम आया ---- */
   const nfc = s => s.normalize("NFC"), esc = s => nfc(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
-  for (const o of LIST){ const w = [o.name, ...o.words.split("|").filter(Boolean)]; o.x = new RegExp("(?:^|[^\\p{L}\\p{M}])(?:" + w.sort((a, b) => b.length - a.length).map(esc).join("|") + ")(?=[^\\p{L}\\p{M}]|$)", "u"); }
+  const spot = o => { const w = [o.name, ...o.words.split("|").filter(Boolean)]; o.x = new RegExp("(?:^|[^\\p{L}\\p{M}])(?:" + w.sort((a, b) => b.length - a.length).map(esc).join("|") + ")(?=[^\\p{L}\\p{M}]|$)", "u"); }; LIST.forEach(spot);
+  /* ---- AI की बनाई चीज़ें: सिर्फ़ आकार और रंग। बाहर से आई हर चीज़ यहीं जाँची जाती है। list = [आकार, रंग, लाइन ("ink" = हमारी काली लाइन), मोटाई] ---- */
+  const OWN = "AI की बनाई चीज़ें", num = (v, a, b, d) => { v = +v; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; }, hexOk = v => /^#[0-9a-f]{6}$/i.test(v);
+  function clean(o){
+    if (!o || !/^own-[a-z0-9]{4,16}$/.test(o.id) || typeof o.name !== "string" || !Array.isArray(o.list)) return null; const name = [...nfc(o.name).replace(/[^\p{L}\p{M}\s-]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, 32).join(""); if (name.length < 2) return null;
+    const list = o.list.slice(0, 90).filter(s => Array.isArray(s) && typeof s[0] === "string" && s[0].length < 3000 && /^[MmLlHhVvCcSsQqTtAaZz0-9eE+\-., ]+$/.test(s[0]) && (hexOk(s[1]) || s[2] === "ink" || hexOk(s[2]))).map(s => [s[0], hexOk(s[1]) ? s[1] : "", s[2] === "ink" || hexOk(s[2]) ? s[2] : "", num(s[3], 0, 30, 3)]); if (list.length < 2) return null;
+    return {id:o.id, name, words:String(o.words || "").split("|").map(w => nfc(w).replace(/[^\p{L}\p{M}\s-]/gu, "").trim()).filter(w => w.length > 2).slice(0, 12).join("|"), small:o.small ? 1 : 0, air:num(o.air, 0, 400, 0), go:num(o.go, 0, 400, 0), at:num(o.at, 0, 9e15, 0), k:num(o.k, .01, 20, 1), cx:num(o.cx, -5000, 5000, 100), by:num(o.by, -5000, 5000, 200), w:num(o.w, 4, 200, 60), h:num(o.h, 4, 330, 80), list};
+  }
+  function sketch(o){ let P; return p => { P ||= o.list.map(s => new Path2D(s[0])); const c = p.c; c.save(); c.scale(o.k, o.k); c.translate(-o.cx, -o.by); o.list.forEach(([, f, l, w], i) => { if (f){ c.fillStyle = p.k(f); c.fill(P[i]); } if (l){ c.strokeStyle = l === "ink" ? p.ink : p.k(l); c.lineWidth = l === "ink" ? 3 / o.k : w; c.stroke(P[i]); } }); c.restore(); }; }
+  function learn(raw){ const d = clean(raw); if (!d || BY.has(d.id)) return null; const o = {...d, data:d, base:"own:" + d.name.replace(/ रूप \S+$/, ""), group:OWN, auto:1, own:1, draw:sketch(d)}; spot(o); LIST.unshift(o); BY.set(o.id, o); if (!GROUPS.includes(OWN)) GROUPS.unshift(OWN); if (o.small) HELD.push(["o:" + o.id, o.name]); api.onlearn?.(o); return o; }
+  function forget(id){ const o = BY.get(id); if (!o?.own) return; LIST.splice(LIST.indexOf(o), 1); BY.delete(id); const h = HELD.findIndex(x => x[0] === "o:" + id); if (h >= 0) HELD.splice(h, 1); if (!LIST.some(x => x.own)) GROUPS.splice(GROUPS.indexOf(OWN), 1); api.onforget?.(o); }
+  const own = () => LIST.filter(o => o.own).map(o => o.data);
   // [पहचान] लिखाई में जिस क्रम में नाम आए; एक चीज़ एक ही बार, और लंबा नाम जीतता है
   function find(text, ok = () => true){ const s = nfc(text), hits = LIST.filter(o => ok(o)).map(o => { const m = o.x.exec(s); return m && [m.index, m[0].length, o]; }).filter(Boolean).sort((a, b) => a[0] - b[0] || b[1] - a[1]), out = []; let end = -1; for (const [i, n, o] of hits) if (i >= end && !out.some(q => q.base === o.base)){ out.push(o); end = i + n; } return out; }
   // हाथ में पकड़ने वाली छोटी चीज़ें: held = "o:pencil"
@@ -208,5 +219,7 @@ const Objects = (() => {
     const v = (o?.go || 120) * size * (k.big || 1), far = v * t, m = (o?.w || 100) * size * 1.4 * (k.big || 1) + 40, span = W + m * 2; out.x = (((x + m + dir * far) % span) + span) % span - m; out.roll = far / 190 / size; if (o?.bounce) out.y = -Math.abs(S(t * 3.4)) * 70 * size; if (o?.air) out.y += S(t * 1.4) * 8 * size; return out;
   }
   function draw(p, id, t, dim, r = 0){ const o = BY.get(id); roll = r; o.draw(p, t, dim); roll = 0; }
-  return {LIST, GROUPS, place, draw, find, hold, HELD, get:id => BY.get(id), soccer, basket};
+  const api = {learn, forget, own, LIST, GROUPS, place, draw, find, hold, HELD, get:id => BY.get(id), soccer, basket};
+  try { for (const o of JSON.parse(localStorage.getItem("stickman-things")) || []) learn(o); } catch {}
+  return api;
 })();

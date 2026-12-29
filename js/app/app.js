@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", spin:"auto", bigwords:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, aithings:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
@@ -201,14 +201,18 @@ function moviePanel(s){
   const run = f - movie.f0, gone = (performance.now() - movie.t0) / 1000; box.querySelector(".eta").textContent = run > .01 && gone > 8 && f < 1 ? `बचा समय: ${about(gone / run * (1 - f))}` : "";
   s.parts.forEach((p, i) => { const li = box.querySelector("ol").children[i]; li.className = p.state; li.lastChild.textContent = p.state === "draw" && p.segs ? `5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : p.state === "done" ? `तैयार, ${mmss(p.made.dur)}` : p.state === "wait" ? `बाकी, लगभग ${mmss(p.est)}` : p.state === "voice" ? p.note || "आवाज़ बन रही है" : `वीडियो बन रहा है: ${Math.round((p.frac - .5) * 200)}%`; });
 }
-function cancelMovie(){ if (movie){ movie.ctl.abort(); AudioEngine.cancel(); say("रद्द हो रहा है…"); } }
+function cancelMovie(){ if (aiStop) return aiStop(); if (movie){ movie.ctl.abort(); AudioEngine.cancel(); say("रद्द हो रहा है…"); } }
 // auto: AI वाले पॉपअप या लाइन से चला हो तो {rec: वीडियो का हिसाब, on(हालत)}; draft: छोटी क्वालिटी में जल्दी वाला
 async function draftMovie(){
   if (mode !== "idle" && mode !== "play") return; halt(); if (!MovieEngine.supported()) return say("ड्राफ़्ट इस ब्राउज़र में नहीं बनता। Chrome या Edge में खोलो।", true); AudioEngine.unlock(); showVideo();
   for (const v of await Videos.all()) if (v.draft) await Videos.del(v); const was = [set.quality, set.fps]; set.quality = ".5"; set.fps = "15"; build(true); try { return await makeMovie(null, true); } finally { [set.quality, set.fps] = was; build(true); }
 }
+let aiStop = null; // वीडियो से पहले वाला AI का काम रोकने के लिए
 async function makeMovie(auto, draft){
-  if (!auto && !draft && mode === "idle" && brainNeeded()){ mode = "voice"; ui(); say("AI कहानी पढ़कर एक्शन चुन रहा है…"); const c = new AbortController(), t = setTimeout(() => c.abort(), 45000); try { await think(c.signal); } catch (e){ console.warn(e); } clearTimeout(t); if (mode !== "voice") return null; mode = "idle"; refresh(); }
+  const brainy = !auto && brainNeeded(), draws = Things.needed();
+  if (!draft && mode === "idle" && (brainy || draws)){ // दोनों काम साथ साथ; AI देर करे या न चले तो वीडियो उसके बिना बनता है
+    mode = "voice"; ui(); const what = draws ? "AI देख रहा है कि कहानी की कौन सी चीज़ का चित्र बनाना है…" : "AI कहानी पढ़कर एक्शन चुन रहा है…"; say(what); auto?.note?.(what); const c = new AbortController(), off = () => c.abort(), t = setTimeout(off, draws ? 100000 : 45000); aiStop = () => { mode = "idle"; c.abort(); ui(); say(""); };
+    const [, got] = await Promise.allSettled([brainy ? think(c.signal) : 0, draws ? Things.fromStory(c.signal) : []]); clearTimeout(t); aiStop = null; if (got.reason) console.warn(got.reason); if (mode !== "voice") return null; mode = "idle"; refresh(); if (got.value?.length) toast(Things.said(got.value)); }
   const quiet = !!auto, v = draft ? Videos.make({story:sid, draft:true}) : auto ? auto.rec : await Videos.forStory(sid) || Videos.make({story:sid}); let steps = "", keys = [];
   if (mode !== "idle") return null;
   navigator.storage?.persist?.().catch(() => {}); Object.assign(v, {name:$("title").value + (draft ? " (ड्राफ़्ट)" : ""), items:copy(items), status:"making", frac:0, shape:set.shape}); Videos.live = v.id; await Videos.save(v);
@@ -252,7 +256,7 @@ function movieDone(r){
 }
 addEventListener("beforeunload", e => { if (mode === "movie") e.preventDefault(); });
 function make(){
-  if (mode === "movie") return cancelMovie();
+  if (mode === "movie" || aiStop) return cancelMovie();
   if (mode !== "idle" && mode !== "play") return makeOld();
   halt(); AudioEngine.unlock(); showVideo(); return MovieEngine.supported() ? makeMovie() : makeOld();
 }

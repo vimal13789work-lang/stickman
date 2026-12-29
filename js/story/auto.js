@@ -18,7 +18,7 @@ const Auto = (() => {
   function things(text, scene, inside){
     const l = Objects.find(text, o => o.auto && !UNSURE.has(o.id) && !(HAVE[scene] || []).includes(o.base)), k = hit(SURE, text); if (k && !(HAVE[scene] || []).includes(Objects.get(k).base)) l.push(Objects.get(k));
     const said = o => { const m = o.x.exec(text.normalize("NFC")); return !m || !/^(?:\s+\S+){0,3}\s+(?:नहीं|मत)(?:\s|।|$)/.test(text.normalize("NFC").slice(m.index + m[0].length)); };
-    return l.filter(o => said(o) && !(inside && (o.w > 62 || o.h > 130 || o.air))).slice(0, 2);
+    return l.filter(o => said(o) && !(inside && (o.w > (o.own ? 110 : 62) || o.h > (o.own ? 190 : 130) || o.air))).sort((m, n) => (n.own || 0) - (m.own || 0)).slice(0, 2);
   }
   const CROWD = {market:9, fair:12, ground:8, station:8, stage:0, court:7, airport:5}, OUT = s => !ScenesEngine.IN.has(s) && !["cave", "space"].includes(s);
   const SEASON = N([["autumn", /पतझड़|सूखे पत्त/], ["spring", /बसंत|फूल खिल/], ["winter", /कड़ाके की ठंड|सर्दियों|जाड़े/], ["summer", /भीषण गर्मी|गर्मियों|लू चल/]]), CITY = N([["banaras", /बनारस|काशी|वाराणसी/], ["jaipur", /जयपुर/], ["mumbai", /मुंबई|बंबई/], ["rishikesh", /ऋषिकेश|लक्ष्मण झूला/], ["delhi", /दिल्ली/], ["agra", /आगरा|ताजमहल/], ["kolkata", /कोलकाता|कलकत्ता/], ["amritsar", /अमृतसर|स्वर्ण मंदिर/]]), SKYX = N([["rainbow", /इंद्रधनुष/], ["kites", /पतंग/], ["meteor", /टूटता तारा|टूटते तारे|उल्का/], ["balloons", /हवाई गुब्बार/]]), PETX = N([["dog", /कुत्ता|कुत्ते/], ["cat", /बिल्ली/], ["cow", /गाय/], ["goat", /बकरी/], ["hen", /मुर्गी/], ["monkey", /बंदर/], ["peacock", /मोर\s/]]), HUEX = {scary:"dark", sad:"cold"};
