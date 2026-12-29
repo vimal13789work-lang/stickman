@@ -29,7 +29,7 @@ function ui(){
   const busy = ["rec", "voice", "ending", "movie"].includes(mode), playing = mode === "play";
   document.body.classList.toggle("busy", busy);
   $("side").inert = $("rail").inert = $("charpage").inert = busy;
-  $("ai-make").lastChild.textContent = auto.busy ? "AI वीडियो बन रहा है…" : "AI से वीडियो बनाओ"; $("ai-make").disabled = busy && !auto.busy; $("make").hidden = auto.busy && mode !== "movie";
+  $("ai-make").lastChild.textContent = auto.busy ? `AI वीडियो: ${Math.floor(auto.frac * 100)}%` : "AI से वीडियो बनाओ"; $("aibar").hidden = !auto.busy; $("ai-make").disabled = busy && !auto.busy; $("make").hidden = auto.busy && mode !== "movie";
   $("make").textContent = busy ? "रद्द करो" : "वीडियो बनाओ"; $("make").disabled = !T.total || mode === "ending";
   $("play").replaceChildren(icon(playing ? "pause" : "play")); $("play").setAttribute("aria-label", playing ? "रोको" : "चलाओ"); $("play").title = playing ? "रोको (Space)" : "चलाओ (Space)";
   $("play").disabled = $("seek").disabled = $("title").disabled = busy; if (!T.total) $("play").disabled = true;
@@ -412,9 +412,9 @@ async function writePart(j, signal, tell){
 }
 async function autoRun(job){
   if (gen.ctrl || !["idle", "play"].includes(mode)) return;
-  const ctrl = gen.ctrl = new AbortController(), {signal} = ctrl, tell = (t, f) => { auto.note = t; if (f !== undefined) auto.frac = f; auto.paint(); };
+  const ctrl = gen.ctrl = new AbortController(), {signal} = ctrl, tell = (t, f) => { auto.note = t; if (f !== undefined) auto.frac = f; auto.paint(); $("aibar").value = auto.frac; $("ai-make").lastChild.textContent = `AI वीडियो: ${Math.floor(auto.frac * 100)}%`; };
   const free = async () => { while (!["idle", "play"].includes(mode)){ await new Promise(r => setTimeout(r, 400)); if (signal.aborted) throw aborted(); } };
-  Object.assign(auto, {busy:true, err:"", made:null, frac:0}); AudioEngine.unlock(); ui();
+  Object.assign(auto, {busy:true, err:"", made:null, frac:0, state:null}); AudioEngine.unlock(); ui();
   const n = Prompts.partsOf(auto.count), j = auto.job = job || Videos.make({auto:true, name:auto.theme.trim().split("\n")[0].slice(0, 40), theme:auto.theme, count:+auto.count, parts:n, part:0, plan:"", sum:"", tail:"", items:[], shape:set.shape});
   // पूरी पट्टी का पहला चौथाई कहानी का, बाकी वीडियो का
   const W = .25, done = () => W * j.part / j.parts;
@@ -436,7 +436,7 @@ async function autoRun(job){
     halt(); showVideo(); tell("आवाज़ बन रही है…", W);
     if (!MovieEngine.supported()){ $("panel").close(); return makeOld(); }
     const stop = () => cancelMovie(); signal.addEventListener("abort", stop);
-    const r = await makeMovie({rec:j, on(s, f){ const p = s.parts.find(p => p.state === "voice" || p.state === "draw"), at = s.n > 1 && p ? `हिस्सा ${s.parts.indexOf(p) + 1} / ${s.n}: ` : ""; tell(s.joining !== undefined ? "सारे टुकड़े जुड़ रहे हैं…" : at + (p && p.state === "draw" ? `वीडियो बन रहा है${p.segs ? `, 5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : ""}` : p && p.note || "आवाज़ बन रही है…"), W + f * (1 - W)); }});
+    const r = await makeMovie({rec:j, on(s, f){ auto.state = s; const p = s.parts.find(p => p.state === "voice" || p.state === "draw"), at = s.n > 1 && p ? `हिस्सा ${s.parts.indexOf(p) + 1} / ${s.n}: ` : ""; tell(s.joining !== undefined ? "सारे टुकड़े जुड़ रहे हैं…" : at + (p && p.state === "draw" ? `वीडियो बन रहा है${p.segs ? `, 5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : ""}` : p && p.note || "आवाज़ बन रही है…"), W + f * (1 - W)); }});
     signal.removeEventListener("abort", stop);
     if (r && r.blob){ auto.made = {v:j, r, url}; auto.job = null; } else if (!signal.aborted && j.status === "stopped") auto.err = $("status").textContent;
   } catch (e){ j.status = "stopped"; await Videos.save(j); if (e.name !== "AbortError"){ console.error(e.message); auto.err = explainAI(e); } }
@@ -444,7 +444,23 @@ async function autoRun(job){
 }
 // वीडियो की कहानी खोलता है; हटा दी गई हो तो हिसाब में रखी कॉपी से वापस बनाता है
 function openVideoStory(v){ const s = stories.find(x => x.id === v.story); if (s){ if (sid !== s.id) openStory(s); } else { v.story = newStory(v.name || "कहानी", copy(v.items || []), v.music).id; } }
-const progress = () => el("div", {}, el("p", {className:"writing", role:"status", textContent:auto.note}), el("progress", {max:1, value:auto.frac}), el("p", {className:"hint", textContent:"हर टुकड़ा बनते ही सेव हो जाता है। पेज बंद हो जाए तो यहीं आकर वहीं से आगे चला सकते हो।"}), el("div", {className:"chips"}, el("button", {textContent:"रोको", onclick:() => gen.ctrl?.abort()}), el("button", {textContent:"पॉपअप बंद करके बनते हुए देखो", onclick:() => $("panel").close()})));
+/* वीडियो के हिस्से और हर एक का प्रतिशत। लंबी मूवी में हिस्से 10 मिनट वाले, छोटी में 5 सेकंड वाले टुकड़े;
+   टुकड़े बहुत हों तो उन्हें 10 हिस्सों में मिलाकर दिखाते हैं। */
+function portions(s){
+  if (s.n > 1) return s.parts.map(p => p.state === "done" ? 1 : p.frac);
+  const p = s.parts[0], segs = p.segs || [0, Math.max(1, Math.ceil(p.est / 5)), 0], n = Math.min(10, segs[1]), at = p.state === "done" ? segs[1] : segs[0] + segs[2];
+  return Array.from({length:n}, (_, i) => { const a = Math.round(i * segs[1] / n), b = Math.round((i + 1) * segs[1] / n); return Math.max(0, Math.min(1, (at - a) / (b - a))); });
+}
+function steps(){
+  const j = auto.job, s = auto.state, wrote = j && j.part >= j.parts, lines = (j?.items || []).filter(i => i.type === "line").length, voiced = s && s.parts.some(p => p.state === "draw" || p.state === "done"), list = el("ol", {className:"steps"});
+  const step = (t, info, on, done) => list.append(el("li", {className:done ? "done" : on ? "on" : ""}, el("span", {textContent:t}), el("b", {textContent:done ? info || "हो गया" : on ? info : ""})));
+  step(wrote ? "कहानी आ गई और सेव हो गई" : "कहानी आ रही है", wrote ? `${lines} लाइनें` : j && j.parts > 1 ? `${j.part} / ${j.parts} भाग` : "", !wrote, wrote);
+  if (!s || s.n === 1) step("आवाज़ें", s && s.parts[0].frac ? Math.round(Math.min(1, s.parts[0].frac * 2) * 100) + "%" : "", wrote && !voiced, voiced);
+  step("वीडियो", s && s.joining !== undefined ? "जुड़ रहा है" : "", voiced || s && s.n > 1, false);
+  const box = el("div", {className:"portions"}); if (s) portions(s).forEach((f, i) => { const d = el("div", {className:f >= 1 ? "done" : ""}, el("span", {textContent:`हिस्सा ${i + 1}`}), el("b", {textContent:Math.floor(f * 100) + "%"})); d.style.setProperty("--f", f * 100 + "%"); box.append(d); });
+  return [list, box];
+}
+const progress = () => el("div", {}, el("p", {className:"total"}, el("b", {textContent:Math.floor(auto.frac * 100) + "%"}), el("span", {role:"status", textContent:auto.note})), el("progress", {max:1, value:auto.frac}), ...steps(), el("p", {className:"hint", textContent:"हर टुकड़ा बनते ही सेव हो जाता है। पेज बंद हो जाए तो यहीं आकर वहीं से आगे चला सकते हो।"}), el("div", {className:"chips"}, el("button", {textContent:"रोको", onclick:() => gen.ctrl?.abort()}), el("button", {textContent:"पॉपअप बंद करके बनते हुए देखो", onclick:() => $("panel").close()})));
 async function autoPanel(){
   const box = auto.box = el("div", {className:"movie"}), r = AI.ready();
   if (auto.busy){ auto.paint = () => { if (auto.box === box) box.replaceChildren(progress()); }; auto.paint(); return panel("वीडियो बन रहा है", [box]); }

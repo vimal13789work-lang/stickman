@@ -81,7 +81,7 @@ const MovieEngine = (() => {
       const sound = out.done();
       for (let s = 0; s < count; s++){
        const from = s * size, to = Math.min(frames, from + size), had = meta.video && await Assets.get(mark + s);
-       if (had){ segs.push(had); onFrame(to / frames, null, [s + 1, count]); if (signal.aborted) return null; continue; }
+       if (had){ segs.push(had); onFrame(to / frames, null, [s + 1, count, 0]); if (signal.aborted) return null; continue; }
        out = writer();
        for (let f = from; f < to; f++){
         GraphicsEngine.render(ctx, T, f / fps, set);
@@ -89,11 +89,11 @@ const MovieEngine = (() => {
         ve.encode(v, {keyFrame:f === from}); v.close();
         if (f % 4 === 0 || ve.encodeQueueSize > 6) do { await breathe(); } while (ve.encodeQueueSize > 6 && !fail);
         if (fail) throw fail; if (signal.aborted) return null;
-        if (f % 15 === 0) onFrame((f + 1) / frames, cv, [s, count]);
+        if (f % 15 === 0) onFrame((f + 1) / frames, cv, [s, count, (f - from + 1) / (to - from)]);
        }
        await ve.flush(); if (fail) throw fail;
        const b = out.done(); if (!old && !s || !await Assets.get(mark + "meta")) await Assets.put(mark + "meta", new Blob([JSON.stringify(meta.video)]));
-       segs.push(await Assets.put(mark + s, b) && await Assets.get(mark + s) || b); onFrame(to / frames, cv, [s + 1, count]);
+       segs.push(await Assets.put(mark + s, b) && await Assets.get(mark + s) || b); onFrame(to / frames, cv, [s + 1, count, 0]);
       }
       return {blob:new Blob([sound, ...segs]), meta, dur:limit / 1e6};
     } finally { for (const e of [ve, ae]) if (e && e.state !== "closed") e.close(); cv.width = cv.height = 0; }
