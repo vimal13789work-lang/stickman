@@ -178,6 +178,18 @@ const GraphicsEngine = (() => {
     }
     lines(c, rows, x, y - (rows.length - 1) * lh / 2 + fs * .33, lh, color, done, 0); c.restore();
   }
+  /* खास शब्द पूरी स्क्रीन पर: रंगीन पर्दा, घूमती किरणें, और उछलकर आता बड़ा शब्द */
+  const LOOKS = {danger:["#a3201a", "#c4372c", "#fff3c4"], joy:["#f2ab00", "#ffc93a", "#1d1a10"], sad:["#24365c", "#30487a", "#e6eeff"], head:["#15233f", "#20345c", "#ffd23f"]};
+  const moodOf = (w, it) => !it.who ? "head" : /सावधान|ख़बरदार|खबरदार|आग|भूकंप|बचाओ|भागो|धमाका|गिरफ़्तार|हार गए/.test(w) || ["angry", "scared"].includes(it.mood) ? "danger" : ["sad", "cry"].includes(it.mood) ? "sad" : /बधाई|मुबारक|जीत|इनाम|खज़ाना|ख़ज़ाना|शाबाश|लाख|करोड़|हज़ार|चमत्कार/.test(w) || ["happy", "laugh", "love", "surprise"].includes(it.mood) ? "joy" : "head";
+  function splashAt(b){ const w = b.item.big, at = w ? Story.nfc(b.say).indexOf(Story.nfc(w).replace(/[!！।]+$/, "")) : -1, len = Math.min(b.dur, 1.3 + Math.min(.9, [...w].length * .03)); return [Math.max(0, Math.min(b.dur - len, at > 0 ? Story.LEAD + at / b.say.length * b.talk - .1 : 0)), len]; }
+  function splash(c, w, u, len, W, H, it){
+    const k = ease(u / .16) * ease((len - u) / .2); if (k <= 0) return; const [bg, ray, ink] = LOOKS[moodOf(w, it)], R = Math.hypot(W, H); c.save(); c.globalAlpha = k; c.fillStyle = bg; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2);
+    c.fillStyle = ray; c.beginPath(); for (let i = 0; i < 12; i++){ const a = i / 12 * TAU + u * .22; c.moveTo(0, 0); c.lineTo(C(a) * R, S(a) * R); c.lineTo(C(a + .26) * R, S(a + .26) * R); } c.fill();
+    // जितनी बड़ी आ सके उतनी: एक से तीन लाइन में बाँटकर देखते हैं
+    const words = w.split(/\s+/), wide = W * .86, tall = H * .62; let best = null; for (let n = 1; n <= Math.min(3, words.length); n++){ const lines = []; let left = words.slice(); for (let i = n; i > 0; i--){ const goal = left.join(" ").length / i; let l = left.shift(); while (left.length >= i && (l + " " + left[0]).length <= goal + 2) l += " " + left.shift(); if (i === 1) l = [l, ...left].join(" "); lines.push(l); } c.font = `700 100px ${FONTS.heavy}`; const size = Math.min(wide / Math.max(...lines.map(l => c.measureText(l).width)) * 100, tall / (lines.length * 1.25), Math.min(W, H) * .34); if (!best || size > best.size) best = {size, lines}; }
+    const pop = 1 + .5 * (1 - ease(u / .2)) - .06 * S(Math.min(1, u / .42) * Math.PI) + u * .02; c.scale(pop, pop); c.rotate(-.025); c.font = `700 ${best.size}px ${FONTS.heavy}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = best.size * .13; c.strokeStyle = ink === "#1d1a10" ? "#fff7dc" : "rgba(10,12,22,.85)"; c.fillStyle = ink;
+    best.lines.forEach((l, i) => { const y = (i - (best.lines.length - 1) / 2) * best.size * 1.22; c.strokeText(l, 0, y); c.fillText(l, 0, y); }); c.restore();
+  }
   function card(c, W, H, title, sub, k, font, dark){
     c.fillStyle = dark ? "#1b1e27" : "#fff"; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = k; c.fillStyle = dark ? "#fff3cf" : INK; c.textAlign = "center";
     let fs = W * .085 + 4, rows; do { fs -= 4; c.font = `700 ${fs}px ${font}`; rows = wrap(c, title, W * .84); } while (fs > 26 && (rows.length > 3 || rows.some(r => c.measureText(r).width > W * .9)));
@@ -358,6 +370,7 @@ const GraphicsEngine = (() => {
     c.restore();
     if (now.over && !split && z > 1.4) shoulder(c, lookOf(b, now.over), W, H, now.sd, t);
     if (b.place.memory) memory(c, W, H);
+    if (it.big && it.big !== "none"){ const [at, len] = splashAt(b); if (q >= at && q < at + len) splash(c, it.big, q - at, len, W, H, it); }
     if (set.captions !== "none" && b.say && !asBubble) caption(c, b.say, W, H, color, set, done, font);
 
     /* जगह बदलते समय का पर्दा */

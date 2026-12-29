@@ -38,7 +38,7 @@ input[type=color]{height:40px;padding:4px;border:1.5px solid var(--line);border-
 html.dark .switch input:checked{background:#5b5530}
 .check{display:flex;gap:9px;align-items:center;margin:8px 0}.check input{width:20px;height:20px;accent-color:var(--ink)}
 
-#app{height:100dvh;display:grid;grid-template:"rail bar bar" auto "rail side view" minmax(0,1fr) / 84px 430px minmax(0,1fr)}
+#app{height:calc(100dvh - var(--kb,0px));display:grid;grid-template:"rail bar bar" auto "rail side view" minmax(0,1fr) / 84px 430px minmax(0,1fr)}
 .bar{grid-area:bar;display:flex;align-items:center;gap:8px;padding:9px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
 #title{font:700 19px/1.3 var(--head);border-color:transparent;background:transparent;width:260px;padding:2px 10px}
 #title:hover,#title:focus{border-color:var(--line)}
@@ -178,7 +178,7 @@ body.dragging{cursor:grabbing;user-select:none}
 
 @media(max-width:1180px){#app{grid-template-columns:72px 370px minmax(0,1fr)}.big span{display:none}.big{width:38px;padding:0}}
 @media(max-width:860px){
-  #app{height:100dvh;grid-template:"bar" auto "view" auto "side" minmax(0,1fr) "rail" auto / minmax(0,1fr)}
+  #app{height:calc(100dvh - var(--kb,0px));grid-template:"bar" auto "view" auto "side" minmax(0,1fr) "rail" auto / minmax(0,1fr)}
   .bar{padding:6px 10px;flex-wrap:wrap}#title{flex:1;min-width:0;width:auto}#status{order:9;flex-basis:100%;text-align:left;padding:0 4px}#status:empty{display:none}#make,#ai-make{order:8;flex:1;font-size:15px;padding:4px 10px;min-height:40px}
   #app>.side,#app>.view{grid-area:2/1/4/2}.view{padding:0}.player{border-radius:0}.tl{display:none}
   .rail{flex-direction:row;padding:5px 6px;gap:4px}.rail button{flex:1;min-width:0;min-height:52px;font-size:12px;padding:5px 0}.side{border:0}
@@ -297,3 +297,7 @@ button.live{background:var(--red);border-color:var(--red);color:#fff}html.dark b
 .audio .clips li{gap:8px;align-items:center}.audio .clips .av{width:38px;height:38px;flex:none}.audio .clips li>span:not(.av){flex:1;min-width:0}.audio .clips strong,.audio .clips em,.audio .clips small{display:block;font-style:normal;white-space:normal}.audio .clips strong{font-size:14px}.audio .clips li>.nar{flex:none}
 .audio .clips li.now{background:var(--mark-soft)}.audio .clips li.now small{color:var(--ink);font-weight:700}.audio .clips .ic{width:36px;color:var(--soft)}.audio .clips .ic:first-of-type{color:var(--ink)}
 @media(max-width:860px){.audio .clips li{gap:5px}.audio .clips li>b{font-size:12px}.audio .clips .av{width:32px;height:32px}.audio .clips .ic{width:34px;min-height:40px}}
+
+/* पूरे ऐप की फ़ुल स्क्रीन */
+html:fullscreen{background:var(--desk);overflow:hidden}html:fullscreen::backdrop{background:var(--desk)}
+@media(max-width:860px){html:fullscreen dialog{margin-bottom:var(--kb,0px);max-height:calc(88dvh - var(--kb,0px))}html:fullscreen .bar{padding-top:max(6px,env(safe-area-inset-top))}.bar #appfull,.bar #undo{width:34px}}

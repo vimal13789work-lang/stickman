@@ -21,6 +21,14 @@ const Auto = (() => {
   // किसी लिखाई में कौन सा मूड कितनी बार
   const tuneOf = s => { let best = "", top = 0; for (const [k, x] of TUNE){ const n = (s.match(new RegExp(x.source, "gi")) || []).length * (k === "scary" || k === "sad" ? 1.3 : 1); if (n > top){ top = n; best = k; } } return [best, top]; };
   const clean = it => { for (const k in it) if (it[k] === "none" && k !== "music") delete it[k]; if (it.type === "line" && !it.action) it.action = ""; return it; };
+  /* खास शब्द और हेडिंग: "अगले दिन", "10 लाख रुपये", "सावधान!" जैसी बात पूरी स्क्रीन पर */
+  const EDGE = "(?=[\\s!！?।,.:]|$)", rx = s => new RegExp(s.normalize("NFC"), "u");
+  const HEAD = [rx("^(?:(?:भाग|अध्याय|एपिसोड|कड़ी|नियम|कदम|स्टेप)\\s+[\\d०-९\\p{L}\\p{M}]+|(?:पहला|दूसरा|तीसरा|चौथा|पाँचवाँ|आख़िरी|आखिरी)\\s+(?:नियम|कदम|दिन|सवाल|राज़|मौका|तरीका|तरीक़ा|भाग))" + EDGE), rx("^(?:अगले दिन|अगली सुबह|उसी रात|उसी शाम|कुछ (?:दिन|साल|महीने|देर|घंटे) बाद|[\\d०-९\\p{L}\\p{M}]+ (?:दिन|साल|महीने|घंटे|हफ़्ते) बाद|कई साल पहले|बहुत समय पहले)" + EDGE)];
+  const MORAL = rx("^(?:कहानी की\\s+)?(?:सीख|शिक्षा|सबक)\\s*[:,-]\\s*(.{4,40}?)[।.!]?$"), QUOTE = /["“‘]([^"”’]{2,24})["”’]/, MONEY = rx("[\\d०-९\\p{L}\\p{M}]+\\s+(?:लाख|करोड़|हज़ार)(?:\\s+रुपये|\\s+रुपए)?" + EDGE), LOUD = rx("(?:^|\\s)(सावधान|ख़बरदार|खबरदार|धमाका|बधाई हो|मुबारक हो|जीत गए|हम जीत गए|हार गए|खज़ाना|ख़ज़ाना|गिरफ़्तार|चमत्कार|इनाम|आग लग गई|भूकंप|बचाओ|भागो|शाबाश)" + EDGE), PLAIN = rx("^(?:नमस्ते|अरे|हाँ|नहीं|वाह|अच्छा|ठीक है|जी|हा हा|ओह|भाई|सुनो|राम राम|प्रणाम|ये लो|लो|म्याऊँ|भौं|आओ|चलो|रुको)");
+  function headline(it){
+    const s = Story.nfc(it.say || "").trim(); let m; if (!s) return ""; if (!it.who) for (const x of HEAD) if (m = s.match(x)) return m[0].trim(); if (m = s.match(MORAL)) return m[1].trim(); if (m = s.match(QUOTE)) return m[1].trim(); if (m = s.match(MONEY)) return m[0].trim(); if (m = s.match(LOUD)) return m[1] + "!"; return it.who && /[!！]$/.test(s) && s.split(/\s+/).length <= 2 && s.length > 3 && !PLAIN.test(s) ? s.replace(/[!！]+$/, "!") : "";
+  }
+  function bigWords(out, set){ if (set.bigwords === "none") return; let gap = 9; for (const i of out){ if (i.type !== "line") continue; gap++; if (i.big){ gap = 0; continue; } if (i.mute) continue; const w = headline(i); if (w && (gap >= 4 || !i.who && gap >= 2)){ i.big = w; gap = 0; } } }
   function fill(items, set, music, more = {}){
     const {seed = 0, brain = null} = more;
     const out = items.map(it => ({...it})), on = set.autofill !== false; if (!on) return out.map(clean);
@@ -51,6 +59,7 @@ const Auto = (() => {
     }
     // खुले में अकेला चलता किरदार: सड़क साथ साथ सरके
     for (let a = 0; a < out.length; a++){ const p = out[a]; if (p.type !== "scene" || !OUT(p.scene) || p.bg) continue; let b = a + 1; while (b < out.length && out[b].type !== "scene") b++; const l = out.slice(a + 1, b), who = new Set(l.flatMap(i => i.type === "line" ? [i.who] : i.names || []).filter(Boolean)); if (who.size === 1) for (const i of l) if (i.type === "line" && !i.cam && ["walk", "run", "cycle", "drive"].includes(i.action)) i.cam = "track"; }
+    bigWords(out, set);
     if (set.autocam !== "none") CameraEngine.choose(out, set.spin, hash, seed);
     return out.map(clean);
   }

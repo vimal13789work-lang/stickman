@@ -2,7 +2,7 @@
 /* मूवी इंजन: कहानी को हिस्सों में बाँटता है, हर हिस्सा बनाकर इसी ब्राउज़र में सेव करता है, और आख़िर में सबको जोड़कर एक MP4 देता है।
    यहाँ वीडियो रिकॉर्ड नहीं होता, फ़्रेम सीधे बनते हैं। इसलिए लंबाई से कम समय में बन सकता है और फ़्रेम नहीं छूटते। */
 const MovieEngine = (() => {
-  const RATE = 48000, VERSION = "7", PREFIX = "movie:", STEP = 5; // STEP: इतने सेकंड का टुकड़ा बनते ही सेव
+  const RATE = 48000, VERSION = "8", PREFIX = "movie:", STEP = 5; // STEP: इतने सेकंड का टुकड़ा बनते ही सेव
   const supported = () => typeof VideoEncoder === "function" && typeof AudioEncoder === "function" && typeof Mp4Muxer === "object";
   const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 
