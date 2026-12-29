@@ -8,6 +8,20 @@ const SceneEngine = (() => {
   // कहानी की जगह -> [चित्र, उसके कौन से नज़ारे]
   const MAP = {park:["park"], night:["park"], jungle:["jungle"], village:["village"], road:["street"], market:["street", [1, 2, 0]], hills:["hills"], river:["river", [0, 2, 1]], lake:["river", [1, 2, 0]], beach:["beach"], desert:["desert"], farm:["farm"], home:["room", [0, 2]], bedroom:["room", [1]], school:["classroom"]};
   const INSIDE = new Set(["room", "classroom"]), SWAY = {park:3, jungle:3, village:1.6, hills:2, river:2.6, farm:2.2, beach:3.4}, WATER = {river:[[.505, .67], [.45, .67], [.485, .67]], beach:[[.445, .6], [.445, .6], [.445, .6]]};
+  /* सीन की समझ: पानी कहाँ है, किनारा कहाँ, और दूर खड़ा पेड़ कितना बड़ा। सब नाप चित्र की ऊँचाई के हिस्से में।
+     SHORE = लोग कहाँ खड़े हों (सूखी ज़मीन पर), FLOAT = नाव और तैरने वाला पानी की किस लाइन पर, TREE = [पेड़ की जड़, ऊँचाई] */
+  const SHORE = {river:[.75, .765, .75]}, FLOAT = {river:[.635, .6, .625], beach:[.63, .63, .63]}, TREE = {river:[[.475, .42], [.465, .2], [.472, .36]]}, TREE1 = {farm:[.7, .72], street:[.63, .56]}, TREE0 = [.58, .56],
+    // चित्र में कहाँ जगह खाली है (बाएँ से): पेड़ कुएँ या झोपड़ी पर न उगे, और खड़ी नाव सरकंडों के पीछे न छिपे
+    ROOM_T = {village:[[.34, .74], [.2, .64], [.22, .66]], park:[[.24, .5], [.45, .78], [.15, .8]], hills:[[.15, .75], [.15, .85], [.15, .7]], jungle:[[.42, .72], [.35, .92], [.6, .92]]}, ROOM_B = {river:[[.2, .6], [.5, .9], [.1, .7]], beach:[[.2, .66], [.28, .8], [.22, .85]]};
+  // कार्टून वाली जगहों का पानी: [ज़मीन से कितना ऊपर, कितना छोटा दिखे]
+  const POND = {river:[-20, .85], lake:[-44, .75], beach:[-44, .75], ghat:[-72, .65], waterfall:[-22, .8], bridge:[-62, .55], pool:[-24, .85]}, wet = scene => Object.hasOwn(POND, scene);
+  function boxOf(name, v, W, H, g){ const f = SHORE[name]?.[v] || FEET, k = Math.max((W + PAD * 2) / 1920, (H + PAD * 2) / 1080, SHORE[name] ? (H + PAD - g) / ((1 - f) * 1080) : 0), iw = 1920 * k, ih = 1080 * k; return {iw, ih, f, x0:(W - iw) / 2, y0:Math.max(H + PAD - ih, Math.min(-PAD, g - f * ih))}; }
+  // इस सीन का पानी पर्दे पर: {y = पानी की लाइन, s = वहाँ चीज़ें कितनी बड़ी दिखें}; पानी न हो तो null
+  function water(place, W, H, g, art){ if (!place || place.bg || !wet(place.scene)) return null; if (!wants(place, art)){ const [y, s] = POND[place.scene]; return {y:g + y, s}; } const {name, v} = pick(place), at = FLOAT[name]?.[v]; if (!at) return null; const b = boxOf(name, v, W, H, g); return {y:b.y0 + b.ih * at, s:Math.min(1, (at - HORIZON) / (b.f - HORIZON) * 1.12)}; }
+  // पीछे खड़ा पेड़: जड़ कहाँ और कितना ऊँचा। नदी हो तो दूसरे किनारे पर
+  function treeSpot(place, W, H, g, art){ if (!wants(place, art)) return null; const {name, v} = pick(place), b = boxOf(name, v, W, H, g), [y, h] = TREE[name]?.[v] || TREE1[name] || TREE0; return {y:b.y0 + b.ih * y, h:b.ih * h}; }
+  // "tree" या "boat" के लिए खाली जगह, पर्दे के प्रतिशत में
+  function free(place, W, H, art, what){ if (!wants(place, art)) return [6, 94]; const {name, v} = pick(place), r = (what === "boat" ? ROOM_B : ROOM_T)[name]?.[v]; if (!r) return [6, 94]; const b = boxOf(name, v, W, H, H * (H > W ? .7 : .74)), [lo, hi] = r.map(f => Math.max(6, Math.min(94, (b.x0 + f * b.iw) / W * 100))); return hi - lo < 8 ? [6, 94] : [lo, hi]; }
   /* रात में जलने वाली रोशनियाँ: [x मीटर, ऊँचाई, दूरी, कितनी बड़ी] */
   const row = (y, z, s, ...xs) => xs.map(x => [x, y, z, s]);
   const LAMPS = {
@@ -20,7 +34,7 @@ const SceneEngine = (() => {
   const has = scene => Object.hasOwn(MAP, scene), wants = (place, art) => (place.art || art) === "real" && has(place.scene) && !place.bg && !(place.city && !INSIDE.has(MAP[place.scene][0]));
   const viewsOf = scene => has(scene) ? (MAP[scene][1] || [0, 1, 2]).length : 0;
   function skyOf(place, v){ const L = place.light || (place.scene === "night" ? "night" : ""); if (["night", "dark"].includes(L)) return "night"; if (["rain", "storm", "fog", "snow"].includes(place.weather)) return "cloudy"; if (L === "evening") return v % 2 ? "evening2" : "evening1"; if (L === "morning") return "morning"; return v % 2 ? "day2" : "day1"; }
-  function pick(place){ const [name, l = [0, 1, 2]] = MAP[place.scene], n = l[((+place.view || 1) - 1) % l.length], sky = skyOf(place, n); return {name, v:n, sky, inside:INSIDE.has(name), files:["sky-" + sky, `${name}-${n}`, ...(INSIDE.has(name) ? ["park-" + n] : [])]}; }
+  function pick(place){ const [name, l = [0, 1, 2]] = MAP[place.scene], n = l[((+place.view || 1) - 1) % l.length], sky = skyOf(place, n); return {name, v:n, sky, inside:INSIDE.has(name), files:["sky-" + sky, `${name}-${n}`, ...(INSIDE.has(name) ? ["park-" + n] : FLOAT[name] ? [`${name}-${n}-front`] : [])]}; }
 
   /* ---- चित्र लाना और रखना: छोटी तस्वीरों के लिए छोटी फ़ाइल, वीडियो के लिए पूरी ---- */
   const pics = new Map(), jobs = new Map(); let pinned = new Set();
@@ -51,7 +65,7 @@ const SceneEngine = (() => {
 
   /* F = दूर की परत (आसमान), M = बीच की परत (ज़मीन, पेड़, मकान); add = हर फ़्रेम हिलने वाली चीज़ */
   function paint(shot, place, e){
-    const {F, M, W, H, g, add, L, lit, dim, newCanvas, ctxOf, halo, q} = e, {name, v, inside, l:[sky, land, yard]} = shot, k = Math.max((W + PAD * 2) / land.width, (H + PAD * 2) / land.height), iw = land.width * k, ih = land.height * k, x0 = (W - iw) / 2, y0 = Math.max(H + PAD - ih, Math.min(-PAD, g - FEET * ih)), box = [x0, y0, iw, ih], hy = y0 + ih * HORIZON;
+    const {F, M, W, H, g, add, L, lit, dim, newCanvas, ctxOf, halo, q} = e, {name, v, inside, l:[sky, land, yard]} = shot, {iw, ih, x0, y0} = boxOf(name, v, W, H, g), box = [x0, y0, iw, ih], hy = y0 + ih * HORIZON;
     const hue = HUE[place.hue] ? [HUE[place.hue]] : [], cloudy = !dim && ["rain", "storm", "fog", "snow"].includes(place.weather), snow = place.weather === "snow", tone = [...(inside ? ROOM[L] ? [ROOM[L]] : [] : LIGHT[L] ? [LIGHT[L]] : []), ...(cloudy && !inside ? [["#d5dbe3", place.weather === "storm" ? "saturate(.6) brightness(.8)" : "saturate(.7) brightness(.94)"]] : []), ...(!inside && !snow && SEASON[place.season] ? [SEASON[place.season]] : []), ...(snow && !inside ? [["#ffffff", "saturate(.22) brightness(1.18)"]] : []), ...hue];
     // आसमान चौड़ा खींचकर रखते हैं, ताकि बादल सरकें तो किनारा न दिखे
     const kx = 1.2, sw = (W + PAD * 2) * kx, sh = Math.max(ih, sw * sky.height / sky.width), sw2 = sh * sky.width / sky.height, air = newCanvas(Math.min(sw2, sw * 1.3) * q, (hy + PAD + 60) * q), ac = ctxOf(air), aw = air.width / q, far = [-(sw2 - aw) / 2, hy + PAD - sh * HORIZON, sw2, sh]; ac.scale(q, q); ac.imageSmoothingQuality = "high"; ac.filter = hue.map(h => h[1]).filter(Boolean).join(" ") || "none"; ac.drawImage(sky, ...far); ac.filter = "none"; for (const [c] of hue) if (c !== "#ffffff"){ ac.globalCompositeOperation = "multiply"; ac.fillStyle = c; ac.fillRect(0, 0, aw, air.height / q); }
@@ -62,15 +76,17 @@ const SceneEngine = (() => {
     } else add("F", (p, t) => drift(p.c, t));
     const calm = shot.small || inside, amp = calm ? 0 : SWAY[name] || 0, cut = y0 + ih * .43, layer = amp ? ctxOf(newCanvas(M.c.canvas.width, M.c.canvas.height)) : M.c; if (amp) layer.setTransform(M.c.getTransform()); stamp(layer, land, box, tone);
     if (snow && !inside){ const c = layer, gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "rgba(243,248,255,.24)"); gr.addColorStop(HORIZON, "rgba(243,248,255,.34)"); gr.addColorStop(1, "rgba(248,251,255,.72)"); c.save(); c.globalCompositeOperation = "source-atop"; c.fillStyle = gr; c.fillRect(-PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
+    e.plant(layer); // कहानी के पेड़ और खड़ी चीज़ें: एक बार यहीं छप जाती हैं, इसलिए आगे कभी नहीं हिलतीं
+    if (FLOAT[name] && yard){ const c = ctxOf(newCanvas(M.c.canvas.width, M.c.canvas.height)); c.setTransform(M.c.getTransform()); stamp(c, land, box, tone); c.globalCompositeOperation = "destination-in"; c.drawImage(yard, ...box); c.clearRect(-PAD, -PAD, W + PAD * 2, cut + PAD); e.over = c.canvas; } // पानी के आगे वाले सरकंडे और पत्थर
     if (amp){ // ऊपर का हिस्सा (पेड़ की डालियाँ) पट्टियों में बनता है: जितना ऊपर, उतना ज़्यादा हिले
       const src = layer.canvas, full = W + PAD * 2, cy = Math.round((cut + PAD) * q); M.c.save(); M.c.setTransform(1, 0, 0, 1, 0, 0); M.c.drawImage(src, 0, cy - 3, src.width, src.height - cy + 3, 0, cy - 3, src.width, src.height - cy + 3); /* 3 पिक्सेल ऊपर तक, ताकि जोड़ न दिखे */ M.c.restore(); const step = Math.max(2, Math.round(7 * q));
       add("M", (p, t) => { for (let y = 0; y < cy; y += step){ const h = Math.min(step, cy - y), u = 1 - y / cy; p.c.drawImage(src, 0, y, src.width, h, -PAD + (S(t * 1.05 + u * 1.3) * .7 + S(t * 2.3 + u * 4) * .3) * amp * Math.pow(u, 1.4), y / q - PAD, full, h / q + (y + h < cy ? .35 : 0)); } });
     }
-    const wet = WATER[name]?.[v]; if (wet && !calm){ // लहरें: पानी वाली पट्टियाँ हल्की सी दाएँ बाएँ
-      const a = Math.round((y0 + ih * wet[0] + PAD) * q), b = Math.round((y0 + ih * wet[1] + PAD) * q), cv = M.c.canvas, keep = newCanvas(cv.width, b - a), kc = ctxOf(keep), step = Math.max(1, Math.round(2.5 * q)); kc.drawImage(cv, 0, -a);
+    const wave = WATER[name]?.[v]; if (wave && !calm){ // लहरें: पानी वाली पट्टियाँ हल्की सी दाएँ बाएँ
+      const a = Math.round((y0 + ih * wave[0] + PAD) * q), b = Math.round((y0 + ih * wave[1] + PAD) * q), cv = M.c.canvas, keep = newCanvas(cv.width, b - a), kc = ctxOf(keep), step = Math.max(1, Math.round(2.5 * q)); kc.drawImage(cv, 0, -a);
       add("M", (p, t) => { for (let y = 0; y < b - a; y += step){ const h = Math.min(step, b - a - y), u = y / (b - a), k2 = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4); if (k2 > .02) p.c.drawImage(keep, 0, y, keep.width, h, -PAD + S(t * 1.8 + y / q * .55) * 2.6 * k2 * (.35 + u), (a + y) / q - PAD, W + PAD * 2, h / q); } });
     }
     if (lit) for (const s of (LAMPS[name]?.[v] || []).map(spotOf)){ const x = x0 + s.x * iw, y = y0 + s.y * ih, r = s.r * H * .11; if (x < -r || x > W + r) continue; halo(M.c, x, y, r * 1.6, dim ? .5 : .3, "255,196,110"); halo(M.c, x, y, r * .55, dim ? .85 : .5, "255,232,180"); if (amp) add("M", p => { halo(p.c, x, y, r * 1.1, dim ? .55 : .3, "255,205,125"); halo(p.c, x, y, r * .35, dim ? .8 : .45, "255,240,205"); }); }
   }
-  return {MAP, VIEWS, has, wants, viewsOf, pick, want, ready, warm, paint};
+  return {MAP, VIEWS, wet, water, treeSpot, free, has, wants, viewsOf, pick, want, ready, warm, paint};
 })();

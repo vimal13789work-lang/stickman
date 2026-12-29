@@ -296,13 +296,18 @@ const Objects = (() => {
   // हाथ में पकड़ने वाली छोटी चीज़ें: held = "o:pencil"
   const HELD = LIST.filter(o => o.small).map(o => ["o:" + o.id, o.name]);
   function hold(c, kind, x, y, t){ const o = kind.startsWith("o:") && BY.get(kind.slice(2)); if (!o) return false; const k = Math.min(.8, 44 / o.h); c.save(); c.translate(x, y + o.h * k * .3); c.scale(k, k); draw(ScenesEngine.pen(c, ScenesEngine.same, "#3a404c"), o.id, o.live ? t : 0, false); c.restore(); return true; }
+  /* बेजान और ज़मीन में गड़ी चीज़ें (पेड़, पत्थर, नदी, घर) कभी नहीं चलतीं; चलते हैं किरदार, और गाड़ी नाव जैसी सवारी।
+     backdrop = AI ने बैकग्राउंड की ही चीज़ (नदी, पेड़, सड़क) का चित्र बना दिया: वो सीन में खुद है, अलग से नहीं रखते */
+  const ROOTED = new RegExp("पेड़|पौध|झाड़ी|घास|पत्थर|चट्टान|पहाड़|नदी|तालाब|झील|झरन|घर|मकान|झोपड़|इमारत|दीवार|कुआ|कुआँ|पुल|सड़क|रास्ता|मंदिर|खंभा".normalize("NFC")), GROUND = new RegExp("^(?:\\S+ )?(?:नदी|पेड़|पानी|जंगल|सड़क|रास्ता|पहाड़|तालाब|झील|समुद्र|समंदर|आसमान|बादल|ज़मीन|मैदान|घास|किनारा|नदी का किनारा|खेत|लहरें|रेत)(?: रूप \\S+)?$".normalize("NFC"));
+  const fixed = o => !!o && !o.air && (o.group === N || o.group === B || !!o.own && ROOTED.test(o.name)), backdrop = o => !!o?.own && GROUND.test(o.name);
+  const sails = o => !!o && (o.base === "boat" || !!o.own && /नाव|नौका|जहाज़|किश्ती/.test(o.name) && !/हवाई/.test(o.name));
   // सीन में रखी चीज़ इस पल कहाँ है। k.go: "" = अपने आप (हवाई जहाज़ उड़ता है, बाकी खड़े), right/left = चलाओ, none = रोको
   function place(k, x, t, W, size){
-    const o = BY.get(k.k), dir = k.go === "left" ? -1 : k.go === "right" || !k.go && o?.air && o.go ? 1 : 0, out = {x, y:0, dir:dir || (k.go === "none" && k.flip ? -1 : 1), roll:0}; if (o?.air) out.y = -o.air * size; if (!dir) return out;
+    const o = BY.get(k.k), dir = fixed(o) ? 0 : k.go === "left" ? -1 : k.go === "right" || !k.go && o?.air && o.go ? 1 : 0, out = {x, y:0, dir:dir || (k.go === "none" && k.flip ? -1 : 1), roll:0}; if (o?.air) out.y = -o.air * size; if (!dir) return out;
     const v = (o?.go || 120) * size * (k.big || 1), far = v * t, m = (o?.w || 100) * size * 1.4 * (k.big || 1) + 40, span = W + m * 2; out.x = k.since ? (dir > 0 ? -m + far : W + m - far) : (((x + m + dir * far) % span) + span) % span - m; out.roll = far / 190 / size; if (o?.bounce) out.y = -Math.abs(S(t * 3.4)) * 70 * size; if (o?.air) out.y += S(t * 1.4) * 8 * size; return out;
   }
   function draw(p, id, t, dim, r = 0){ const o = BY.get(id); if (RealCast.thing(p.c, id, o, r, t, dim)) return; roll = r; o.draw(p, t, dim); roll = 0; }
-  const api = {learn, forget, own, LIST, GROUPS, place, draw, find, hold, HELD, get:id => BY.get(id), soccer, basket};
+  const api = {fixed, backdrop, sails, learn, forget, own, LIST, GROUPS, place, draw, find, hold, HELD, get:id => BY.get(id), soccer, basket};
   try { for (const o of JSON.parse(localStorage.getItem("stickman-things")) || []) learn(o); } catch {}
   return api;
 })();

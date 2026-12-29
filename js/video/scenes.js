@@ -245,7 +245,10 @@ const ScenesEngine = (() => {
     function at(p, x, y, s, f){ p.c.save(); p.c.translate(x, y); p.c.scale(s, s); f(); p.c.restore(); }
     // हिलने वाला सामान (पौधा, आग) live में, बाकी एक बार में
     function PROPAT(k, x, s, y = h + 6){ if (LIVELY.has(k)) add("M", (p, t) => at(p, x, y, s, () => PROPS[k][1](p, t, dim))); else if (k !== "fire") at(M, x, y, s, () => PROPS[k][1](M, 0, dim)); }
-    if (shot) SceneEngine.paint(shot, place, {F, M, W, H, g, add, L, lit, dim, newCanvas, ctxOf, halo, q}); else (D[scene] || D.plain)();
+    // खड़ी चीज़ें (पेड़, पत्थर, मेज़): बैकग्राउंड के साथ एक ही बार बनती हैं
+    const planted = c => { const sun = room ? [.1, .15, .1] : dim ? null : [.26, .24, .16]; for (const k of opt.plant || []){ const o = Objects.get(k.k), far = o && (k.far || SceneEngine.wet(scene) && /^trees/.test(k.k)) && SceneEngine.treeSpot(place, W, H, g, opt.art), d = (k.d || 0) / 10; c.save(); far ? prop(c, k.k, k.x / 100 * W, far.y, far.h / o.h, 0, tone, dim, sun, {tint:k.tint}) : prop(c, k.k, k.x / 100 * W, g + d * (d < 0 ? .03 : .05) * H, opt.size * (1 + d * .16) * 1.05 * (k.big || 1), 0, tone, dim, sun, {dir:k.go === "none" && k.flip ? -1 : 1, on:k.on, tint:k.tint}); c.restore(); } };
+    const env = {F, M, W, H, g, add, L, lit, dim, newCanvas, ctxOf, halo, q, plant:planted};
+    if (shot) SceneEngine.paint(shot, place, env); else { (D[scene] || D.plain)(); planted(M.c); }
     if (F && !room && scene !== "space"){ extras(); } if (["park", "village", "farm", "river", "lake", "jungle", "night", "temple", "hills", "waterfall", "playground"].includes(scene)) flies(); if (!shot || place.pet) pets();
     if (place.sign && !["thana", "bank", "dhaba", "station", "market", "metro", "cafe", "kirana", "chemist", "salon", "petrol", "zoo", "highway"].includes(scene)){ if (room) board(X(.5), 20, Math.min(360, W * .5), place.sign); else { M.l("#8a5a2f", 8, X(.17), h + 5, X(.17), h - 150); board(X(.17), h - 196, Math.min(230, W * .24), place.sign, "#8a5a2f", "#fff3c4"); } }
 
@@ -273,7 +276,7 @@ const ScenesEngine = (() => {
       if (art === "water") for (let i = 0; i < 46; i++){ const x = rnd(i + 2) * cw, y = rnd(i + 72) * ch, z = (60 + rnd(i) * 170) * q, g2 = c.createRadialGradient(x, y, z * .3, x, y, z), k = i % 2 ? "255,255,255" : "70,90,130"; g2.addColorStop(0, `rgba(${k},.03)`); g2.addColorStop(.85, `rgba(${k},.065)`); g2.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g2; c.fillRect(x - z, y - z, z * 2, z * 2); }
       if (art === "comic"){ c.fillStyle = "rgba(30,30,60,.1)"; const d = 9 * q; for (let y = 0, k = 0; y < ch; y += d, k++) for (let x = (k % 2) * d / 2; x < cw; x += d){ c.beginPath(); c.arc(x, y, d * .2 * (.5 + y / ch), 0, 7); c.fill(); } } c.restore(); }
     out.sun = room ? [.1, .15, .1] : dim ? [.18, .2, .1] : dull ? [0, .12, .07] : {morning:[-.62, .3, .17], noon:[.04, .1, .2], evening:[.66, .32, .17]}[L] || [.26, .24, .16]; out.wet = wet || mirrorY && ["pool"].includes(scene); out.art = art;
-    out.far = F && F.c.canvas; out.mid = M.c.canvas; out.front = N.c.canvas; return out;
+    out.far = F && F.c.canvas; out.mid = M.c.canvas; out.front = N.c.canvas; out.over = env.over || null; return out;
   }
   // पीछे चलता छोटा आदमी
   function walker(p, x, y, s, d, ph, col, i){
@@ -287,7 +290,7 @@ const ScenesEngine = (() => {
   const kept = new Map(); let held = 0; const ROOMY = 26e6;
   function get(place, W, H, g, q, opt){
     const real = SceneEngine.wants(place, opt.art), small = W * q <= 400, shot = real ? SceneEngine.want(place, small) : null; if ((place.art || opt.art) === "real" && !shot) place = {...place, art:"cartoon"};
-    const key = [place.scene, place.look || "", place.light || "", place.decor || "", place.season || "", place.hue || "", place.art || opt.art || "", place.city || "", place.sky || "", place.sign || "", place.pet || "", place.house ?? "", ["rain", "storm", "snow", "fog"].includes(place.weather) ? place.weather : "", W, H, q, opt.life ? 1 : 0, shot ? shot.files.join() + (shot.small ? "s" : "") : ""].join("|");
+    const key = [place.scene, place.look || "", place.light || "", place.decor || "", place.season || "", place.hue || "", place.art || opt.art || "", place.city || "", place.sky || "", place.sign || "", place.pet || "", place.house ?? "", ["rain", "storm", "snow", "fog"].includes(place.weather) ? place.weather : "", W, H, q, opt.life ? 1 : 0, shot ? shot.files.join() + (shot.small ? "s" : "") : "", opt.plant?.length ? JSON.stringify(opt.plant.map(k => [k.k, k.x, k.d, k.big, k.tint, k.on, k.flip, k.far, RealCast.loaded(k.k)])) + opt.size.toFixed(3) + RealCast.style.cast : ""].join("|");
     let x = kept.get(key); if (x){ kept.delete(key); kept.set(key, x); return x; }
     x = make(place, W, H, g, q, opt, shot); if (shot) x.signs = shot.name === "street"; x.size = x.mid.width * x.mid.height * (x.far ? 3 : 2); held += x.size; kept.set(key, x);
     for (const [k, v] of kept){ if (held <= ROOMY || kept.size < 2) break; kept.delete(k); held -= v.size; }
@@ -338,6 +341,20 @@ const ScenesEngine = (() => {
   function around(c, W, H, off, f){ const o = ((off % (W * 2)) + W * 2) % (W * 2); for (let n = -1; n < 4; n++){ const x0 = n * W - o; if (x0 > W + PAD || x0 + W < -PAD) continue; c.save(); c.translate(x0, 0); if (n & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(-.6, -PAD, W + 1.2, H + PAD * 2); c.clip(); f(c); c.restore(); } }
   function front(c, x, W, H, cam, opt){ if (!x.near || !opt.front) return; c.save(); if (opt.spin) c.globalAlpha = Math.max(0, 1 - Math.abs(S(opt.spin / 2)) * 2.4); shift(c, cam, cam.z, W / 2 + (cam.fx - W / 2) * 1.25, cam.fy); c.drawImage(x.front, -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
 
+  /* पानी के आगे वाली परत (सरकंडे, पत्थर, किनारा) नाव के ऊपर: बैकग्राउंड के साथ ठीक वैसे ही सरकती है */
+  function over(c, x, W, H, cam, opt){
+    if (!x.over) return; const q = opt.q, {z, fx, fy} = cam, d = opt.depth ? 1 : 0, b = opt.blur && !opt.scroll ? Math.max(0, Math.min(1, (z - 1.32) / .1)) : 0; let cv = x.over;
+    if (b > .5){ if (!x.overSoft){ const f = .2, s = x.overSoft = newCanvas(cv.width * f, cv.height * f), sc = ctxOf(s); sc.filter = `blur(${Math.max(.6, 1.5 * q)}px)`; sc.drawImage(cv, 0, 0, s.width, s.height); } cv = x.overSoft; }
+    const all = cc => cc.drawImage(cv, -PAD, -PAD, W + PAD * 2, H + PAD * 2), k = cv.width / (W + PAD * 2), one = cc => cc.drawImage(cv, PAD * k, 0, W * k, cv.height, 0, -PAD, W, H + PAD * 2); c.save();
+    if (opt.scroll){ shift(c, cam, z, W / 2, fy); around(c, W, H, opt.scroll, one); }
+    else { shift(c, cam, z, W / 2 + (fx - W / 2) * (d ? .9 : 1), fy); if (opt.spin && opt.gentle){ nudge(c, W, H, opt.spin); all(c); } else if (opt.spin) around(c, W, H, CameraEngine.sweep(opt.spin, W) - (d && b < 1 ? S(opt.spin) * W * .035 : 0), one); else all(c); }
+    c.restore();
+  }
+  // हल्के घूमते कैमरे में ज़मीन पर रखी चीज़ ठीक ज़मीन के साथ सरके
+  const nudged = (x, y, W, H, a) => { const off = -S(a) * W * .11, k = 1 + 2 * Math.abs(off) / W; return {x:W / 2 + k * (x - W / 2 + off), y:H * .7 + k * (y - H * .7), s:k}; };
+  // पानी की लाइन: नीचे हल्की परछाईं और किनारे पर लहर
+  function ripple(c, x, y, w, t, dim){ c.save(); c.lineCap = "round"; c.fillStyle = "rgba(20,45,60,.2)"; c.beginPath(); c.ellipse(x, y + w * .035, w * 1.02, w * .085, 0, 0, 7); c.fill(); for (let i = 0; i < 3; i++){ const u = (t * .35 + i / 3) % 1; c.strokeStyle = `rgba(240,250,255,${(1 - u) * (dim ? .3 : .6)})`; c.lineWidth = 2.4 - u; c.beginPath(); c.ellipse(x, y + w * .03, w * (.96 + u * .3), w * (.06 + u * .05), 0, .1, Math.PI - .1); c.stroke(); } c.restore(); }
+
   /* भीड़: पीछे खड़े लोग। छह रूप एक बार बनते हैं, फिर चिपकते हैं। */
   const people = new Map();
   function crowd(c, n, W, g, t, q, tone){
@@ -353,5 +370,5 @@ const ScenesEngine = (() => {
   const SOFT = /^(?:tree|plant|trees|trees2|trees3|wood|grass|shrubs|bushes|flowers|stones|rocks|stream|waterside|perch|hill|garden|crops|wild)(?:~|$)/; // कुदरती चीज़ों की परछाईं गोल
   function prop(c, k, x, y, s, t, tone, dim, sun, more = {}){ if (!PROPS[k]) return; if (more.on){ prop(c, "tables~3", x, y, s, t, tone, dim, sun); y -= 64 * s; sun = null; } s *= Objects.get(k)?.scale || 1; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); if (SOFT.test(k)) c.ellipse(dx * .3, dy * .3, w * (hh > 130 ? .7 : .95), Math.max(6, Math.min(15, dy * .5)), 0, 0, 7); else { c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); } c.fill(); } const p = pen(c, more.tint ? dye(k, more.tint, tone) : tone, "#3a404c"); if (more.dir < 0){ c.scale(-1, 1); const say = p.t; p.t = (w, a, b, z, col) => { c.save(); c.translate(a, 0); c.scale(-1, 1); say(w, 0, b, z, col); c.restore(); return p; }; } PROPS[k][1](p, t, dim, more.roll || 0); c.restore(); }
   const same = a => a;
-  return {pen, nudge, draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
+  return {pen, nudge, nudged, over, ripple, draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
 })();

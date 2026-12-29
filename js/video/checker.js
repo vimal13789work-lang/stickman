@@ -10,7 +10,7 @@ const Checker = (() => {
     const T = Story.timeline(list, {W, H, cast:CharacterEngine.resolve, clipOf:null}), out = [], done = new Set(), hit = (index, kind, more = {}) => { const id = index + kind + (more.prop ?? "") + (more.who || ""); if (!done.has(id)){ done.add(id); out.push({index, kind, ...more}); } };
     const props = T.beats[0]?.place.props || [], seen = props.map(() => [0, 0]), home = T.beats[0]?.sceneAt ?? 0, zs = d => 1 + d * .16;
     if (Array.isArray(props) && T.beats.length){
-      const z = T.beats[0].size, still = props.map((p, n) => { const o = Objects.get(p.k); return o && !o.air && !(p.go && p.go !== "none") ? {n, x:p.x / 100 * W, r:(p.on ? Math.max(o.w, 46) : o.w) * z * (p.big || 1), h:o.h * z * (p.big || 1), d:(p.d || 0) / 10} : null; }).filter(Boolean);
+      const z = T.beats[0].size, still = props.map((p, n) => { const o = Objects.get(p.k); return o && !o.air && !p.far && !(Objects.sails(o) && SceneEngine.wet(T.beats[0].place.scene)) && !(p.go && p.go !== "none") ? {n, x:p.x / 100 * W, r:(p.on ? Math.max(o.w, 46) : o.w) * z * (p.big || 1), h:o.h * z * (p.big || 1), d:(p.d || 0) / 10} : null; }).filter(Boolean);
       for (const a of still){ if (cover(a.x, a.r, W / 2, W / 2) < a.r * 1.2) hit(home, "cut", {prop:a.n}); for (const b of still) if (b.n > a.n && Math.abs(a.d - b.d) < .5 && cover(a.x, a.r, b.x, b.r) > Math.min(a.r, b.r) * 1.2) hit(home, "pile", {prop:b.n}); }
       for (const b of T.beats){ if (b.card || b.track) continue;
         for (let q = .15; q < b.dur; q += .3){
