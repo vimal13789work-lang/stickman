@@ -3,15 +3,19 @@
 const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
-const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"kokoro-hf_beta", speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, v:5};
+const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, v:6};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
-set.narrator = CharacterEngine.voiceNow(set.narrator, .9); delete set.voiceq; delete set.kokoro; // लाइसेंस वाली पुरानी आवाज़ें हट गईं
-if (old.v !== 5){ set.autocam = "auto"; set.fps = "30"; set.v = 5; } // कैमरा और 30 फ़्रेम अब पहले से चुने रहते हैं
+if (set.narrator !== "auto") set.narrator = CharacterEngine.voiceNow(set.narrator, .9); delete set.voiceq; delete set.kokoro; // लाइसेंस वाली पुरानी आवाज़ें हट गईं
+if (old.v !== 6){ if (set.narrator === "kokoro-hf_beta") set.narrator = "auto"; if (set.speed === "1") set.speed = "auto"; if (set.capsize === "1") set.capsize = "auto"; } // जो बदला नहीं था वो अब ऑटोमेटिक
+if (!(old.v >= 5)){ set.autocam = "auto"; set.fps = "30"; } set.v = 6; // कैमरा और 30 फ़्रेम अब पहले से चुने रहते हैं
 
 /* ---------- हालत ---------- */
+// flat = वही कहानी, पर जो खुद नहीं चुना वो ऑटोमेटिक भरा हुआ; eff = सेटिंग, जिसमें "auto" की जगह असली मान
+let flat = [], eff = {...set};
+const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : "")); eff = Auto.settings(set, items); Story.tie(flat); };
 let items, active = -1, T, P = null, now = 0, stopAt = null, mode = "idle"; // idle | voice | play | rec | ending
 let run = null, rec = null, url = null, job = 0, mic = null;
 let stories = load("stickman-stories", null), sid;
@@ -22,18 +26,18 @@ let says = load("stickman-says", []);
 const spell = text => { let t = Story.nfc(text); for (const [a, b] of says) if (a && b) t = t.replace(new RegExp("(?<![\\p{L}\\p{M}])" + Story.nfc(a).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{M}])", "giu"), b); return t; };
 const voiceOf = b => {
   if (b.rec) return {rec:b.rec, ...(b.mask ? {mask:b.mask} : {})};
-  const tone = Story.TONE[b.tone] || {}, age = b.who && Story.placeOf(b)?.age?.[b.who]; let c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1}; if (age) c = CharacterEngine.dressed(c, "", age);
-  return {voice:c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+set.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:spell(b.say.trim())};
+  const tone = Story.TONE[b.tone] || {}, age = b.who && Story.placeOf(b)?.age?.[b.who]; let c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:eff.narrator, pitch:1}; if (age) c = CharacterEngine.dressed(c, "", age);
+  return {voice:c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+eff.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:spell(b.say.trim())};
 };
 const speaks = b => b.type === "line" && !b.mute && !!(b.rec || /[\p{L}\p{N}]/u.test(b.say));
-const spoken = () => items.filter(speaks);
+const spoken = () => flat.filter(speaks);
 const faceOf = n => CharacterEngine.get(n) || CharacterEngine.resolve(n, Story.names(items).indexOf(n));
 const clipOf = b => set.sound ? AudioEngine.clip(voiceOf(b)) : null;
 const pending = () => set.sound ? spoken().filter(b => !clipOf(b)) : [];
 
 function draw(){
   // रुके हुए पेज पर टाइटल पूरा दिखे, खाली नहीं
-  GraphicsEngine.render(ctx, T, mode === "idle" && now === 0 && T.intro ? 1 : now, set);
+  GraphicsEngine.render(ctx, T, mode === "idle" && now === 0 && T.intro ? 1 : now, eff);
   $("seek").value = T.total ? now / T.total * 1000 : 0;
   $("time").textContent = `${clock(now)} / ${clock(T.total)}`;
   const box = $("lanes"), f = T.total ? now / T.total : 0;
@@ -60,8 +64,8 @@ function lanes(){
       }
       d.onclick = () => { if (mode === "rec") return; halt(); now = b.t0 + Math.min(.5, b.dur / 2); draw(); }; d.ondblclick = () => { tab("story"); selectRow(b.index); };
       // दायाँ सिरा खींचकर लाइन के बाद का रुकना घटाओ बढ़ाओ
-      const pull = el("i", {className:"pull", title:"खींचकर समय बदलो"}); pull.onpointerdown = e => { if (mode !== "idle") return; e.preventDefault(); e.stopPropagation(); const x0 = e.clientX, w = lane.clientWidth, was = b.item.pause || 0, per = T.total / w, d0 = d.offsetWidth; let v = was;
-        const mv = q => { v = Math.max(0, Math.min(5, was + (q.clientX - x0) * per)); d.style.width = d0 + (v - was) / per + "px"; say(`इस लाइन के बाद ${v.toFixed(1)} सेकंड रुकेगा`); }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); say(""); v = Math.round(v * 10) / 10; if (v) b.item.pause = v; else delete b.item.pause; build(); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); }; pull.onclick = e => e.stopPropagation(); d.append(pull);
+      const pull = el("i", {className:"pull", title:"खींचकर समय बदलो"}); pull.onpointerdown = e => { if (mode !== "idle") return; e.preventDefault(); e.stopPropagation(); const x0 = e.clientX, w = lane.clientWidth, was = items[b.index].pause || 0, per = T.total / w, d0 = d.offsetWidth; let v = was;
+        const mv = q => { v = Math.max(0, Math.min(5, was + (q.clientX - x0) * per)); d.style.width = d0 + (v - was) / per + "px"; say(`इस लाइन के बाद ${v.toFixed(1)} सेकंड रुकेगा`); }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); say(""); v = Math.round(v * 10) / 10; if (v) items[b.index].pause = v; else delete items[b.index].pause; build(); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); }; pull.onclick = e => e.stopPropagation(); d.append(pull);
       lane.append(d);
     }
     box.append(el("div", {className:"lane"}, el("b", {textContent:name, title:name}), lane));
@@ -70,7 +74,7 @@ function lanes(){
   if (nar.length) add("कहानी", "#4b5560", nar);
   T.names.forEach((n, i) => add(n, CharacterEngine.textColor(T.cast[i].color), T.beats.filter(b => b.who === n)));
 }
-function say(text, bad){ $("status").textContent = text; $("status").classList.toggle("bad", !!bad); }
+function say(text, bad){ $("status").textContent = text; $("status").classList.toggle("bad", !!bad); clearTimeout(say.t); if (text && matchMedia("(max-width:860px)").matches) say.t = setTimeout(() => { if (mode === "idle") $("status").textContent = ""; }, 6000); }
 function remember(json){
   if (json === lastJSON) return;
   if (lastJSON){ const t = Date.now(), small = Math.abs(json.length - lastJSON.length) < 12; if (!(small && t - lastPush < 900)){ past.push(lastJSON); while (past.length > 200 || past.length * lastJSON.length > 2e7) past.shift(); } lastPush = t; future = []; }
@@ -80,7 +84,7 @@ function build(quiet){
   const [W, H] = SHAPES[set.shape], q = +set.quality;
   if (cv.width !== W * q || cv.height !== H * q){ cv.width = W * q; cv.height = H * q; }
   $("stage").classList.toggle("tall", H > W);
-  Story.tie(items); T = Story.timeline(items, {W, H, cast:CharacterEngine.resolve, clipOf, speed:+set.speed, intro:set.title ? 2.4 : 0, outro:set.outro ? 2.6 : 0});
+  nowFlat(); T = Story.timeline(flat, {W, H, cast:CharacterEngine.resolve, clipOf, speed:+eff.speed, intro:set.title ? 2.4 : 0, outro:set.outro ? 2.6 : 0});
   now = Math.min(now, T.total);
   const json = JSON.stringify(items); remember(json);
   const s = stories.find(x => x.id === sid); if (s && JSON.stringify(s.items) !== json){ s.items = copy(items); s.at = Date.now(); delete s.seed; saveStories(); }
@@ -124,7 +128,7 @@ async function voices(only){
       if (me !== job) return false;
     }
     mode = "idle"; if (todo.length) build(true); mode = "voice";
-    P = await AudioEngine.prepare(T, set); if (me !== job) return false;
+    P = await AudioEngine.prepare(T, eff); if (me !== job) return false;
   } catch (e){ console.error(e); if (me === job){ mode = "idle"; build(true); say(explain(e), true); } return false; }
   mode = "idle"; ui(); say(""); return true;
 }
@@ -166,12 +170,12 @@ async function play(){
 // चुना हुआ एक्शन या असर तुरंत दिखे: बिना आवाज़ के सिर्फ़ वही लाइन
 function peek(i){
   halt(); if (mode !== "idle") return; const b = T.beats.find(x => x.index >= i); if (!b) return;
-  if (tabNow !== "video"){ now = b.t0 + Math.min(.7, b.dur * .5); return draw(); }
+  if (tabNow !== "video" && !inline()){ now = b.t0 + Math.min(.7, b.dur * .5); return draw(); }
   now = b.t0; stopAt = b.t0 + b.dur - .02; begin("play", true);
 }
 async function playFrom(i, single){
-  halt(); if (mode !== "idle") return; AudioEngine.unlock(); showVideo();
-  if (!await voices(single ? items[i] : null)) return;
+  halt(); if (mode !== "idle") return; AudioEngine.unlock(); seeVideo();
+  if (!await voices(single ? flat[i] : null)) return;
   const b = T.beats.find(x => x.index >= i); if (!b) return;
   now = b.t0; stopAt = single ? b.t0 + b.dur - .02 : null; begin("play");
 }
@@ -210,7 +214,7 @@ async function makeMovie(auto, draft){
   try { lock = await navigator.wakeLock.request("screen"); } catch {}
   let r = null, err = null, first = true;
   try {
-    r = await MovieEngine.run({items:copy(items), set:{...set}, W, H, minutes:+set.part, salt:JSON.stringify(says), voiceOf, speaks, signal:ctl.signal,
+    r = await MovieEngine.run({items:copy(flat), set:{...eff}, W, H, minutes:+set.part, salt:JSON.stringify(says), voiceOf, speaks, signal:ctl.signal,
       looksOf:list => Story.names(list).map(faceOf),
       on(s){
         if (ctl.signal.aborted) return;
@@ -226,7 +230,7 @@ async function makeMovie(auto, draft){
   try { lock && lock.release(); } catch {}
   if (r && r.blob){ const same = r.parts.every(p => !p.unsaved); Object.assign(v, {status:"done", frac:1, keys:r.keys, marks:r.marks, conf:r.conf, dur:r.dur, size:r.blob.size, kept:same, done:Date.now()}); } else v.status = "stopped";
   await Videos.save(v); if (r && r.blob) await Videos.sweep(); Videos.live = "";
-  let pic = null; if (r && r.blob){ mode = "idle"; build(true); try { await Promise.all([CharacterEngine.photosReady(T.cast), ...items.map(b => Assets.ready(b.bg))]); pic = await new Promise(ok => GraphicsEngine.thumb(T, set, v.name).toBlob(ok, "image/jpeg", .92)); await Assets.put("thumb:" + v.id, pic); } catch (e){ console.error(e); } }
+  let pic = null; if (r && r.blob){ mode = "idle"; build(true); try { await Promise.all([CharacterEngine.photosReady(T.cast), ...items.map(b => Assets.ready(b.bg))]); pic = await new Promise(ok => GraphicsEngine.thumb(T, eff, v.name).toBlob(ok, "image/jpeg", .92)); await Assets.put("thumb:" + v.id, pic); } catch (e){ console.error(e); } }
   movie = null; mode = "idle"; build(true); if (r) r.pic = pic; if ($("p-title").textContent === "मूवी बन रही है") $("panel").close();
   if (ctl.signal.aborted) return say("रद्द कर दिया।");
   if (r && r.unsupported) return makeOld();
@@ -302,7 +306,7 @@ async function importFile(f){
   if (Array.isArray(d.items)){
     if (d.settings) for (const k in DEF) if (typeof d.settings[k] === typeof DEF[k]) set[k] = d.settings[k];
     if (d.settings && d.settings.automusic === undefined) set.automusic = !set.music || set.music === "none";
-    set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); if (tabNow !== "story") tab(tabNow);
+    if (set.narrator !== "auto") set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); if (tabNow !== "story") tab(tabNow);
     newStory(String(d.name || "कहानी"), d.items.filter(i => i && ((i.type === "line" && typeof i.say === "string") || (i.type === "scene" && Story.label(Story.SCENES, i.scene)) || (i.type === "cast" && Array.isArray(i.names)))), set.music);
   }
   cards(); toast(d.items ? "कहानी खुल गई।" : "किरदार जुड़ गए।");

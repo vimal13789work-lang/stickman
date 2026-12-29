@@ -49,7 +49,7 @@ const Cloud = (() => {
   }
   async function adopt(d){ // मिली हुई पोटली को ऐप में लगाना
     const mine = stories.find(s => s.id === sid), next = d.stories.length ? d.stories : stories, now = next.find(s => s.id === sid);
-    stories = copy(next); saveStories(); CharacterEngine.replaceAll(d.characters); for (const k in DEF) if (typeof d.settings?.[k] === typeof DEF[k]) set[k] = d.settings[k]; set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); keep("stickman-settings-at", String(d.setAt));
+    stories = copy(next); saveStories(); CharacterEngine.replaceAll(d.characters); for (const k in DEF) if (typeof d.settings?.[k] === typeof DEF[k]) set[k] = d.settings[k]; if (set.narrator !== "auto") set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); keep("stickman-settings-at", String(d.setAt));
     keep("stickman-words", JSON.stringify(d.words || {})); Story.relearn(); says = d.says || []; keep("stickman-says", JSON.stringify(says)); keep("stickman-says-at", String(d.saysAt || 0)); keep("stickman-sounds", JSON.stringify(d.sounds || [])); ownSounds(); keep("stickman-gone", JSON.stringify(d.gone || {}));
     const have = new Set((await Videos.all()).map(v => v.id)); for (const j of d.jobs || []) if (!have.has(j.id)) await Videos.save({...j, keys:[]}, true);
     if (!now) openStory(stories.find(s => s.id === d.current) || stories.slice().sort((a, b) => b.at - a.at)[0]); else if (!mine || JSON.stringify(now.items) !== JSON.stringify(items)) openStory(now); else build(true);

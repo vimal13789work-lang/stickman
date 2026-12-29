@@ -24,9 +24,12 @@ const CharacterPage = (() => {
     const root = $("charpage"), from = tabNow, thumbs = []; halt(); tab("cast"); // पट्टी में "किरदार" चुना दिखे
     const L = CharacterEngine.complete(look);
     now = {L, saved, from, dirty:() => dirty, paint:() => paint()}; root.hidden = false; $("app").classList.add("making");
-    const big = el("canvas", {width:520, height:720, className:"big"}), err = el("p", {className:"bad", role:"alert"}), name = el("input", {type:"text", value:L.name || "", maxLength:20, placeholder:"जैसे: राजू", oninput:() => { L.name = name.value; err.textContent = ""; dirty = true; }});
+    const big = el("canvas", {width:520, height:720, className:"big"}), err = el("p", {className:"bad", role:"alert"}), name = el("input", {type:"text", value:L.name || "", maxLength:20, placeholder:"जैसे: राजू", oninput:() => { L.name = name.value; err.textContent = ""; dirty = true; if (byName) fromName(); }});
+    // नया किरदार: नाम लिखते ही रूप और आवाज़ अपने आप। कुछ खुद चुना तो ऑटोमेटिक रुक जाता है
+    let byName = saved === null; const fromName = () => { const n = name.value.trim(); if (!n) return; const {name:_, id:__, at:___, auto:____, photo:_____, ...o} = CharacterEngine.guess(n); Object.assign(L, o); dirty = true; paint(); voice(); }, seal = () => { autoBtn.setAttribute("aria-pressed", byName); handBtn.setAttribute("aria-pressed", !byName); };
+    const autoBtn = el("button", {textContent:"ऑटोमेटिक (नाम से)", onclick:() => { byName = true; seal(); fromName(); }}), handBtn = el("button", {textContent:"मैनुअल", onclick:() => { byName = false; seal(); }});
     const type = el("select", {}, ...CharacterEngine.TYPES.map(([v, t]) => el("option", {value:v, textContent:t})));
-    const change = patch => { Object.assign(L, patch); dirty = true; paint(); };
+    const change = patch => { byName = false; seal(); Object.assign(L, patch); dirty = true; paint(); };
     const roll = () => { const {name:_, id:__, ...o} = CharacterEngine.randomOf(type.value); change(o); voice(); };
     const saveBtn = el("button", {className:"main", textContent:"सेव करो", onclick:() => {
       L.name = Story.nfc(name.value).trim(); const e = CharacterEngine.nameError(L.name, L.id); if (e){ err.textContent = e; name.focus(); return; }
@@ -96,8 +99,8 @@ const CharacterPage = (() => {
     }
     const vs = el("section", {id:"g-voice"}, el("h2", {textContent:"आवाज़"}), voiceBox); list.append(vs); jump.append(el("button", {textContent:"आवाज़", onclick:() => vs.scrollIntoView({behavior:"smooth"})}));
     let due = 0; function paint(){ cancelAnimationFrame(due); due = requestAnimationFrame(() => { thumbs.forEach(f => f()); root.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(L[b.dataset.k]).toLowerCase() === b.dataset.v.toLowerCase() && !(b.dataset.k === "head" && L.photo))); }); }
-    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
-    photoUI(); voice(); paint(); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
+    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"seg mode"}, autoBtn, handBtn), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
+    photoUI(); voice(); paint(); seal(); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
     if (saved === null) name.focus();
   }
   return {open, leave, repaint:() => { if (now) now.paint(); }};

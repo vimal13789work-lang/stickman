@@ -222,12 +222,13 @@ const Story = (() => {
       if (!d){ if (key === "action" || key === "scene" || !far) return `[${v}]`; const id = o0 && isList(o0) ? ((o0[1].find(x => nfc(x[1]) === v || x[0] === v) || [])[0] || mean(key, v)) : ""; if (id) far[key] = id; return id ? " " : `[${v}]`; }
       if (d[1] === "num"){ const n = parseFloat(v); if (n >= d[2] && n <= d[3]) out[key] = n; else if (key === "rate" || key === "vol"){ const m = mean("tone", v); if (m) out.tone = m; } else if (key === "pause") out.pause = 1; }
       else if (codec(d)){ const x = d[1].read(v); if (x && (typeof x === "string" || Object.keys(x).length)) out[key] = x; else return `[${v}]`; }
-      else { const t = known(v), o = d[1].find(x => nfc(x[1]) === v || x[0] === v), id = o ? o[0] : t && t[0] === key ? t[1] : mean(key, v); if (id) out[key] = id; else if (/^(?:सामान्य|साफ़|साफ|नॉर्मल|normal|कोई नहीं|नहीं)$/i.test(v)){} else return `[${v}]`; }
+      else { const t = known(v), o = d[1].find(x => nfc(x[1]) === v || x[0] === v), id = o ? o[0] : t && t[0] === key ? t[1] : mean(key, v); if (id) out[key] = id; else if (/^(?:सामान्य|साफ़|साफ|नॉर्मल|normal|कोई नहीं|कुछ नहीं|नहीं)$/i.test(v)) out[key] = "none"; else return `[${v}]`; }
       return " ";
     });
   }
   // खुले ब्रैकेट वाला एक शब्द या वाक्यांश: क्या क्या मतलब निकला
   function read1(text, it, far){
+    if (/^(?:कोई\s*(?:एक्शन\s*)?नहीं|कुछ नहीं)$/.test(text.trim())){ it.action ||= "none"; return true; }
     const t = known(text), exact = ACTIONS.find(a => nfc(a[1]) === text.trim()); let hit = false;
     const set = (o, k, v) => { if (v && !o[k]) o[k] = v; if (v) hit = true; };
     if (t){ set(["light", "weather", "scene", "trans"].includes(t[0]) ? far : it, ...t); return true; }
@@ -244,7 +245,7 @@ const Story = (() => {
     if (!hit && /देख|बोल|कह|पूछ|जवाब|सुन|मुड़|look|ask|repl|say|turn/i.test(text)){ if (/पूछ|ask/i.test(text) && !it.mark) it.mark = "q"; hit = true; }
     return hit;
   }
-  const putExtras = (it, spec) => Object.entries(spec).map(([k, d]) => it[k] === undefined || it[k] === "" ? "" : ` [${d[0]}: ${d[1] === "num" ? it[k] : codec(d) ? d[1].write(it[k]) : label(d[1], it[k])}]`).join("");
+  const putExtras = (it, spec) => Object.entries(spec).map(([k, d]) => it[k] === undefined || it[k] === "" ? "" : ` [${d[0]}: ${it[k] === "none" && k !== "music" ? "कुछ नहीं" : d[1] === "num" ? it[k] : codec(d) ? d[1].write(it[k]) : label(d[1], it[k])}]`).join("");
   // WhatsApp से कॉपी की हुई चैट में हर लाइन के आगे तारीख और समय होता है
   const chat = l => l.replace(/^\[?\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\]?\s*(?:-\s*)?(?=[^:]{1,24}:)/i, "");
   // राजू ने कहा, "नमस्ते" जैसी सादी कहानी
@@ -327,7 +328,7 @@ const Story = (() => {
     return items.map(it => {
       if (it.type === "scene") return "सीन: " + (it.unknown || label(SCENES, it.scene)) + putExtras(it, PLACE);
       if (it.type === "cast") return "किरदार: " + it.names.join(", ");
-      const act = it.action ? label(ACTIONS, it.action) : it.unknown;
+      const act = it.action === "none" ? "कोई एक्शन नहीं" : it.action ? label(ACTIONS, it.action) : it.unknown;
       return (it.who ? it.who + ": " : "") + it.say + (act ? ` [${act}${(it.then || []).map(a => ", फिर " + label(ACTIONS, a)).join("")}]` : "") + putExtras(it, LINE);
     }).join("\n");
   }

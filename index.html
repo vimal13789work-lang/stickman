@@ -28,7 +28,7 @@
   <nav class="rail" id="rail" aria-label="हिस्से"></nav>
   <aside class="side" id="side">
     <div class="tab" id="tab-story">
-      <div class="head"><h2>कहानी</h2><div class="seg" role="group" aria-label="लिखने का तरीका"><button id="m-rows" aria-pressed="true">लाइनें</button><button id="m-text" aria-pressed="false">टेक्स्ट</button></div></div>
+      <div class="head"><h2>कहानी</h2><div class="seg mode" role="group" aria-label="ऑटोमेटिक या मैनुअल"><button id="m-auto" aria-pressed="true">ऑटोमेटिक</button><button id="m-hand" aria-pressed="false">मैनुअल</button></div><div class="seg" role="group" aria-label="लिखने का तरीका"><button id="m-rows" aria-pressed="true">लाइनें</button><button id="m-text" aria-pressed="false">टेक्स्ट</button></div><button class="ic" id="startnew" title="नई कहानी" aria-label="नई कहानी"></button></div>
       <div class="starts"><button id="b-prompt"></button><button id="b-paste"></button><button id="b-ready"></button><button id="b-audio"></button></div>
       <div id="rowsbox">
         <p class="hint">किरदार को खींचकर लाइन पर छोड़ो, या दबाकर उसकी नई लाइन जोड़ो।</p>
@@ -84,6 +84,7 @@
 <script src="js/listen.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/graphics.js"></script>
+<script src="js/auto.js"></script>
 <script src="js/vendor/mp4-muxer.js"></script>
 <script src="js/movie.js"></script>
 <script src="js/videos.js"></script>

@@ -181,6 +181,7 @@ const CharacterEngine = (() => {
     const o = taleOf(name) || typed(typeOf(name), name);
     const look = complete({...o, id:"auto-" + name, name, auto:true}); seen.set(name, look); return look;
   }
+  const guess = name => complete({...(taleOf(name) || typed(typeOf(name), name)), id:"x"}); // सिर्फ़ नाम से रूप
   function typed(type, seed){
     let n = 7; for (const c of seed) n = (n * 31 + c.codePointAt(0)) >>> 0; const rnd = () => (n = (n * 1103515245 + 12345) >>> 0) / 4294967296, spec = (TYPES.find(t => t[0] === type) || [])[2] || {}, o = {...BASE, color:COLORS[Math.floor(rnd() * COLORS.length)]};
     for (const k in spec) o[k] = spec[k][Math.floor(rnd() * spec[k].length)]; return o;
@@ -690,5 +691,5 @@ const CharacterEngine = (() => {
     lib = lib.map(c => { if (c.beast !== "none" || c.photo) return c; const t = taleOf(c.name), id = t && t.beast || auto[c.head]; if (!id) return c; const fur = !(t && t.beast) && c.skin === "#ffffff" && c.hair !== "none" ? (c.hairColor === INK ? "#5a5e6b" : c.hairColor) : c.skin; return complete({...BASE, id:c.id, name:c.name, voice:c.voice, pitch:c.pitch, vfx:c.vfx, trait:c.trait, color:c.color, size:"normal", beast:id, skin:fur}); });
     if (save()) localStorage.setItem(KEY + "-beasts", "1");
   } } catch {}
-  return {replaceAll, voiceNow, dressed, prop, gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, stand, seat, talk, walk, action, mix, ease}};
+  return {guess, replaceAll, voiceNow, dressed, prop, gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, stand, seat, talk, walk, action, mix, ease}};
 })();
