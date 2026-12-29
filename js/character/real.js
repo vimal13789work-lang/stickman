@@ -89,6 +89,7 @@ const RealCast = (() => {
     if (style.cast === "stick") return false; const l = CROWD.filter(id => has(id) && rigs.has(id)); if (l.length < 4){ readyCrowd(); return false; }
     const pic = id => { const k = id + q + dark; if (!crowds.has(k)){ if (crowds.size > 40) crowds.clear(); const cv = document.createElement("canvas"); cv.width = 150 * q; cv.height = 270 * q; CharacterEngine.portrait(cv, {...CharacterEngine.BASE, real:id}, {t:id.length}); const b = document.createElement("canvas"); b.width = cv.width; b.height = cv.height; const x = b.getContext("2d"); if (dark) x.filter = "brightness(.45) saturate(.6)"; x.drawImage(cv, 0, 0); crowds.set(k, b); } return crowds.get(k); }, rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
     for (let i = 0; i < n; i++){ const back = !(i % 2), s = back ? 1.14 : 1.28, x = W * (i + .5 + (rnd(i) - .5) * .5) / n, y = g - (back ? 26 : 12), dir = rnd(i + 9) > .5 ? 1 : -1; c.save(); c.translate(x, y - Math.abs(S(t * (1.4 + rnd(i)) + i * 2)) * 2.5); c.scale(dir * s, s); c.drawImage(pic(l[Math.floor(rnd(i + 30) * l.length)]), -75, -256.5, 150, 270); c.restore(); } return true; }
+  const loaded = id => !Object.hasOwn(THINGS, id) || things.has(id) ? 1 : 0; // चित्र आ गया? (तब तक बना बैकग्राउंड दोबारा बनेगा)
   const uses = l => l.beast && l.beast !== "none" ? beastOn(l) : !!person(l);
-  return {uses, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
+  return {uses, loaded, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
 })();
