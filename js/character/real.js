@@ -83,6 +83,10 @@ const RealCast = (() => {
     c.save(); c.imageSmoothingQuality = "high"; c.scale(u, u); if (dim) c.filter = "brightness(.62) saturate(.8)";
     c.drawImage(parts.body, -m.ox, -m.oy); for (const w of m.wheels || []){ c.save(); c.translate(w[0] - m.ox, w[1] - m.oy); if (w[3]) c.scale(w[3], 1); c.rotate(roll * 7); c.drawImage(parts[w[4] || "wheel"], -parts[w[4] || "wheel"].width / 2, -parts[w[4] || "wheel"].height / 2); c.restore(); }
     for (const r of m.rotors || []){ c.save(); c.translate(r[0] - m.ox, r[1] - m.oy); r[3] ? c.rotate(t * 38) : c.scale(S(t * 31) * .9 + .1, 1); c.globalAlpha *= .8; const q = parts[r[2]]; c.drawImage(q, -q.width / 2, -q.height / 2); c.restore(); } c.restore(); return true; }
+  // सवारी: दी हुई नाप पर, पहिए जितना रास्ता चला उतने घूमे हुए
+  const body = id => { const R = things.get(id); if (!R) sheet("t/" + id.replace("~", "-")).catch(() => {}); return R ? R.parts.body : null; };
+  function vehicle(c, id, k, run, t, dim, speed){ const R = things.get(id); if (!body(id)) return; const {m, parts} = R; c.save(); c.imageSmoothingQuality = "high"; c.scale(k, k); if (dim) c.filter = "brightness(.62) saturate(.8)"; c.drawImage(parts.body, -m.ox, -m.oy); for (const w of m.wheels || []){ const q = parts[w[4] || "wheel"]; c.save(); c.translate(w[0] - m.ox, w[1] - m.oy); if (w[3]) c.scale(w[3], 1); c.rotate(run / k / w[2]); c.drawImage(q, -q.width / 2, -q.height / 2); c.restore(); } for (const r of m.rotors || []){ c.save(); c.translate(r[0] - m.ox, r[1] - m.oy); r[3] ? c.rotate(t * 38) : c.scale(S(t * 31) * .9 + .1, 1); c.globalAlpha *= .8; const q = parts[r[2]]; c.drawImage(q, -q.width / 2, -q.height / 2); c.restore(); } c.restore(); }
+  const readyRide = id => sheet("t/" + id.replace("~", "-")).catch(() => {});
   const readyThing = id0 => { const id = real(id0); return Object.hasOwn(THINGS, id) && (THINGS[id].px || style.cast !== "stick") ? sheet("t/" + id.replace("~", "-")).catch(() => {}) : null; };
   const readyBeast = id => Object.hasOwn(BEASTS, id) && style.cast !== "stick" ? sheet("a/" + id).catch(() => {}) : null;
   const ready = look => { if (!look) return null; if (look.beast && look.beast !== "none") return beastOn(look) ? readyBeast(look.beast) : null; const p = person(look); return p ? sheet(p.real).catch(() => {}) : null; };
@@ -94,5 +98,5 @@ const RealCast = (() => {
     for (let i = 0; i < n; i++){ const back = !(i % 2), s = back ? 1.14 : 1.28, x = W * (i + .5 + (rnd(i) - .5) * .5) / n, y = g - (back ? 26 : 12), dir = rnd(i + 9) > .5 ? 1 : -1; c.save(); c.translate(x, y - Math.abs(S(t * (1.4 + rnd(i)) + i * 2)) * 2.5); c.scale(dir * s, s); c.drawImage(pic(l[Math.floor(rnd(i + 30) * l.length)]), -75, -256.5, 150, 270); c.restore(); } return true; }
   const loaded = id0 => { const id = real(id0); return !Object.hasOwn(THINGS, id) || things.has(id) ? 1 : 0; }; // चित्र आ गया? (तब तक बना बैकग्राउंड दोबारा बनेगा)
   const uses = l => l.beast && l.beast !== "none" ? beastOn(l) : !!person(l);
-  return {uses, real, dims, loaded, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
+  return {body, vehicle, readyRide, uses, real, dims, loaded, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
 })();
