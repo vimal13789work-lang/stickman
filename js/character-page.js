@@ -12,10 +12,11 @@ const CharacterPage = (() => {
     ["beast", "जीव", [["beast", "इंसान या कोई जीव", "full"]]],
     ["head", "सिर", [["head", "सिर कैसा हो", "bust"], ["skin", "चेहरे का रंग", "color"]]],
     ["hair", "बाल", [["hair", "बाल", "bust"], ["hairColor", "बालों का रंग", "color"]]],
-    ["face", "चेहरा", [["beard", "दाढ़ी मूँछ", "bust"], ["glasses", "चश्मा या मास्क", "bust"]]],
+    ["eye", "आँख और नाक", [["face", "चेहरे का आकार", "bust"], ["eyes", "आँखें", "bust"], ["brows", "भौंहें", "bust"], ["nose", "नाक", "bust"], ["ears", "कान", "bust"], ["cheeks", "गाल", "bust"]]],
+    ["face", "चेहरा", [["beard", "दाढ़ी मूँछ", "bust"], ["glasses", "चश्मा या मास्क", "bust"], ["tilak", "माथे पर", "bust"], ["jewel", "गहने", "bust"]]],
     ["hat", "टोपी", [["hat", "सिर पर", "bust"]]],
-    ["dress", "कपड़े", [["outfit", "कपड़े", "full"], ["color", "कपड़ों और नाम का रंग", "free"], ["shoes", "जूते", "full"]]],
-    ["body", "शरीर", [["size", "कद", "full"], ["body", "बनावट", "full"], ["ink", "लाइन का रंग", "color"]]],
+    ["dress", "कपड़े", [["outfit", "कपड़े", "full"], ["color", "कपड़ों और नाम का रंग", "free"], ["pattern", "कपड़े का डिज़ाइन", "full"], ["bottom", "नीचे क्या पहने", "full"], ["bottomColor", "नीचे का रंग", "color"], ["shoes", "जूते", "full"]]],
+    ["body", "शरीर", [["size", "कद", "full"], ["body", "बनावट", "full"], ["build", "हाथ पैर", "full"], ["hands", "हथेली", "full"], ["belly", "पेट", "full"], ["posture", "कमर", "full"], ["gait", "चाल", "full"], ["aid", "सहारा", "full"], ["stroke", "लाइन का ढंग", "full"], ["ink", "लाइन का रंग", "color"]]],
     ["extra", "पंख और जादू", [["back", "पीठ पर", "full"], ["aura", "चमक", "full"], ["legs", "पैर या पूँछ", "full"], ["arms", "हाथ", "full"]]],
     ["held", "हाथ में", [["held", "हाथ में", "full"]]],
     ["trait", "स्वभाव", [["trait", "स्वभाव कैसा हो", "full"]]],
@@ -28,6 +29,7 @@ const CharacterPage = (() => {
     // नया किरदार: नाम लिखते ही रूप और आवाज़ अपने आप। कुछ खुद चुना तो ऑटोमेटिक रुक जाता है
     let byName = saved === null; const fromName = () => { const n = name.value.trim(); if (!n) return; const {name:_, id:__, at:___, auto:____, photo:_____, ...o} = CharacterEngine.guess(n); Object.assign(L, o); dirty = true; paint(); voice(); }, seal = () => { autoBtn.setAttribute("aria-pressed", byName); handBtn.setAttribute("aria-pressed", !byName); };
     const autoBtn = el("button", {textContent:"ऑटोमेटिक (नाम से)", onclick:() => { byName = true; seal(); fromName(); }}), handBtn = el("button", {textContent:"मैनुअल", onclick:() => { byName = false; seal(); }});
+    const cartoon = el("button", {onclick:async () => { const f = await choose("image/*"); if (!f) return; cartoon.disabled = true; err.textContent = ""; try { const r = await fromPhoto(f, t => { cartoon.lastChild.textContent = t; }); const {name:_, ...o} = r.o; change(o); voice(); toast(r.ai ? "फ़ोटो देखकर रूप बन गया। जो ठीक न लगे वो बदल लो।" : "फ़ोटो से रंग ले लिए। पूरा रूप चाहिए तो सेटिंग में Gemini की मुफ़्त key जोड़ो।"); } catch (e){ err.textContent = explainAI(e); } cartoon.disabled = false; cartoon.lastChild.textContent = "फ़ोटो से कार्टून बनाओ"; }}, icon("photo"), el("span", {textContent:"फ़ोटो से कार्टून बनाओ"})); cartoon.title = "फ़ोटो सिर्फ़ उसी AI को जाती है जिसकी key आपने जोड़ी है";
     const type = el("select", {}, ...CharacterEngine.TYPES.map(([v, t]) => el("option", {value:v, textContent:t})));
     const change = patch => { byName = false; seal(); Object.assign(L, patch); dirty = true; paint(); };
     const roll = () => { const {name:_, id:__, ...o} = CharacterEngine.randomOf(type.value); change(o); voice(); };
@@ -40,12 +42,14 @@ const CharacterPage = (() => {
     const delBtn = el("button", {textContent:"हटाओ", hidden:saved === null, onclick:() => { const undo = CharacterEngine.remove(L.id); dirty = false; back(); charactersChanged(); toast(`${saved} को हटा दिया।`, () => { undo(); charactersChanged(); }); }});
     const backBtn = el("button", {className:"ic", title:"वापस", onclick:() => back()}, icon("back")); backBtn.setAttribute("aria-label", "वापस");
 
+    // दिख रही तस्वीरें ही बनाते हैं, बाकी पास आने पर
+    const seen = new IntersectionObserver(es => es.forEach(e => { const c = e.target; c.near = e.isIntersecting; if (c.near && c.old !== false) c.paint(); }), {rootMargin:"300px"});
     const pick = (k, mode, list) => {
       const g = el("div", {className:"tiles " + mode});
       for (const [v, t] of list){
-        const b = el("button", {className:"tile", onclick:() => change({[k]:v, ...(k === "head" ? {photo:""} : {})})}); b.dataset.k = k; b.dataset.v = v;
+        const b = el("button", {className:"tile", onclick:() => change({[k]:v, ...(k === "head" ? {photo:""} : {}), ...(k === "beast" && v !== "none" ? {skin:CharacterEngine.BASE.skin} : {})})}); b.dataset.k = k; b.dataset.v = v;
         if (mode === "color") b.append(el("i", {className:"dot", style:`background:${v}`}), el("span", {textContent:t}));
-        else { const cv = el("canvas", mode === "bust" ? {width:150, height:150} : {width:130, height:170}); thumbs.push(() => CharacterEngine.portrait(cv, {...L, [k]:v, ...(k === "head" ? {photo:""} : {}), ...(k === "hair" || k === "glasses" || k === "beard" ? {hat:"none"} : {}), ...(k === "head" ? {hat:"none", glasses:"none"} : {}), ...(k === "beard" ? {glasses:"none"} : {})}, {bust:mode === "bust"})); b.append(cv, el("span", {textContent:t})); }
+        else { const cv = el("canvas", mode === "bust" ? {width:150, height:150} : {width:130, height:170}); thumbs.push(cv); seen.observe(cv); cv.paint = () => { cv.old = false; CharacterEngine.portrait(cv, {...L, [k]:v, ...(k === "beast" && v !== "none" ? {skin:CharacterEngine.BASE.skin} : {}), ...(k === "head" ? {photo:""} : {}), ...(k === "hair" || k === "glasses" || k === "beard" ? {hat:"none"} : {}), ...(k === "head" ? {hat:"none", glasses:"none"} : {}), ...(k === "beard" ? {glasses:"none"} : {})}, {bust:mode === "bust", act:k === "gait" ? "walk" : ""}); }; b.append(cv, el("span", {textContent:t})); }
         g.append(b);
       }
       return g;
@@ -98,8 +102,8 @@ const CharacterPage = (() => {
       list.append(s); jump.append(el("button", {textContent:title, onclick:() => s.scrollIntoView({behavior:"smooth", block:"start"})}));
     }
     const vs = el("section", {id:"g-voice"}, el("h2", {textContent:"आवाज़"}), voiceBox); list.append(vs); jump.append(el("button", {textContent:"आवाज़", onclick:() => vs.scrollIntoView({behavior:"smooth"})}));
-    let due = 0; function paint(){ cancelAnimationFrame(due); due = requestAnimationFrame(() => { thumbs.forEach(f => f()); root.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(L[b.dataset.k]).toLowerCase() === b.dataset.v.toLowerCase() && !(b.dataset.k === "head" && L.photo))); }); }
-    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"seg mode"}, autoBtn, handBtn), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
+    let due = 0; function paint(){ cancelAnimationFrame(due); due = requestAnimationFrame(() => { thumbs.forEach(c => { c.old = true; if (c.near) c.paint(); }); root.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(L[b.dataset.k]).toLowerCase() === b.dataset.v.toLowerCase() && !(b.dataset.k === "head" && L.photo))); }); }
+    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"seg mode"}, autoBtn, handBtn), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), cartoon, err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
     photoUI(); voice(); paint(); seal(); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
     if (saved === null) name.focus();
   }

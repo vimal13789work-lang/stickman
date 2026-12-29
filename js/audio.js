@@ -124,7 +124,7 @@ const AudioEngine = (() => {
   }
 
   /* ---- क्लिप ---- */
-  const clips = new Map();
+  const clips = new Map(), making = new Map();
   const keyOf = s => s.rec ? "rec|" + s.rec + (s.mask ? "|" + s.mask : "") : [s.voice, "", s.pitch, s.speed, s.text].join("|");
   const clip = s => clips.get(keyOf(s)) || null;
   function envelope(pcm, rate){
@@ -162,7 +162,29 @@ const AudioEngine = (() => {
   const power = (c, t) => pick(c.slow, t);
   /* लंबी मूवी में बनी हुई आवाज़ें सेव रहती हैं। रुककर आगे चलने पर
      दोबारा नहीं बनानी पड़तीं। */
-  const disk = s => "clip:" + keyOf(s), CAP = 400e6; let index = null, saver = 0;
+  /* हर वाक्य की कच्ची आवाज़ अलग सेव रहती है: "say:" + किसकी आवाज़ + वाक्य। लाइन उन्हीं टुकड़ों को जोड़कर बनती है।
+     रफ़्तार या भारीपन थोड़ा बदले तो सेव वाला टुकड़ा ही खींचकर काम आ जाता है, मॉडल दोबारा नहीं चलता। */
+  const bitsOf = text => { const l = text.trim().match(/[^।.!?！？…]*(?:[।.!?！？…]+(?=\s|$)|[।.!?！？…]+|$)/g).filter(Boolean), out = []; for (const x of l){ const p = out[out.length - 1]; if (p !== undefined && (!/[।.!?！？…]$/.test(p) || !/^\s/.test(x) || !/[\p{L}\p{N}]/u.test(x))) out[out.length - 1] += x; else out.push(x); } return out.map(x => x.trim().replace(/\s+/g, " ")).filter(x => /[\p{L}\p{N}]/u.test(x)); };
+  const rawKey = (voice, bit) => `say:${voice}|${bit}`, REACH = [.72, 1.4], GAP = .2;
+  async function rawGet(voice, bit){
+    const k = rawKey(voice, bit); const b = await Assets.get(k); if (!b || b.size < 20) return null;
+    const a = await b.arrayBuffer(), [rate, stretch] = new Float64Array(a, 0, 2), r = {rate, stretch, pcm:Float32Array.from(new Int16Array(a, 16), x => x / 32767)}; touch(k, b.size); return r;
+  }
+  async function rawPut(voice, bit, r){ const k = rawKey(voice, bit), d = Int16Array.from(r.pcm, x => Math.max(-1, Math.min(1, x)) * 32767), b = new Blob([new Float64Array([r.rate, r.stretch]), d]); await Assets.put(k, b); touch(k, b.size); }
+  const near = (r, need) => r && need / r.stretch > REACH[0] && need / r.stretch < REACH[1];
+  // लंबाई बदलना, सुर वही: छोटे टुकड़े एक दूसरे पर चढ़ाकर
+  function pull(x, k, rate){
+    if (Math.abs(k - 1) < .012) return x; const n = Math.floor(rate * .045) & ~1, hop = n >> 1, y = new Float32Array(Math.round(x.length * k)), seek = Math.floor(rate * .009), win = Float32Array.from({length:n}, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / n));
+    for (let o = 0; o < y.length; o += hop){ const at = Math.round(o / k); let best = 0, top = -1e9; if (o) for (let s = -seek; s <= seek; s += 4){ let sum = 0; for (let i = 0; i < hop; i += 6){ const p = at + s + i; if (p >= 0 && p < x.length && o + i < y.length) sum += x[p] * y[o + i]; } if (sum > top){ top = sum; best = s; } } for (let i = 0; i < n && o + i < y.length; i++){ const p = at + best + i; if (p >= 0 && p < x.length) y[o + i] += x[p] * (o || i >= hop ? win[i] : 1); } }
+    return y;
+  }
+  function join(s, list){ // वाक्यों के टुकड़े जोड़कर पूरी लाइन
+    const need = s.pitch / s.speed, rate = list[0].rate, parts = []; for (const r of list){ if (parts.length) parts.push(new Float32Array(Math.round(rate * GAP))); parts.push(pull(r.pcm, need / r.stretch, rate)); }
+    const pcm = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts){ pcm.set(p, o); o += p.length; }
+    // सुर बदलने से रफ़्तार बदलती है, इसलिए उतना ही पहले से लंबा/छोटा रखते हैं
+    const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1}); buffer.copyToChannel(pcm, 0); const c = {buffer, dur:buffer.duration, ...envelope(pcm, r)}; clips.set(keyOf(s), c); return c;
+  }
+  const disk = s => "clip:" + keyOf(s), CAP = 900e6; let index = null, saver = 0;
   async function touch(k, size){ // कौन सी आवाज़ कब काम आई, ताकि जगह भरने पर सबसे पुरानी हटे
     index ||= (async () => { try { return JSON.parse(await (await Assets.get("clips-index")).text()); } catch { return {}; } })(); const m = await index; m[k] = [Date.now(), size || (m[k] || [])[1] || 1e5];
     clearTimeout(saver); saver = setTimeout(async () => {
@@ -171,9 +193,10 @@ const AudioEngine = (() => {
       Assets.put("clips-index", new Blob([JSON.stringify(m)]));
     }, 1500);
   }
-  async function stash(s, pcm, rate){ const d = new Int16Array(pcm.length); for (let i = 0; i < d.length; i++) d[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767; await Assets.put(disk(s), new Blob([new Float64Array([rate]), d])); touch(disk(s), d.byteLength + 8); }
   async function unstash(s){
-    const b = await Assets.get(disk(s)); if (!b || b.size < 12) return null; const a = await b.arrayBuffer(), rate = new Float64Array(a, 0, 1)[0], d = new Int16Array(a, 8), pcm = Float32Array.from(d, x => x / 32767), buffer = new AudioBuffer({length:pcm.length, sampleRate:rate, numberOfChannels:1});
+    const need = s.pitch / s.speed, list = await Promise.all(bitsOf(s.text).map(b => rawGet(s.voice, b))); if (list.length && list.every(r => near(r, need))) return join(s, list);
+    const b = await Assets.get(disk(s)); if (!b || b.size < 12) return null; // पुराने वर्ज़न की सेव की हुई पूरी लाइन
+    const a = await b.arrayBuffer(), rate = new Float64Array(a, 0, 1)[0], d = new Int16Array(a, 8), pcm = Float32Array.from(d, x => x / 32767), buffer = new AudioBuffer({length:pcm.length, sampleRate:rate, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0); const c = {buffer, dur:buffer.duration, ...envelope(pcm, rate)}; clips.set(keyOf(s), c); touch(disk(s)); return c;
   }
   // पहले कभी बनी हुई आवाज़ें वापस लाता है, ताकि सिर्फ़ बदली हुई लाइनें बनें
@@ -185,15 +208,16 @@ const AudioEngine = (() => {
       const raw = await decode(b), buffer = s.mask ? disguise(raw, MASKS[s.mask]) : raw, c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
       clips.set(keyOf(s), c); return c;
     }
-    await fetchFiles([s], note); await init(i); const id = s.voice; await model(i, id, note);
-    // आवाज़ को पतला/भारी करने से रफ़्तार बदलती है, इसलिए उतना ही पहले से धीमा/तेज़ बनाते हैं।
-    const {pcm, rate} = await call(i, "sayK", {id, text:s.text, lang:tongue(s.text), stretch:s.pitch / s.speed});
-    if (!pcm.length) return null;
-    const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1});
-    buffer.copyToChannel(pcm, 0);
-    const c = {buffer, dur:buffer.duration, ...envelope(pcm, r)};
-    clips.set(keyOf(s), c); await stash(s, pcm, r);
-    return c;
+    const id = s.voice, need = s.pitch / s.speed, list = []; let up = false;
+    for (const bit of bitsOf(s.text)){
+      const k = rawKey(id, bit); let r = await rawGet(id, bit);
+      if (!near(r, need)){ // यही वाक्य कहीं और बन रहा हो तो उसी का इंतज़ार
+        if (making.has(k)) r = await making.get(k).catch(() => null);
+        if (!near(r, need)){ const p = (async () => { if (!up){ await fetchFiles([s], note); await init(i); await model(i, id, note); up = true; } const stretch = Math.max(.5, Math.min(2, need)), {pcm, rate} = await call(i, "sayK", {id, text:bit, lang:tongue(s.text), stretch}), x = {pcm, rate, stretch}; if (pcm.length) await rawPut(id, bit, x); return x; })(); making.set(k, p); try { r = await p; } finally { making.delete(k); } }
+      }
+      if (r && r.pcm.length) list.push(r);
+    }
+    return list.length ? join(s, list) : null;
   }
 
   const decode = async blob => { try { return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch { throw new Error("ये ऑडियो फ़ाइल नहीं खुली। MP3, WAV या M4A फ़ाइल चुनो।"); } };
@@ -275,7 +299,7 @@ const AudioEngine = (() => {
     spooky:[9, k => { for (const t of [0, 4.5]) k.hiss(t, 4.6, {v:.2, f:330, to:180, q:3, a:1.6}); k.tone(98, 1, 6, {v:.05, a:2, to:92}); }],
     fair:[8, k => { k.hiss(0, 8, {v:.12, f:520, q:.5}); [523, 659, 784, 659, 587, 698, 880, 698].forEach((f, i) => { k.tone(f, i, .42, {type:"square", v:.012}); k.tone(f / 2, i + .5, .3, {type:"square", v:.01}); }); for (let i = 0; i < 50; i++) k.tone(170 + R(i) * 260, R(i + 9) * 7.6, .2, {type:"triangle", v:.03, a:.05}); }],
   };
-  const AMB = {market:"crowd", fair:"fair", ground:"crowd", court:"room", station:"train", airport:"office", bank:"office", office:"office", thana:"office", school:"room", hospital:"room", home:"room", bedroom:"room", kitchen:"room", library:"room", gym:"room", jail:"room", palace:"room", park:"birds", village:"birds", farm:"birds", temple:"birds", jungle:"birds", river:"stream", beach:"waves", road:"traffic", bus:"traffic", dhaba:"traffic", roof:"wind", hills:"wind", desert:"wind", cave:"spooky", haunted:"spooky", space:"hum", night:"crickets"};
+  const AMB = {mall:"crowd", cinema:"room", metro:"train", playground:"birds", aangan:"birds", ghat:"stream", pool:"stream", cafe:"office", kirana:"room", chemist:"room", salon:"room", petrol:"traffic", bridge:"traffic", waterfall:"waves", volcano:"wind", undersea:"stream", factory:"train", site:"traffic", lab:"hum", zoo:"birds", museum:"room", highway:"traffic", lake:"stream", balcony:"wind", bathroom:"room", stairs:"room", carin:"traffic", busin:"traffic", trainin:"train", market:"crowd", fair:"fair", ground:"crowd", court:"room", station:"train", airport:"office", bank:"office", office:"office", thana:"office", school:"room", hospital:"room", home:"room", bedroom:"room", kitchen:"room", library:"room", gym:"room", jail:"room", palace:"room", park:"birds", village:"birds", farm:"birds", temple:"birds", jungle:"birds", river:"stream", beach:"waves", road:"traffic", bus:"traffic", dhaba:"traffic", roof:"wind", hills:"wind", desert:"wind", cave:"spooky", haunted:"spooky", space:"hum", night:"crickets"};
   const ambientOf = p => { const k = AMB[p.scene]; return p.bg ? null : ["night", "dark"].includes(p.light) && k === "birds" ? "crickets" : k || null; };
   const MUSIC = [["none", "कोई नहीं"], ["happy", "खुशनुमा"], ["calm", "शांत"], ["funny", "मज़ेदार"], ["thrill", "रोमांच"], ["sad", "उदास"], ["scary", "डरावना"], ["own", "अपनी फ़ाइल"]];
   const TUNES = { // bpm, कॉर्ड (सेमीटोन), आर्प की लय, ढोलक
@@ -306,7 +330,7 @@ const AudioEngine = (() => {
     }
     return ac.startRendering();
   })()).get("m:" + id);
-  const AUTO = {jump:"boing", clap:"clap", fall:"boom", kick:"whoosh", punch:"knock", phone:"ring", drum:"roll", victory:"tada", spin:"whoosh", bat:"knock", fly:"whoosh", knock:"knock", throw:"whoosh", photo:"pop", cycle:"ding", drive:"horn", push:"whoosh", thumbs:"ding", roar:"roar", firebreath:"fire", magic:"magic", bless:"magic", swordfight:"whoosh", arrow:"whoosh", attack:"whoosh", vanish:"magic", hurt:"ouch"};
+  const AUTO = {jump:"boing", clap:"clap", fall:"boom", kick:"whoosh", punch:"knock", phone:"ring", drum:"roll", victory:"tada", spin:"whoosh", bat:"knock", fly:"whoosh", knock:"knock", throw:"whoosh", photo:"pop", cycle:"ding", drive:"horn", push:"whoosh", thumbs:"ding", roar:"roar", firebreath:"fire", magic:"magic", bless:"magic", swordfight:"whoosh", arrow:"whoosh", attack:"whoosh", vanish:"magic", hurt:"ouch", transform:"magic"};
   let ownMusic = {};
   // चलाने से पहले हर ज़रूरी साउंड बनाकर रखता है
   async function prepare(T, set){
@@ -316,11 +340,12 @@ const AudioEngine = (() => {
       const p = place[place.length - 1]; if (p && p[2] === b.place) p[1] = b.t0 + b.dur - p[0]; else place.push([b.t0, b.dur, b.place]);
       if (b.card) continue;
       if (b.item.sfx) P.sfx.push([b.t0 + .05, await sound(b.item.sfx), 0]);
-      if (set.autosfx && !b.item.sfx && {fireworks:"boom", boom:"boom"}[b.item.fx]) P.sfx.push([b.t0 + .05, await sound("boom"), 0]);
+      if (set.autosfx && !b.item.sfx && {fireworks:"boom", boom:"boom", blaze:"fire", quake:"boom", flood:"whoosh"}[b.item.fx]) P.sfx.push([b.t0 + .05, await sound({blaze:"fire", flood:"whoosh"}[b.item.fx] || "boom"), 0]);
       const seen = new Set(), pan = x => Math.max(-1, Math.min(1, x / T.W * 2 - 1));
       for (const k in b.segs) for (const s of b.segs[k]){
         const id = set.autosfx && !(b.item.sfx && k === b.who) && AUTO[s.a]; if (id && !seen.has(id + s.t)){ seen.add(id + s.t); P.sfx.push([b.t0 + s.t + (s.a === "fall" ? .5 : .05), await sound(id), pan(s.from)]); }
         // कदम: जितनी दूर चला उतने कदम, और रफ़्तार चाल से मिलती हुई
+        if (step && s.tread && !b.mount[k] && !["cycle", "drive"].includes(s.a)) for (let q = .15; q < s.len; q += s.a === "run" ? .2 : .36) P.steps.push([b.t0 + s.t + q, step, 0, 1]);
         if (step && !b.mount[k] && {walk:1, near:1, far:1, enter:1, exit:1, run:1, sneak:1, limp:1}[s.a]){ const far = Math.abs(s.to - s.from), n = Math.min(24, Math.floor(far / ((s.a === "run" ? 105 : 74) * b.size))); let q = 0; for (let i = 1; i <= n; i++){ while (q < s.len && Story.glide(q, s.len) < i / (n + 1)) q += .02; const x = s.from + (s.to - s.from) * i / (n + 1); if (x > -60 && x < T.W + 60) P.steps.push([b.t0 + s.t + q, step, pan(x), s.a === "sneak" ? .35 : 1]); } }
       }
       if (set.autosfx && ["rain", "storm"].includes(b.place.weather)) P.rain.push([b.t0, b.dur, await sound("rain")]);
@@ -403,6 +428,9 @@ const AudioEngine = (() => {
   function preview(buffer){ const a = context(); stop(); const n = a.createBufferSource(); n.buffer = buffer; n.connect(a.destination); n.start(); live.push(n); }
   // हटाई गई पुरानी आवाज़ों की फ़ाइलें ब्राउज़र में पड़ी हों तो जगह खाली कर दो
   const tidy = async () => { for (const k of [...await Assets.keys("voices/"), ...await Assets.keys("https://huggingface.co/rhasspy/"), ...await Assets.keys("clip:hi_IN")]) if (k !== PHON.key) await Assets.del(k); };
-  const api = {VOICES, MASKS, SOUNDS, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  // मॉडल इस ब्राउज़र में आ चुका है या नहीं; बिना पूछे डाउनलोड शुरू नहीं करते
+  const have = async voice => { for (const f of [WASM, PHON, ...voiceFiles(voice)]) if (!await Assets.get(f.key)) return false; return true; };
+  const waveOf = c => { const x = c.buffer.getChannelData(0), n = x.length, r = c.buffer.sampleRate, v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => [...t].forEach((q, i) => v.setUint8(o + i, q.charCodeAt(0))); str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, r, true); v.setUint32(28, r * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true); return new Blob([v], {type:"audio/wav"}); };
+  const api = {have, waveOf, bitsOf, VOICES, MASKS, SOUNDS, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
   return api;
 })();

@@ -46,6 +46,7 @@ const Story = (() => {
     ["fold",   "हाथ बाँधो",   /हाथ\s*(?:बाँध|बांध)|arms? cross/i],
     ["tease",  "चिढ़ाओ",      /चिढ़ा|जीभ|tease/i],
     ["hide",   "छुप जाओ",    /छुप|छिप|hide/i],
+    ["transform","रूप बदलो",  /रूप\s*बदल|transform/i],
     ["dig",    "खुदाई करो",   /खोद|खुदाई|फावड़|dig/i],
     ["push",   "धक्का दो",    /धक्क|धकेल|push/i],
     ["pull",   "खींचो",      /खींच|pull/i],
@@ -107,6 +108,10 @@ const Story = (() => {
     ["walk",   "चलो",       /चल|टहल|टेक|walk/i],
   ];
   const SCENES = [
+    ["mall","मॉल", /मॉल|mall/i], ["cinema","सिनेमा हॉल", /सिनेमा|पिक्चर हॉल|थिएटर हॉल|cinema/i], ["metro","मेट्रो स्टेशन", /मेट्रो|metro/i], ["playground","खेल का मैदान", /खेल\s*(?:का|के)\s*मैदान|झूले वाला पार्क|playground/i], ["aangan","घर का आँगन", /आँगन|आंगन|हवेली का|courtyard/i], ["ghat","गंगा घाट", /घाट|गंगा किनारे|ghat/i], ["pool","स्विमिंग पूल", /स्विमिंग|swimming/i],
+    ["cafe","कॉफ़ी की दुकान", /कॉफ़ी|कॉफी|कैफ़े|कैफे|cafe|coffee/i], ["kirana","किराने की दुकान", /किरान|परचून|राशन|grocery/i], ["chemist","दवा की दुकान", /दवा\s*की|मेडिकल|chemist|pharmacy/i], ["salon","सैलून", /सैलून|नाई|पार्लर|salon|barber/i], ["petrol","पेट्रोल पंप", /पेट्रोल|petrol/i], ["bridge","पुल", /(?:^|\s)पुल(?:\s|$)|bridge/i], ["waterfall","झरना", /झरन|waterfall/i], ["volcano","ज्वालामुखी", /ज्वालामुखी|volcano/i], ["undersea","पानी के नीचे", /पानी\s*के\s*(?:नीचे|अंदर)|समुद्र\s*के\s*(?:नीचे|अंदर)|समुद्र तल|undersea|underwater/i],
+    ["factory","कारख़ाना", /कारख़ान|कारखान|फ़ैक्ट्री|फैक्ट्री|फ़ैक्टरी|factory/i], ["site","बनती हुई इमारत", /बनती हुई|निर्माण|construction/i], ["lab","प्रयोगशाला", /प्रयोगशाल|लैब|\blab/i], ["zoo","चिड़ियाघर", /चिड़ियाघर|चिड़ियाघर|\bzoo/i], ["museum","अजायबघर", /अजायबघर|संग्रहालय|म्यूज़ियम|museum/i], ["highway","हाईवे", /हाईवे|राजमार्ग|highway/i], ["lake","झील", /झील|lake/i], ["balcony","बालकनी", /बालकनी|छज्ज|balcony/i], ["bathroom","बाथरूम", /बाथरूम|नहाने|शौचालय|bathroom|toilet/i], ["stairs","घर की सीढ़ी", /सीढ़|सीढ|stair/i],
+    ["carin","गाड़ी के अंदर", /(?:गाड़ी|कार)\s*(?:के|में)|inside (?:the )?car/i], ["busin","बस के अंदर", /बस\s*(?:के|में)|inside (?:the )?bus/i], ["trainin","ट्रेन के अंदर", /(?:ट्रेन|रेल)\s*(?:के|में)|डिब्ब|inside (?:the )?train/i],
     ["bedroom","सोने का कमरा", /सोने\s*का|बेडरूम|बिस्तर|bedroom/i],
     ["thana","थाना",    /थान[ाे]|पुलिस\s*(?:स्टेशन|चौकी)|police/i],
     ["airport","हवाई अड्डा", /हवाई|एयरपोर्ट|airport/i],
@@ -151,33 +156,43 @@ const Story = (() => {
   const LINE = {
     mood: ["भाव", [["happy","खुश"],["sad","उदास"],["angry","गुस्सा"],["surprise","हैरान"],["scared","डरा हुआ"],["shy","शरमाया"],["love","प्यार"],["sleep","नींद"],["wink","आँख मारना"],["laugh","हँसता हुआ"],["cry","रोता हुआ"]]],
     tone: ["लहजा", [["shout","चिल्लाकर"],["whisper","फुसफुसाकर"],["slow","धीरे धीरे"],["fast","जल्दी जल्दी"],["soft","प्यार से"],["angry","गुस्से से"],["cry","रोते हुए"],["laugh","हँसते हुए"],["scared","डरते हुए"],["proud","अकड़कर"]]],
-    cam:  ["कैमरा", [["in","पास"],["face","चेहरे पर"],["out","धीरे धीरे पास"],["pan","एक तरफ़ से दूसरी"],["shake","हिलता हुआ"],["tilt","तिरछा"],["still","स्थिर"],["two","दोनों साथ"],["over","कंधे के ऊपर से"],["follow","साथ चलता"]]],
+    cam:  ["कैमरा", [["in","पास"],["face","चेहरे पर"],["out","धीरे धीरे पास"],["pan","एक तरफ़ से दूसरी"],["shake","हिलता हुआ"],["tilt","तिरछा"],["still","स्थिर"],["two","दोनों साथ"],["over","कंधे के ऊपर से"],["follow","साथ चलता"],["track","लंबी सड़क"]]],
     mark: ["निशान", [["q","सवाल"],["ex","चौंकना"],["idea","आइडिया"],["heart","दिल"],["note","संगीत"],["zzz","खर्राटे"],["anger","गुस्से का"],["sweat","पसीना"]]],
-    fx:   ["असर", [["confetti","कंफ़ेटी"],["fireworks","आतिशबाज़ी"],["hearts","दिलों की बारिश"],["boom","धमाका"],["speed","रफ़्तार की लकीरें"],["flash","फ़्लैश"],["sparkle","जादुई चमक"],["smoke","धुआँ"]]],
+    fx:   ["असर", [["confetti","कंफ़ेटी"],["fireworks","आतिशबाज़ी"],["hearts","दिलों की बारिश"],["boom","धमाका"],["speed","रफ़्तार की लकीरें"],["flash","फ़्लैश"],["sparkle","जादुई चमक"],["smoke","धुआँ"],["blaze","आग लगना"],["quake","भूकंप"],["flood","बाढ़"]]],
     sfx:  ["साउंड", [["ding","घंटी"],["clap","तालियाँ"],["boing","उछाल"],["boom","धमाका"],["horn","हॉर्न"],["whistle","सीटी"],["roll","ड्रम रोल"],["pop","पॉप"],["knock","दस्तक"],["bird","चिड़िया"],["ring","फ़ोन की घंटी"],["thunder","बिजली"],["fail","हार की धुन"],["tada","जीत की धुन"],["whoosh","सर्र"],["heart","धड़कन"],["roar","दहाड़"],["magic","जादू"],["fire","आग"]]],
     pause:["रुको", "num", 0, 5], rate:["रफ़्तार", "num", .5, 2], vol:["ज़ोर", "num", 0, 2],
     slow: ["धीमी चाल", [["1","हाँ"]]],
     mount:["सवारी", [["horse","घोड़ा"],["elephant","हाथी"],["lion","शेर"],["camel","ऊँट"],["cow","गाय"],["dragon","ड्रैगन"],["off","उतर जाओ"]]],
     also: ["साथ", {read:v => pairs(v, t => { const a = find(ACTIONS, t); return a && a[0]; }).map(([who, action]) => ({who, action})), write:l => l.map(a => `${a.who} ${label(ACTIONS, a.action)}`).join(", ")}],
+    become:["बन जाओ", {read:v => v.slice(0, 20), write:v => v}],
     mute: ["बंद", [["1","हाँ"]]],
   };
   const PLACE = {
     weather:["मौसम", [["rain","बारिश"],["storm","तूफ़ान"],["snow","बर्फ़"],["leaves","पत्ते"],["fog","कोहरा"],["petals","फूल"]]],
     light:  ["रोशनी", [["morning","सुबह"],["noon","दोपहर"],["evening","शाम"],["night","रात"],["dark","अँधेरा"]]],
-    trans:  ["बदलाव", [["fade","धीरे से"],["iris","गोल घेरा"],["slide","पर्दा"],["white","सफ़ेद चमक"]]],
+    trans:  ["बदलाव", [["fade","धीरे से"],["iris","गोल घेरा"],["slide","पर्दा"],["white","सफ़ेद चमक"],["room","बगल के कमरे में"]]],
     look:   ["ढंग", [["rich","अमीर"],["rural","गाँव जैसा"],["old","पुराना"]]],
     decor:  ["सजावट", [["diwali","दिवाली"],["holi","होली"],["wedding","शादी"],["birthday","जन्मदिन"],["freedom","आज़ादी का दिन"],["xmas","क्रिसमस"]]],
     crowd:  ["भीड़", "num", 0, 20],
     music:  ["म्यूज़िक", [["happy","खुशनुमा"],["calm","शांत"],["funny","मज़ेदार"],["thrill","रोमांच"],["sad","उदास"],["scary","डरावना"],["none","बंद"]]],
     card:   ["कार्ड", {read:v => v.slice(0, 60), write:v => v}],
     memory: ["याद", [["1","हाँ"]]],
+    season: ["ऋतु", [["summer","गर्मी"],["spring","बसंत"],["autumn","पतझड़"],["winter","सर्दी"]]],
+    hue:    ["रंग", [["warm","गर्म"],["cold","ठंडा"],["retro","पुरानी यादें"],["dream","सपना"],["dark","रहस्य"],["candy","चटक"]]],
+    art:    ["चित्र", [["water","पानी वाले रंग"],["paper","कागज़ की कटिंग"],["comic","कॉमिक"]]],
+    sky:    ["आसमान", [["rainbow","इंद्रधनुष"],["kites","पतंगें"],["meteor","टूटते तारे"],["aurora","रंगीन रोशनी"],["balloons","हवाई गुब्बारे"]]],
+    city:   ["शहर", [["banaras","बनारस"],["jaipur","जयपुर"],["mumbai","मुंबई"],["rishikesh","ऋषिकेश"],["delhi","दिल्ली"],["agra","आगरा"],["kolkata","कोलकाता"],["amritsar","अमृतसर"]]],
+    till:   ["समय बीते", [["morning","सुबह"],["noon","दोपहर"],["evening","शाम"],["night","रात"],["dark","अँधेरा"]]],
+    pet:    ["पालतू", [["dog","कुत्ता"],["cat","बिल्ली"],["cow","गाय"],["goat","बकरी"],["hen","मुर्गी"],["monkey","बंदर"],["peacock","मोर"],["horse","घोड़ा"],["rabbit","खरगोश"]]],
+    sign:   ["बोर्ड", {read:v => v.slice(0, 24), write:v => v}],
+    state:  ["हालत", {read:v => Object.fromEntries(pairs(v, t => (STATES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(STATES, w)}`).join(", ")}],
     split:  ["दूसरी तरफ़", {read:v => (find(SCENES, v) || [""])[0], write:v => label(SCENES, v)}],
     props:  ["सामान", {read:v => v.split(/[,،]/).map(x => { const m = x.trim().match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/), p = ScenesEngine.PROP_LIST.find(q => nfc(q[1]) === (m ? m[1] : x).trim()); return p && {k:p[0], x:m ? pct(m[2]) : 50, d:m && m[3] ? depth(m[3]) : 0}; }).filter(Boolean), write:l => l.map(p => `${ScenesEngine.PROP_LIST.find(q => q[0] === p.k)[1]} ${p.x}${p.d ? " " + p.d : ""}`).join(", ")}],
     pos:    ["खड़े", {read:v => Object.fromEntries(v.split(/[,،]/).map(x => x.trim().match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/)).filter(Boolean).map(m => [m[1], {x:pct(m[2]), d:m[3] ? depth(m[3]) : 0}])), write:o => Object.entries(o).map(([k, p]) => `${k} ${p.x}${p.d ? " " + p.d : ""}`).join(", ")}],
     wear:   ["कपड़े", {read:v => Object.fromEntries(pairs(v, t => (CharacterEngine.OPTIONS.outfit.find(o => nfc(o[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(CharacterEngine.OPTIONS.outfit, w)}`).join(", ")}],
     age:    ["उम्र", {read:v => Object.fromEntries(pairs(v, t => (AGES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(AGES, w)}`).join(", ")}],
   };
-  const AGES = [["kid","बच्चा"],["young","जवान"],["aged","बूढ़ा"]], pct = n => Math.max(0, Math.min(100, +n)), depth = n => Math.max(-10, Math.min(10, +n));
+  const AGES = [["kid","बच्चा"],["young","जवान"],["aged","बूढ़ा"]], STATES = [["wet","भीगा"],["dust","धूल में सना"],["hurt","चोटिल"]], pct = n => Math.max(0, Math.min(100, +n)), depth = n => Math.max(-10, Math.min(10, +n));
   // "राजू ताली बजाओ, मीना कूदो": नाम एक से ज़्यादा शब्द का भी हो सकता है, इसलिए सबसे छोटा नाम जिसके बाद का हिस्सा समझ आ जाए
   const pairs = (v, f) => v.split(/[,،]/).map(x => { const w = x.trim().split(/\s+/); for (let i = 1; i < w.length; i++){ const r = f(w.slice(i).join(" ")); if (r) return [w.slice(0, i).join(" "), r]; } return null; }).filter(Boolean);
   const isList = d => Array.isArray(d[1]), codec = d => d[1] !== "num" && !isList(d);
@@ -205,7 +220,7 @@ const Story = (() => {
     trans: [["fade", /धीरे|फ़ेड|फेड|fade/i], ["iris", /गोल/i], ["slide", /पर्द|slide/i], ["white", /सफ़ेद|सफेद|white/i]],
   };
   for (const k in MEAN) for (const x of MEAN[k]) x[1] = new RegExp(nfc(x[1].source), "i");
-  const KEYS = Object.fromEntries(Object.entries({mood:"भाव मूड इमोशन भावना चेहरा mood emotion", tone:"लहजा आवाज़ आवाज स्वर टोन अंदाज़ अंदाज tone voice", cam:"कैमरा शॉट camera", mark:"निशान", fx:"असर इफ़ेक्ट इफेक्ट effect", sfx:"साउंड ध्वनि साउंड_इफ़ेक्ट sound sfx", pause:"रुको विराम ठहराव pause", mute:"बंद", rate:"रफ़्तार रफ्तार गति speed", vol:"ज़ोर वॉल्यूम volume", light:"रोशनी समय वक़्त वक्त पहर टाइम प्रकाश time light", weather:"मौसम weather", trans:"बदलाव ट्रांज़िशन transition", slow:"धीमी_चाल धीमा स्लो slow", mount:"सवारी ride", also:"साथ", look:"ढंग", decor:"सजावट decoration", crowd:"भीड़ crowd", music:"म्यूज़िक संगीत music", card:"कार्ड card", memory:"याद फ़्लैशबैक flashback", split:"दूसरी_तरफ़ split", props:"सामान props", pos:"खड़े", wear:"कपड़े", age:"उम्र", action:"एक्शन ऐक्शन action", scene:"जगह स्थान लोकेशन सीन place location"}).flatMap(([k, v]) => v.split(" ").map(w => [nfc(w).toLowerCase().replace("_", " "), k])));
+  const KEYS = Object.fromEntries(Object.entries({mood:"भाव मूड इमोशन भावना चेहरा mood emotion", tone:"लहजा आवाज़ आवाज स्वर टोन अंदाज़ अंदाज tone voice", cam:"कैमरा शॉट camera", mark:"निशान", fx:"असर इफ़ेक्ट इफेक्ट effect", sfx:"साउंड ध्वनि साउंड_इफ़ेक्ट sound sfx", pause:"रुको विराम ठहराव pause", mute:"बंद", rate:"रफ़्तार रफ्तार गति speed", vol:"ज़ोर वॉल्यूम volume", light:"रोशनी समय वक़्त वक्त पहर टाइम प्रकाश time light", weather:"मौसम weather", trans:"बदलाव ट्रांज़िशन transition", slow:"धीमी_चाल धीमा स्लो slow", mount:"सवारी ride", also:"साथ", look:"ढंग", decor:"सजावट decoration", crowd:"भीड़ crowd", music:"म्यूज़िक संगीत music", card:"कार्ड card", memory:"याद फ़्लैशबैक flashback", split:"दूसरी_तरफ़ split", props:"सामान props", pos:"खड़े", wear:"कपड़े", age:"उम्र", season:"ऋतु", hue:"रंग color", art:"चित्र style", sky:"आसमान sky", city:"शहर city", till:"समय_बीते", pet:"पालतू pet", sign:"बोर्ड sign", state:"हालत", become:"बन_जाओ become", action:"एक्शन ऐक्शन action", scene:"जगह स्थान लोकेशन सीन place location"}).flatMap(([k, v]) => v.split(" ").map(w => [nfc(w).toLowerCase().replace("_", " "), k])));
   const mean = (k, text) => { const l = MEAN[k] && MEAN[k].find(x => x[1].test(nfc(text))); return l ? l[0] : ""; };
   // जो शब्द ऐप नहीं समझा और उपयोगकर्ता ने एक बार बता दिया, वो हमेशा के लिए याद
   let taught = {}; try { taught = JSON.parse(localStorage.getItem("stickman-words")) || {}; } catch {}
@@ -279,6 +294,7 @@ const Story = (() => {
       const sc = l0.match(/^\[?\s*(?:सीन|दृश्य|जगह|स्थान|लोकेशन|scene|location)\s*(?:\d+|[०-९]+)?\s*[:：-]\s*(.+?)\]?$/i);
       if (sc){
         // "सीन: घर, दोपहर" में जगह भी है और समय भी। सिर्फ़ "सीन: दोपहर" हो तो जगह वही रहती है जो पहले थी
+        const own = api.own?.(sc[1].replace(/[\[\]]/g, " ").trim()); if (own){ items.push({type:"scene", ...own, ...place}); continue; }
         const text = sc[1].replace(/[\[\]]/g, " ").trim(), t = known(text), last = items.filter(i => i.type === "scene").pop(); if (t && t[0] !== "scene" && !place[t[0]]) place[t[0]] = t[1];
         const f = t && t[0] === "scene" ? [t[1]] : find(SCENES, text) || (/वही|same/i.test(text) && last ? [last.scene] : null);
         for (const k of ["light", "weather"]) if (!place[k] && !(f && f[0] === "night" && k === "light")){ const v = mean(k, text); if (v) place[k] = v; }
@@ -326,7 +342,7 @@ const Story = (() => {
   }
   function stringify(items){
     return items.map(it => {
-      if (it.type === "scene") return "सीन: " + (it.unknown || label(SCENES, it.scene)) + putExtras(it, PLACE);
+      if (it.type === "scene") return "सीन: " + (it.mine && api.own?.(it.mine) ? it.mine : it.unknown || label(SCENES, it.scene)) + putExtras(it, PLACE);
       if (it.type === "cast") return "किरदार: " + it.names.join(", ");
       const act = it.action === "none" ? "कोई एक्शन नहीं" : it.action ? label(ACTIONS, it.action) : it.unknown;
       return (it.who ? it.who + ": " : "") + it.say + (act ? ` [${act}${(it.then || []).map(a => ", फिर " + label(ACTIONS, a)).join("")}]` : "") + putExtras(it, LINE);
@@ -354,7 +370,7 @@ const Story = (() => {
   function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0, tail = .5}){
     const all = names(items), u = Math.min(W / 1280, 1), lo = 90, hi = W - 90, off = 160;
     const start = items.findIndex(b => b.type === "scene"), always = start > 0 ? names(items.slice(0, start).filter(b => b.type === "cast")) : [];
-    let t = intro, place = {scene:"plain"}, fresh = true, who = [], st = {}, size = 1, home, s0 = intro; const beats = [];
+    let t = intro, place = {scene:"plain"}, fresh = true, who = [], st = {}, size = 1, home, s0 = intro, scr = 0; const beats = [];
     const enter = from => {
       let to = items.findIndex((b, i) => i > from && b.type === "scene"); if (to < 0) to = items.length;
       const here = items.slice(from < 0 ? 0 : from, to), pos = from >= 0 && items[from].pos || {}; who = [...new Set([...names(here), ...always])];
@@ -362,7 +378,7 @@ const Story = (() => {
       size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); home = i => pos[who[i]] ? pos[who[i]].x / 100 * W : W / 2 + (i - (n - 1) / 2) * gap; st = {};
       who.forEach((k, i) => {
         const first = here.find(b => b.type === "line" && b.who === k && !b.mute), right = home(i) >= W / 2 && n > 1;
-        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:""};
+        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:"", form:"", mess:""};
       });
     };
     const nearest = k => who.filter(o => o !== k && st[o].x > 0 && st[o].x < W).sort((p, q) => Math.abs(st[p].x - st[k].x) - Math.abs(st[q].x - st[k].x))[0];
@@ -382,31 +398,35 @@ const Story = (() => {
     if (start !== 0) enter(-1);
     items.forEach((b, index) => {
       if (b.type === "scene"){
-        place = b; fresh = true; s0 = t; enter(index);
-        if (b.card){ const at = Object.fromEntries(who.map(k => [k, st[k].x])), no = Object.fromEntries(who.map(k => [k, false])); beats.push({index, card:b.card, who:"", say:"", action:"", item:{type:"line", who:"", say:"", action:""}, place, first:true, size, clip:null, t0:t, dur:2.2, talk:0, act:0, from:at, to:at, sit0:no, sit1:no, segs:{}, dep:{}, mount:{}, held:{}, s0:t}); t += 2.2; s0 = t; }
+        place = b; fresh = true; s0 = t; scr = 0; enter(index);
+        if (b.card){ const at = Object.fromEntries(who.map(k => [k, st[k].x])), no = Object.fromEntries(who.map(k => [k, false])); beats.push({index, card:b.card, who:"", say:"", action:"", item:{type:"line", who:"", say:"", action:""}, place, first:true, size, clip:null, t0:t, dur:2.2, talk:0, act:0, from:at, to:at, sit0:no, sit1:no, segs:{}, dep:{}, mount:{}, held:{}, form:{}, mess:{}, s0:t}); t += 2.2; s0 = t; }
       }
       if (b.type !== "line" || !(b.who || b.say) || b.mute) return;
       const clip = b.say && clipOf ? clipOf(b) : null, slow = b.slow ? SLOW : 1;
       const talk = !b.say ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1) * (TONE[b.tone]?.rate || 1)));
-      const from = {}, sit0 = {}, act0 = b.who ? b.action : "", segs = {}, dep = {}, mount = {}, held = {}; let end = 0, give = null, act = 0;
+      const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}; let end = 0, give = null, act = 0;
       if (b.who && b.mount) st[b.who].mount = b.mount === "off" ? "" : b.mount;
-      who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; held[k] = st[k].held; });
+      who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; form[k] = st[k].form; mess[k] = st[k].mess; held[k] = st[k].held; });
       const run = (k, l, t0) => { let at = t0; segs[k] = l.map((a, n) => {
         const x = st[k].x, near = go(k, a), dist = Math.abs(st[k].x - x), len = (MOVES[a] ? Math.max(.6, dist / (st[k].mount ? 360 : MOVES[a])) : n < l.length - 1 ? 1.5 : 2) * slow, s = {a, t:at, len, from:x, to:st[k].x, near}; at += len;
         if (a === "hug") at += 1;
         if (a === "give" && near){ give = {from:k, to:near, t:s.t + .7 * slow, kind:""}; }
         // मार पड़ने पर सामने वाला पीछे हटता है
-        if (HIT[a] && near && !segs[near] && !(b.also || []).some(o => o.who === near) && Math.abs(st[near].x - st[k].x) < (a === "arrow" ? W : 430 * size)){ const d = Math.sign(st[near].x - st[k].x) || 1, f = st[near].x, to = Math.max(lo, Math.min(hi, f + d * 80 * size)); segs[near] = [{a:HIT[a], t:s.t + (a === "arrow" ? .9 : .45) * slow, len:.5 * slow, from:f, to, push:true, auto:true}]; st[near].x = to; if (HIT[a] === "fall") st[near].sit = false; }
+        if (HIT[a] && near && !segs[near] && !(b.also || []).some(o => o.who === near) && Math.abs(st[near].x - st[k].x) < (a === "arrow" ? W : 430 * size)){ const d = Math.sign(st[near].x - st[k].x) || 1, f = st[near].x, to = Math.max(lo, Math.min(hi, f + d * 80 * size)); segs[near] = [{a:HIT[a], t:s.t + (a === "arrow" ? .9 : .45) * slow, len:.5 * slow, from:f, to, push:true, auto:true}]; st[near].x = to; st[near].mess = "dust"; if (HIT[a] === "fall") st[near].sit = false; }
         return s; }); return at - t0; };
-      if (b.who && act0){ end = run(b.who, [act0, ...(b.then || [])], 0); act = segs[b.who][0].len; }
+      if (track){ const v = MOVES[act0] * (mount[b.who] ? 1.3 : 1), len = Math.max(2.4, talk + .2) * slow; segs[b.who] = [{a:act0, t:0, len, from:st[b.who].x, to:st[b.who].x, tread:v}]; end = len; act = len; }
+      else if (b.who && act0){ end = run(b.who, [act0, ...(b.then || [])], 0); act = segs[b.who][0].len; }
       for (const o of b.also || []) if (st[o.who] && o.who !== b.who) end = Math.max(end, run(o.who, [o.action], .15));
       const dur = Math.max(talk + LEAD, end) + .45 + (b.pause || 0), to = {}, sit1 = {};
       who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; });
-      const bt = {index, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1, segs, dep, mount, held, give, slow, s0};
+      const bt = {index, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1, segs, dep, mount, held, form, mess, give, slow, s0, scr0:scr, track, morph:b.become && b.who ? {k:b.who, to:/^(?:खुद|असली|वापस|पहले जैसा)/.test(b.become) ? "" : b.become, t:.9 * slow} : null};
+      if (track) scr += segs[b.who][0].tread * segs[b.who][0].len / slow; if (bt.morph) st[b.who].form = bt.morph.to;
       beats.push(bt); if (give){ const c = cast(give.from, all.indexOf(give.from)); give.kind = st[give.from].held && st[give.from].held !== "none" ? st[give.from].held : !st[give.from].held && c.held !== "none" && c.beast === "none" ? c.held : "gift"; if (give.kind !== "gift") st[give.from].held = "none"; st[give.to].held = give.kind; }
       t += dur; fresh = false; for (const k in segs) if (segs[k].some(s => s.a === "vanish")) st[k].x = -off;
     });
+    for (let i = beats.length - 1, e = t, p = null; i >= 0; i--){ if (beats[i].place !== p){ p = beats[i].place; e = beats[i].t0 + beats[i].dur; } beats[i].s1 = e; }
     return {beats, names:all, cast:all.map((k, i) => cast(k, i)), intro, end:t, total:beats.length ? t + tail + outro : 0, W, H};
   }
-  return {relearn, tie, placeOf, AGES, xAt, segAt, glide, codec, heal, TONE, MEAN, mean, teach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
+  const api = {STATES, relearn, tie, placeOf, AGES, xAt, segAt, glide, codec, heal, TONE, MEAN, mean, teach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
+  return api;
 })();

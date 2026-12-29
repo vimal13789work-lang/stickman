@@ -28,7 +28,7 @@
   <nav class="rail" id="rail" aria-label="हिस्से"></nav>
   <aside class="side" id="side">
     <div class="tab" id="tab-story">
-      <div class="head"><h2>कहानी</h2><div class="seg mode" role="group" aria-label="ऑटोमेटिक या मैनुअल"><button id="m-auto" aria-pressed="true">ऑटोमेटिक</button><button id="m-hand" aria-pressed="false">मैनुअल</button></div><div class="seg" role="group" aria-label="लिखने का तरीका"><button id="m-rows" aria-pressed="true">लाइनें</button><button id="m-text" aria-pressed="false">टेक्स्ट</button></div><button class="ic" id="startnew" title="नई कहानी" aria-label="नई कहानी"></button></div>
+      <div class="head"><h2>कहानी</h2><div class="seg mode" role="group" aria-label="ऑटोमेटिक या मैनुअल"><button id="m-auto" aria-pressed="true">ऑटोमेटिक</button><button id="m-hand" aria-pressed="false">मैनुअल</button></div><button class="ic" id="rethink" title="फिर से सोचो" aria-label="फिर से सोचो"></button><button class="ic" id="aithink" title="AI से एक्शन और भाव चुनवाओ" aria-label="AI से एक्शन और भाव चुनवाओ"></button><button class="ic" id="dictate" title="बोलकर लिखो" aria-label="बोलकर लिखो"></button><div class="seg" role="group" aria-label="लिखने का तरीका"><button id="m-rows" aria-pressed="true">लाइनें</button><button id="m-text" aria-pressed="false">टेक्स्ट</button></div><button class="ic" id="startnew" title="नई कहानी" aria-label="नई कहानी"></button></div>
       <div class="starts"><button id="b-prompt"></button><button id="b-paste"></button><button id="b-ready"></button><button id="b-audio"></button></div>
       <div id="rowsbox">
         <p class="hint">किरदार को खींचकर लाइन पर छोड़ो, या दबाकर उसकी नई लाइन जोड़ो।</p>
@@ -44,7 +44,7 @@
       <p id="stats" class="hint"></p>
     </div>
     <div class="tab" id="tab-cast" hidden>
-      <div class="head"><h2>किरदार</h2><div class="chips"><button id="gallery">तैयार किरदार</button><button class="main" id="newchar">नया किरदार</button></div></div>
+      <div class="head"><h2>किरदार</h2><div class="chips"><button id="gallery">तैयार किरदार</button><button id="family">परिवार बनाओ</button><button class="main" id="newchar">नया किरदार</button></div></div>
       <input type="text" id="find" placeholder="नाम से खोजो" aria-label="किरदार खोजो">
       <ul id="cards"></ul>
     </div>
@@ -79,6 +79,7 @@
 <script src="js/assets.js"></script>
 <script src="js/story.js"></script>
 <script src="js/creatures.js"></script>
+<script src="js/wardrobe.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/listen.js"></script>
@@ -96,6 +97,7 @@
 <script src="js/app.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/studio.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

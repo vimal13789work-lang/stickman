@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, v:6};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
@@ -15,7 +15,8 @@ if (!(old.v >= 5)){ set.autocam = "auto"; set.fps = "30"; } set.v = 6; // कै
 /* ---------- हालत ---------- */
 // flat = वही कहानी, पर जो खुद नहीं चुना वो ऑटोमेटिक भरा हुआ; eff = सेटिंग, जिसमें "auto" की जगह असली मान
 let flat = [], eff = {...set};
-const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : "")); eff = Auto.settings(set, items); Story.tie(flat); };
+const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : ""), {seed:storyNow()?.mix || 0, brain:storyNow()?.brain}); eff = Auto.settings(set, items); Story.tie(flat); dressAll(); };
+const dressAll = () => Object.assign(Wardrobe.style, {build:set.body, eyes:set.eyes, hands:set.hands, brows:set.brows, stroke:set.ink, shade:set.shade});
 let items, active = -1, T, P = null, now = 0, stopAt = null, mode = "idle"; // idle | voice | play | rec | ending
 let run = null, rec = null, url = null, job = 0, mic = null;
 let stories = load("stickman-stories", null), sid;
@@ -89,6 +90,7 @@ function build(quiet){
   const json = JSON.stringify(items); remember(json);
   const s = stories.find(x => x.id === sid); if (s && JSON.stringify(s.items) !== json){ s.items = copy(items); s.at = Date.now(); delete s.seed; saveStories(); }
   lanes(); warn(); ui(); stats();
+  if (!quiet) warmSoon();
   if (!quiet && mode === "idle") say(T.total ? "" : "पहली लाइन लिखो या कोई किरदार चुनो।");
   draw();
 }
@@ -120,10 +122,10 @@ async function voices(only){
   const todo = pending().filter(b => !only || (only instanceof Set ? only.has(b) : b === only)), me = ++job; mode = "voice"; ui();
   try {
     if (todo.length){ await AudioEngine.restore(todo.map(voiceOf)); if (me !== job) return false; }
-    if (todo.some(b => !AudioEngine.clip(voiceOf(b)))) await AudioEngine.fetchFiles(todo.map(voiceOf), t => me === job && say(t));
+    if (todo.some(b => !AudioEngine.clip(voiceOf(b)))) await AudioEngine.fetchFiles(todo.map(voiceOf).filter(s => !AudioEngine.clip(s)), t => me === job && say(t));
     if (me !== job) return false;
     for (let i = 0; i < todo.length; i++){
-      say(`आवाज़ बन रही है: ${i + 1} / ${todo.length}`);
+      if (clipOf(todo[i])) continue; const ready = spoken().filter(clipOf).length; say(`आवाज़ बन रही है: ${i + 1} / ${todo.length}${ready ? `, ${ready} पहले से सेव हैं` : ""}`);
       await AudioEngine.make(voiceOf(todo[i]), t => me === job && say(t));
       if (me !== job) return false;
     }
@@ -206,6 +208,7 @@ async function draftMovie(){
   for (const v of await Videos.all()) if (v.draft) await Videos.del(v); const was = [set.quality, set.fps]; set.quality = ".5"; set.fps = "15"; build(true); try { return await makeMovie(null, true); } finally { [set.quality, set.fps] = was; build(true); }
 }
 async function makeMovie(auto, draft){
+  if (!auto && !draft && mode === "idle" && brainNeeded()){ mode = "voice"; ui(); say("AI कहानी पढ़कर एक्शन चुन रहा है…"); const c = new AbortController(), t = setTimeout(() => c.abort(), 45000); try { await think(c.signal); } catch (e){ console.warn(e); } clearTimeout(t); if (mode !== "voice") return null; mode = "idle"; refresh(); }
   const quiet = !!auto, v = draft ? Videos.make({story:sid, draft:true}) : auto ? auto.rec : await Videos.forStory(sid) || Videos.make({story:sid}); let steps = "", keys = [];
   if (mode !== "idle") return null;
   navigator.storage?.persist?.().catch(() => {}); Object.assign(v, {name:$("title").value + (draft ? " (ड्राफ़्ट)" : ""), items:copy(items), status:"making", frac:0, shape:set.shape}); Videos.live = v.id; await Videos.save(v);

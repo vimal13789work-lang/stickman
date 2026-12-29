@@ -30,13 +30,14 @@ const CharacterEngine = (() => {
     sad:{mood:"sad", rate:.88, stand:[[-.12, .1], [.12, .1], .1, .2]}, shy:{mood:"shy", rate:.95, stand:[[.35, .9], [.4, .95], .05, .16]}, coward:{mood:"scared", rate:1.1, stand:[[.6, 1.8], [.7, 1.8], .06, .06], shake:1}, nervous:{mood:"scared", rate:1.14, stand:[[.45, 1.2], [.5, 1.25], .03, .06], shake:.6},
     brave:{rate:1, stand:[[-.8, 1.5], [.8, -1.5], -.06, -.06]}, proud:{rate:.93, stand:[[-.8, 1.5], [.8, -1.5], -.12, -.14]}, clever:{mood:"wink", rate:1.02, stand:[[.5, 1.2], [.5, 2.1], .02, .04]}, naughty:{mood:"wink", rate:1.1, sway:.07}, kind:{mood:"happy", rate:.94, stand:[[.5, 1.5], [.5, 1.55], .04, .04]}, lazy:{mood:"sleep", rate:.82, stand:[[-.05, .1], [.1, .1], .14, .16]}, romantic:{mood:"love", rate:.92},
   };
+  Object.assign(OPTIONS, Wardrobe.OPTIONS); OPTIONS.hair.push(...Wardrobe.HAIR); OPTIONS.shoes.push(...Wardrobe.SHOES); OPTIONS.outfit.push(...Wardrobe.OUTFITS); OPTIONS.held.push(...Wardrobe.PROPS);
   const F0 = "kokoro-hf_alpha", F1 = "kokoro-hf_beta", M0 = "kokoro-hm_omega", R0 = "kokoro-hm_psi";
   // पुरानी (Piper वाली) आवाज़ें लाइसेंस की वजह से हटा दी गईं। सेव किरदारों में उनका नाम मिले, तो सबसे मिलती जुलती Kokoro आवाज़
   const voiceNow = (id, pitch = 1) => /^kokoro-/.test(id) ? id : /priyamvada/.test(id) ? (pitch < 1 ? F1 : F0) : /rohan/.test(id) ? R0 : M0;
   // तैयार आवाज़ें: एक ही बार में बोलने वाला, पिच और असर
   const VOICE_TYPES = [[{voice:M0, pitch:1}, "आदमी"], [{voice:R0, pitch:.86}, "भारी आवाज़ वाला आदमी"], [{voice:M0, pitch:1.18}, "पतली आवाज़ वाला आदमी"], [{voice:R0, pitch:.9}, "बूढ़ा आदमी"], [{voice:M0, pitch:1.09}, "जवान लड़का"], [{voice:F0, pitch:1}, "औरत"], [{voice:F1, pitch:.84}, "भारी आवाज़ वाली औरत"], [{voice:F1, pitch:.9}, "बूढ़ी औरत"], [{voice:F0, pitch:1.08}, "जवान लड़की"], [{voice:F0, pitch:1.16}, "छोटा लड़का"], [{voice:F0, pitch:1.26}, "छोटी लड़की"], [{voice:F0, pitch:1.38}, "बहुत छोटा बच्चा"],
     [{voice:R0, pitch:.72, vfx:"monster"}, "राक्षस"], [{voice:R0, pitch:.8, vfx:"echo"}, "भूत"], [{voice:F1, pitch:.8, vfx:"echo"}, "चुड़ैल"], [{voice:F0, pitch:1.32, vfx:"hall"}, "परी"], [{voice:M0, pitch:1, vfx:"robot"}, "रोबोट"], [{voice:R0, pitch:.95, vfx:"radio"}, "रेडियो वाला"], [{voice:R0, pitch:.82, vfx:"hall"}, "आकाशवाणी"]];
-  const BASE = {beast:"none", back:"none", aura:"none", arms:"two", legs:"normal", size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", trait:"none", photo:"", photoSize:1, color:"#1746d1", voice:M0, pitch:1};
+  const BASE = {...Wardrobe.BASE, beast:"none", back:"none", aura:"none", arms:"two", legs:"normal", size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", trait:"none", photo:"", photoSize:1, color:"#1746d1", voice:M0, pitch:1};
   const F = F0, M = M0, M2 = R0;
   const PRESETS = [
     {name:"राजू", color:"#1746d1", voice:M},
@@ -144,7 +145,7 @@ const CharacterEngine = (() => {
   const textColorHex = h => { let c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); while (c[0] * .3 + c[1] * .59 + c[2] * .11 > 118) c = c.map(x => x * .9); return "#" + c.map(x => Math.round(x).toString(16).padStart(2, "0")).join(""); };
   function taleOf(name){ const n = Story.nfc(name).trim(), exact = TALES.find(t => Story.nfc(t.name) === n); if (exact) return exact.look; const long = TALES.filter(t => t.x.test(n)).sort((a, b) => Story.nfc(b.name).length - Story.nfc(a.name).length), b = BEAST_LIST.find(x => x[1].test(n)); if (b && !(long[0] && /राक्षस|परी|नाग|भूत/.test(n) && Creatures.SPEC[b[0]].n !== n && !["cobra", "snake", "sheet", "shadow", "golem", "yeti", "lava", "slime", "toothy", "furball", "eyeblob"].includes(b[0]))) return beastLook(b[0]); if (!long.length) return null; const base = long.filter(t => !/\s/.test(t.name)); return (base[0] && !long[0].x.test(n) ? base[0] : long.find(t => Story.nfc(n).includes(Story.nfc(t.name))) || base[0] || long[0]).look; }
   // तैयार किरदारों की पूरी लिस्ट, समूह के हिसाब से
-  const gallery = () => [...TALE_GROUPS.map(([g, t]) => [t, TALES.filter(x => x.g === g).map(x => complete(x.look))]), ...Creatures.GROUPS.map(([g, t]) => [t, Object.keys(Creatures.SPEC).filter(k => Creatures.SPEC[k].g === g).map(k => complete(beastLook(k)))]), ["आम लोग", TYPES.filter(x => x[2] && !["animal", "alien", "ghost", "witch", "monster", "fairy", "queen"].includes(x[0])).map(x => ({...complete({...typed(x[0], x[1]), name:x[1].split(" या ")[0]})}))]];
+  const gallery = () => [...TALE_GROUPS.map(([g, t]) => [t, TALES.filter(x => x.g === g).map(x => complete(x.look))]), ...Creatures.GROUPS.map(([g, t]) => [t, Object.keys(Creatures.SPEC).filter(k => Creatures.SPEC[k].g === g).map(k => complete(beastLook(k)))]), ["आम लोग और पहनावे", TYPES.filter(x => x[2] && !["animal", "alien", "ghost", "witch", "monster", "fairy", "queen"].includes(x[0])).map(x => ({...complete({...typed(x[0], x[1]), name:x[1].split(" या ")[0]})}))]];
   const KEY = "stickman-library";
   const uid = () => Math.random().toString(36).slice(2, 10);
   const complete = c => {
@@ -186,7 +187,7 @@ const CharacterEngine = (() => {
     let n = 7; for (const c of seed) n = (n * 31 + c.codePointAt(0)) >>> 0; const rnd = () => (n = (n * 1103515245 + 12345) >>> 0) / 4294967296, spec = (TYPES.find(t => t[0] === type) || [])[2] || {}, o = {...BASE, color:COLORS[Math.floor(rnd() * COLORS.length)]};
     for (const k in spec) o[k] = spec[k][Math.floor(rnd() * spec[k].length)]; return o;
   }
-  const ROLES = [["soldier", /फ़ौजी|फौजी|सैनिक|सिपाही|जवान$|मेजर|कैप्टन|soldier|army/i], ["police", /पुलिस|इंस्पेक्टर|दरोगा|दारोगा|हवलदार|थानेदार|कांस्टेबल|police|inspector/i], ["lawyer", /वकील|जज|न्यायाधीश|lawyer|judge/i], ["doctor", /डॉक्टर|डाक्टर|वैद्य|हकीम|doctor/i], ["nurse", /नर्स|nurse/i], ["teacher", /टीचर|मास्टर|शिक्षक|अध्यापक|मैडम|मैम|प्रिंसिपल|teacher/i], ["thief", /चोर|डाकू|लुटेर|गुंडा|बदमाश|ठग|thief|robber/i], ["farmer", /किसान|farmer/i], ["sadhu", /साधु|बाबा|पंडित|पुजारी|संत|गुरु|मौलवी|ज्योतिषी|priest/i], ["politician", /नेता|मंत्री|सरपंच|विधायक|minister/i], ["reporter", /रिपोर्टर|पत्रकार|एंकर|reporter|anchor/i], ["shopkeeper", /दुकानदार|सेठ|लाला|व्यापारी|बनिया|सब्ज़ीवाल|वाला$|shopkeeper/i], ["driver", /ड्राइवर|driver/i], ["servant", /नौकर|रामू|वेटर|चौकीदार|माली|servant|waiter|guard/i], ["beggar", /भिखार|beggar/i], ["boss", /बॉस|मालिक|मैनेजर|साहब|साहिब|boss|manager/i], ["queen", /रानी|महारानी|राजकुमारी|queen|princess/i], ["king", /राजा|महाराज|राजकुमार|सम्राट|बादशाह|king|prince/i], ["chef", /शेफ़|शेफ|रसोइय|हलवाई|chef|cook/i], ["player", /खिलाड़ी|कप्तान|player/i], ["robot", /रोबोट|robot/i], ["alien", /एलियन|alien/i],
+  const ROLES = [["bride", /^दुल्हन|bride/i], ["groom", /दूल्हा|दुल्हा|groom/i], ["pilot", /पायलट|pilot/i], ["armyman", /फ़ौजी|फौजी|सैनिक|सिपाही|जवान$|मेजर|कैप्टन|soldier|army/i], ["advocate", /वकील|lawyer/i], ["punjaban", /पंजाबन|सरदारनी/], ["punjabi", /पंजाबी|सरदार|पाजी|सिंह$/i], ["rajasthanan", /राजस्थानी\s*(?:औरत|महिला|लड़की)|राजस्थानन/], ["rajasthani", /राजस्थानी/], ["gujarati", /गुजराती/], ["southwoman", /दक्षिण भारतीय\s*(?:औरत|महिला)/], ["south", /दक्षिण भारतीय|अन्ना$/], ["bengalan", /बंगाली|बंगालन/], ["marathan", /मराठी/], ["pregnant", /गर्भवती/], ["wheeler", /व्हीलचेयर/], ["schoolkid", /स्कूल.*बच्च/i], ["soldier", /फ़ौजी|फौजी|सैनिक|सिपाही|जवान$|मेजर|कैप्टन|soldier|army/i], ["police", /पुलिस|इंस्पेक्टर|दरोगा|दारोगा|हवलदार|थानेदार|कांस्टेबल|police|inspector/i], ["lawyer", /वकील|जज|न्यायाधीश|lawyer|judge/i], ["doctor", /डॉक्टर|डाक्टर|वैद्य|हकीम|doctor/i], ["nurse", /नर्स|nurse/i], ["teacher", /टीचर|मास्टर|शिक्षक|अध्यापक|मैडम|मैम|प्रिंसिपल|teacher/i], ["thief", /चोर|डाकू|लुटेर|गुंडा|बदमाश|ठग|thief|robber/i], ["farmer", /किसान|farmer/i], ["sadhu", /साधु|बाबा|पंडित|पुजारी|संत|गुरु|मौलवी|ज्योतिषी|priest/i], ["politician", /नेता|मंत्री|सरपंच|विधायक|minister/i], ["reporter", /रिपोर्टर|पत्रकार|एंकर|reporter|anchor/i], ["shopkeeper", /दुकानदार|सेठ|लाला|व्यापारी|बनिया|सब्ज़ीवाल|वाला$|shopkeeper/i], ["driver", /ड्राइवर|driver/i], ["servant", /नौकर|रामू|वेटर|चौकीदार|माली|servant|waiter|guard/i], ["beggar", /भिखार|beggar/i], ["boss", /बॉस|मालिक|मैनेजर|साहब|साहिब|boss|manager/i], ["queen", /रानी|महारानी|राजकुमारी|queen|princess/i], ["king", /राजा|महाराज|राजकुमार|सम्राट|बादशाह|king|prince/i], ["chef", /शेफ़|शेफ|रसोइय|हलवाई|chef|cook/i], ["player", /खिलाड़ी|कप्तान|player/i], ["robot", /रोबोट|robot/i], ["alien", /एलियन|alien/i],
     ["grandma", /दादी|नानी|बूढ़ी|अम्मा|grandma/i], ["old", /दादा|नाना(?!वट)|बूढ़ा|बुज़ुर्ग|बुजुर्ग|ताऊ|grandpa|old man/i], ["mother", /^माँ|^मां|मम्मी|मम्मा|माता|^मॉम|चाची|मौसी|बुआ|ताई|मामी|आंटी|भाभी|पत्नी|बीवी|बहू|mother|mom|aunt|wife/i], ["father", /पापा|पिता|बापू|डैडी|चाचा|मामा|मौसा|फूफा|अंकल|पति|father|dad|uncle|husband/i], ["kid", /बच्च|बच्ची|छोटू|मुन्न|गुड्ड|पप्पू|चिंटू|पिंटू|बबलू|kid|child|baby/i], ["student", /छात्र|विद्यार्थी|student/i], ["girl", /लड़की|बहन|दीदी|बेटी|सहेली|दुल्हन|girl|sister|daughter/i], ["boy", /लड़का|भाई|बेटा|दोस्त|दूल्हा|boy|brother|son$|friend/i], ["woman", /औरत|महिला|देवी|बाई$|कुमारी|woman|lady/i], ["man", /आदमी|व्यक्ति|यात्री|\bman\b/i],
     ["girl", /^(?:सीता|गीता|रीता|नीता|मीता|अनीता|सुनीता|कविता|सविता|ममता|नेहा|पूजा|प्रिया|रिया|दिया|सिया|काजल|कोमल|पायल|सोनल|अंजलि|अंजली|आरती|ज्योति|स्वाति|श्रुति|कीर्ति|दीप्ति|राधा|मीरा|सारा|तारा|आशा|उषा|निशा|दिशा|ईशा|रेखा|लता|शीला|सुधा|विद्या|काव्या|अनन्या|श्रेया|आराध्या|पिंकी|रिंकी|चिंकी|सोनी|मोनी|रोशनी|चाँदनी|शालिनी|नंदिनी|रागिनी|गुड़िया|मुन्नी|लक्ष्मी|सरस्वती|पार्वती|दुर्गा|गौरी|जूली|सोनिया|तान्या|फ़ातिमा|आयशा|ज़ोया|सना)$/i], ["girl", /(?:िका|ीता|िता|िया|ीना|मीना|ेखा|ाली|ानी|ुमी|्मी)$/]].map(([k, x]) => [k, new RegExp(Story.nfc(x.source), "i")]);
   const typeOf = name => { const n = Story.nfc(name).trim(), r = ROLES.find(x => x[1].test(n)); if (r) return r[0]; let s = 0; for (const c of n) s += c.codePointAt(0); return s % 2 ? "boy" : "man"; };
@@ -253,6 +254,18 @@ const CharacterEngine = (() => {
     ["fairy", "परी", {...FEM, vfx:["hall"], hat:["crown", "ribbon"], hair:["long"], hairColor:["#c99a1e", "#6b4226"], outfit:["frock"], color:["#d6699a", "#7a9be0"], held:["flower"], trait:["kind"], pitch:[1.2, 1.3]}],
   );
   const COLORS = ["#1746d1", "#b3401f", "#227046", "#a02a6d", "#7a3a9c", "#8a6100", "#0f6b75"];
+  { // लोगों में ज़्यादा विविधता: बाल, नाक, कपड़ों का डिज़ाइन, गहने
+    const skins = ["#f6d9bd", "#e8bd93", "#d9a877", "#f3cfae"], add = (ids, x) => { for (const t of TYPES) if (ids.includes(t[0]) && t[2] && typeof t[2] === "object") for (const k in x) t[2][k] = ["hair", "outfit"].includes(k) && t[2][k] ? [...t[2][k], ...x[k]] : x[k]; };
+    add(["man", "boy", "father", "student", "driver"], {hair:["sidepart", "quiff", "messy", "undercut"], nose:["none", "dot", "button", "wide"], pattern:["none", "none", "check", "stripe"], ears:["none", "small"], face:["round", "oval", "long", "square"]}); add(["man", "boy", "student"], {outfit:["tshirt", "hoodie", "jacket"]});
+    add(["woman", "girl", "mother", "teacher"], {hair:["wavy", "bob", "parting", "halfup", "ponylow"], nose:["none", "dot"], pattern:["none", "flowers", "dots", "border"], cheeks:["none", "blush"], face:["round", "oval"]}); add(["woman", "mother"], {outfit:["salwarsuit", "kanjivaram"], tilak:["bindi", "sindoor", "none"], jewel:["jhumka", "chudi", "mangal", "none"]}); add(["girl"], {outfit:["salwarsuit", "tshirt"], jewel:["none", "jhumka"]});
+    add(["old", "grandma", "sadhu"], {cheeks:["wrinkle"], posture:["stoop", "normal"], nose:["long", "button", "wide"], ears:["small", "big"]}); add(["grandma"], {tilak:["none", "bindi"], hair:["gajra"]}); add(["sadhu"], {tilak:["tripund", "chandan"]}); add(["kid"], {hair:["fringe", "messy", "twobuns"], cheeks:["blush", "freckles", "none"], nose:["dot", "button"]}); add(["shopkeeper", "politician", "boss"], {belly:["pot", "none"], nose:["wide", "button"]});
+    for (const k of ["man", "woman", "girl", "boy", "kid", "mother", "father", "student"]) add([k], {skin:skins}); for (const [k, v] of [["old", skins], ["grandma", skins]]) add([k], {skin:v});
+    TYPES.push(["bride", "दुल्हन", {...FEM, hair:["parting"], outfit:["bride"], jewel:["full"], tilak:["sindoor"], hands:["mehndi"], skin:skins, shoes:["jutti"], trait:["shy", "none"], color:["#b3202c"]}], ["groom", "दूल्हा", {...MALE, hat:["pagdi"], hair:["short"], beard:["mustache", "none"], outfit:["groom"], skin:skins, shoes:["jutti"], jewel:["haar"], color:["#b3202c"], trait:["proud", "happy"]}],
+      ["armyman", "फ़ौजी जवान", {...MALE, hat:["cap", "helmet"], hair:["buzz"], outfit:["army"], skin:skins, shoes:["boot"], trait:["brave"], color:["#4f6b3a"], beard:["mustache", "none"], pitch:[.88, .94]}], ["pilot", "पायलट", {voice:[M, F], hat:["police"], hair:["short"], outfit:["pilot"], skin:skins, shoes:["yes"], color:["#1f2b45"], trait:["proud"]}], ["advocate", "वकील", {voice:[M, F], hair:["sidepart", "slick"], outfit:["lawyerkit"], glasses:["clear"], held:["book"], skin:skins, color:["#23262e"], trait:["clever"]}],
+      ["punjabi", "पंजाबी", {...MALE, hat:["pagdi"], beard:["both"], outfit:["bhangra"], skin:skins, shoes:["jutti"], trait:["happy"], color:["#d9730d", "#1746d1"]}], ["punjaban", "पंजाबन", {...FEM, hair:["ponylow", "braids"], outfit:["patiala"], jewel:["jhumka"], skin:skins, shoes:["jutti"], color:["#a02a6d", "#227046"]}], ["rajasthani", "राजस्थानी", {...MALE, hat:["pagdi"], beard:["both", "mustache"], outfit:["rajasthani"], skin:skins, shoes:["jutti"], color:["#c2452d", "#d9a02e"]}], ["rajasthanan", "राजस्थानी औरत", {...FEM, hair:["parting"], outfit:["ghagra"], jewel:["full"], tilak:["bindi"], skin:skins, shoes:["payal"], color:["#c2301f", "#d9730d"]}],
+      ["gujarati", "गुजराती", {...MALE, hat:["topi"], outfit:["kediyu"], skin:skins, shoes:["jutti"], color:["#1746d1", "#c2301f"]}], ["south", "दक्षिण भारतीय", {...MALE, hair:["sidepart"], beard:["mustache"], outfit:["mundu"], tilak:["tripund", "chandan"], skin:["#a8754a", "#d9a877"], shoes:["chappal"], color:["#8a6100"]}], ["southwoman", "दक्षिण भारतीय औरत", {...FEM, hair:["gajra"], outfit:["kanjivaram"], jewel:["full", "haar"], tilak:["bindi"], skin:["#a8754a", "#d9a877"], color:["#a02a6d", "#227046", "#7a3a9c"]}], ["bengalan", "बंगाली औरत", {...FEM, hair:["bun", "wavy"], outfit:["bengali"], tilak:["sindoor"], jewel:["chudi"], skin:skins, color:["#c2301f"]}], ["marathan", "मराठी औरत", {...FEM, hair:["gajra"], outfit:["marathi"], jewel:["nath"], tilak:["bindi"], skin:skins, color:["#227046", "#7a3a9c"]}],
+      ["schoolkid", "स्कूल का बच्चा", {voice:[F], size:["kid"], hair:["sidepart", "fringe"], outfit:["schooldress"], held:["bag"], skin:skins, shoes:["yes"], color:["#2d4a86"], pitch:[1.2, 1.3]}], ["pregnant", "गर्भवती औरत", {...FEM, hair:["ponylow", "halfup"], outfit:["frock"], belly:["pregnant"], skin:skins, color:["#a02a6d", "#0f6b75"]}], ["newmother", "माँ और बच्चा", {...FEM, hair:["bun", "ponylow"], outfit:["saree", "salwarsuit"], held:["baby"], skin:skins, trait:["kind"]}], ["wheeler", "व्हीलचेयर वाला", {voice:[M, F], hair:["short", "sidepart"], outfit:["tshirt", "shirt"], aid:["wheelchair"], skin:skins, trait:["brave", "happy"]}]);
+  }
   function randomOf(type){
     const spec = (TYPES.find(t => t[0] === type) || [])[2];
     if (typeof spec === "string"){ const all = spec.split("|").flatMap(p => { const [kind, g] = p.split(":"), l = g.split(","); return kind === "beast" ? Object.keys(Creatures.SPEC).filter(k => l.includes(Creatures.SPEC[k].g)).map(beastLook) : TALES.filter(x => l.includes(x.g)).map(x => ({...BASE, ...x.look})); }), o = {...all[Math.floor(Math.random() * all.length)]}; delete o.name; return o; } if (!spec) return {...random(), photo:""};
@@ -260,7 +273,7 @@ const CharacterEngine = (() => {
     for (const k in spec) o[k] = spec[k][Math.floor(Math.random() * spec[k].length)];
     if (o.hair === "none" && !spec.hair) o.hair = "none"; delete o.id; return o;
   }
-  const random = () => { const o = {}; for (const k in OPTIONS){ if (["skin", "ink", "vfx", "head", "held", "trait", "beast", "back", "aura", "arms", "legs"].includes(k) && (Math.random() < .75 || ["beast", "back", "aura", "arms", "legs"].includes(k))){ o[k] = BASE[k]; continue; } const v = OPTIONS[k]; o[k] = v[Math.floor(Math.random() * v.length)][0]; } o.color = ["#1746d1","#b3401f","#227046","#a02a6d","#7a3a9c","#8a6100","#0f6b75"][Math.floor(Math.random() * 7)]; return o; };
+  const random = () => { const o = {}; for (const k in OPTIONS){ if (["skin", "ink", "vfx", "head", "held", "trait", "beast", "back", "aura", "arms", "legs", "belly", "aid", "tilak", "jewel", "cheeks", "pattern", "build", "stroke", "eyes", "brows", "hands", "bottom", "gait", "posture"].includes(k) && (Math.random() < .75 || ["beast", "back", "aura", "arms", "legs", "belly", "aid", "build", "stroke", "eyes", "brows", "hands", "bottom", "gait"].includes(k))){ o[k] = BASE[k]; continue; } const v = OPTIONS[k]; o[k] = v[Math.floor(Math.random() * v.length)][0]; } o.color = ["#1746d1","#b3401f","#227046","#a02a6d","#7a3a9c","#8a6100","#0f6b75"][Math.floor(Math.random() * 7)]; return o; };
   // सफ़ेद पर पढ़ने लायक गहरा रंग
   function textColor(hex){
     let c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -296,6 +309,7 @@ const CharacterEngine = (() => {
       case "namaste":return pose([.55, 1.75], [.5, 1.8], [-.1, 0], [.1, 0], .14 * ease(t * 2), 0, .12);
       case "point":  return pose([-.28, .15], [1.5, .06 + S(t * 6) * .05], [-.2, 0], [.24, 0], .06);
       case "think":  return pose([.55, 1.1], [.45, 2.25], [-.12, 0], [.12, 0], 0, 0, .12 + S(t * 2) * .04);
+      case "transform": { const k = Math.min(1, t * 2); return pose([-2.3 * k, -.3 + S(t * 22) * .08], [2.3 * k, .3 + S(t * 22) * .08], [-.3, 0], [.3, 0], 0, 0, -.25 * k, 0, S(Math.min(1, t / 1.8) * Math.PI) * 34); }
       case "hurt":   { const k = ease(t * 6) * (1 - ease((t - 1.1) / .6)); return pose([-.3 - k * 1.1, .15 + k * .5], [.3 + k * 1.3, .15 + k * .5], [-.16 - k * .3, 0], [.16 + k * .25, -k * .3], -.42 * k, 0, -.35 * k); }
       case "clap":   { const c = Math.abs(S(t * 9)) * .4; return pose([1.05 + c, .75], [1.05 - c, .75], [-.16, 0], [.16, 0]); }
       case "dance":  return pose([-1.9 + S(t * 7) * .6, -.7], [1.9 + S(t * 7) * .6, .7], [-.28 + S(t * 7) * .2, -.2], [.28 + S(t * 7) * .2, -.2], S(t * 7) * .14, Math.abs(S(t * 7)) * 12);
@@ -400,6 +414,7 @@ const CharacterEngine = (() => {
 
   // हाथ में पकड़ी चीज़ें; (x, y) = हथेली
   function prop(c, kind, x, y, col, t){
+    if (Wardrobe.hold(c, kind, x, y, t || 0)) return;
     const P = (...a) => { c.beginPath(); for (let i = 0; i < a.length; i += 2) i ? c.lineTo(a[i], a[i + 1]) : c.moveTo(a[i], a[i + 1]); };
     c.save(); c.translate(x, y); c.lineWidth = 3; c.fillStyle = "#fff";
     const box = (a, b, w, h, f) => { c.fillStyle = f; c.fillRect(a, b, w, h); c.strokeRect(a, b, w, h); };
@@ -459,8 +474,9 @@ const CharacterEngine = (() => {
   }
   function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}){
     if (look.beast !== "none") return Creatures.draw(c, {x, ground, z, dir, face, look, name, font});
-    const INK = look.ink;
-    const L = {torso:92, up:46, low:44, thigh:52, shin:54, neck:9, head:30}, lw = WEIGHT[look.body];
+    const INK = look.ink; v = Wardrobe.carry(v, look, face);
+    const K = Wardrobe.kit(c, look, face, INK, WEIGHT[look.body]);
+    const L = {torso:92, up:46, low:44, thigh:52, shin:54, neck:9, head:30}, lw = K.lw;
     const at = (p, len, ang) => [p[0] + S(ang) * len, p[1] + Math.cos(ang) * len];
     const leg = i => { const k = at([0, 0], L.thigh, v[i]); return [k, at(k, L.shin, v[i] + v[i + 1])]; };
     const l1 = leg(4), l2 = leg(6);
@@ -470,10 +486,10 @@ const CharacterEngine = (() => {
     const root = at(hip, L.torso - 9, Math.PI - v[8]);
     const arm = i => { const e = at(root, L.up, v[i]); return [e, at(e, L.low, v[i] + v[i + 1])]; };
     const path = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); };
-    const line = (...p) => { path(p); c.stroke(); };
+    const line = K.line, cloth = K.cloth;
     const shape = (fill, ...p) => { path(p); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
     const add = q => [q[0] + hip[0], q[1] + hip[1]];
-    const torso = f => { c.save(); c.translate(hip[0], hip[1]); c.rotate(v[8]); f(); c.restore(); };
+    const torso = f => { c.save(); c.translate(hip[0], hip[1]); c.rotate(v[8]); if (K.cartoon) c.scale(1.22, 1); f(); c.restore(); };
     c.save();
     c.translate(x, ground); c.scale(z * SIZE[look.size], z * SIZE[look.size]);
     const rot = v[11] || 0, lift = v[12] || 0;
@@ -482,6 +498,8 @@ const CharacterEngine = (() => {
     const turn = face.turn ? (Math.cos(face.turn) < 0 ? -1 : 1) * Math.max(.12, Math.abs(Math.cos(face.turn))) : 1;
     c.translate(0, -lift); c.scale(dir * turn, 1); if (rot) { c.translate(0, 0); c.rotate(rot); }
     c.lineCap = c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = lw;
+    if ((face.sun || face.mirror) && !face.ride && Math.abs(rot) < .5) K.cast([[hip, sh], [root, ...arm(0)], [root, ...arm(2)], ...(look.legs === "normal" ? [[hip, add(l1[0]), add(l1[1])], [hip, add(l2[0]), add(l2[1])]] : [])], hd, face.sun && [face.sun[0] * dir, face.sun[1], face.sun[2]], face.mirror);
+    if (look.aid !== "none" && !rot && !lift) K.aid(hip, root);
     if (face.stool > .5){ c.lineWidth = 4; const y = hip[1] + 5; line([-24, y], [22, y]); line([-18, y], [-22, 0]); line([16, y], [20, 0]); c.lineWidth = lw; }
     const T = face.t, glow = (col, r, k) => { const g = c.createRadialGradient(hip[0], hip[1] - 40, 10, hip[0], hip[1] - 40, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(255,255,255,0)"); c.globalAlpha = k; c.fillStyle = g; c.fillRect(hip[0] - r, hip[1] - 40 - r, r * 2, r * 2); c.globalAlpha = 1; };
     if (look.aura === "glow") glow("rgba(255,214,90,.75)", 170 + S(T * 2) * 8, .9);
@@ -497,45 +515,47 @@ const CharacterEngine = (() => {
     if (look.outfit === "cape") torso(() => { c.lineWidth = 3.5; shape(look.color, [-2, -90], [-30, -60], [-46 - S(face.t * 3) * 5, 34], [-8, 30]); c.lineWidth = lw; });
     const a1 = arm(0), a2 = arm(2);
     if (look.skin !== "#ffffff" && look.beast === "none"){ c.lineWidth = lw; }
-    line(root, ...a1);
+    K.arm(root, ...a1); K.hand(a1[0], a1[1], false, false);
     const more = look.arms === "eight" ? 6 : look.arms === "four" ? 2 : 0; for (let i = 0; i < more; i++){ const sd = i % 2 ? 1 : -1, n = Math.floor(i / 2), a = sd * (1.75 + n * .42 + S(T * 1.6 + n) * .04), e = at(root, L.up, a), h = at(e, L.low, a + sd * .75); line(root, e, h); c.lineWidth = 3; const kinds = ["lotus", "trident", "gada", "sword", "bow", "lotus"]; prop(c, kinds[i], h[0], h[1], look.color, 0); c.strokeStyle = INK; c.lineWidth = lw; }
-    if (look.legs === "normal"){ line(hip, add(l1[0]), add(l1[1])); line(hip, add(l2[0]), add(l2[1])); }
+    if (look.legs === "normal") K.legs({hip, k1:add(l1[0]), f1:add(l1[1]), k2:add(l2[0]), f2:add(l2[1])});
     else { const w = S(T * 3) * 10, gy = Math.max(-6, hip[1] + 60), col = {fish:"#3fa7a0", snake:"#6f8f3a", smoke:"#8fb6e8"}[look.legs]; c.fillStyle = col; c.lineWidth = 4; c.beginPath(); c.moveTo(hip[0] - 15, hip[1] - 14); if (look.legs === "snake"){ c.bezierCurveTo(-34, gy * .3 - 20, 40, gy - 16, -20, -12); c.quadraticCurveTo(-70, -8, -100 + w, -20); c.quadraticCurveTo(-60, 10, 6, 2); c.bezierCurveTo(62, -20, 10, hip[1] * .5, hip[0] + 15, hip[1] - 14); } else { c.quadraticCurveTo(hip[0] - 24, hip[1] * .5, -16 + w * .4, -16); c.lineTo(hip[0] * .3 + 2 + w * .4, -10); c.quadraticCurveTo(hip[0] + 26, hip[1] * .5, hip[0] + 15, hip[1] - 14); } c.closePath(); c.fill(); if (look.legs !== "smoke") c.stroke();
       if (look.legs === "fish"){ c.save(); c.translate(-6 + w * .4, -14); shape(col, [0, -4], [-34 + w * .5, 8], [-24, 16], [4, 6], [30, 16], [38 + w * .5, 6]); c.restore(); c.lineWidth = 2; for (let i = 1; i < 5; i++){ c.beginPath(); c.arc(hip[0] * (1 - i / 6) - 2, hip[1] * (1 - i / 5.4), 8, .3, 2.8); c.stroke(); } } if (look.legs === "smoke") for (let i = 0; i < 6; i++){ const u = (T * .7 + i / 6) % 1; c.globalAlpha = .5 * (1 - u); c.beginPath(); c.arc(-8 + S(i * 3 + T * 2) * 16, -8 + u * 8, 9 + u * 13, 0, 7); c.fill(); c.globalAlpha = 1; } c.lineWidth = lw; }
     if (look.shoes === "yes" && look.legs === "normal") for (const q of [add(l1[1]), add(l2[1])]){ c.fillStyle = INK; c.beginPath(); c.ellipse(q[0] + 6, q[1] - 2, 12, 6, 0, 0, 7); c.fill(); }
-    line(hip, [hd[0], hd[1] + L.head]);
+    if (look.legs === "normal"){ K.shoe(add(l1[1])); K.shoe(add(l2[1])); }
+    if (K.cartoon){ K.limb([sh, [hd[0], hd[1] + L.head - 6]], look.skin, 11); torso(() => { c.lineWidth = 3.5; cloth(look.skin, [-9, -86], [9, -86], [11, -30], [12, 0], [-12, 0], [-11, -30]); }); c.lineWidth = lw; } else line(hip, [hd[0], hd[1] + L.head]);
     // कपड़े
     c.lineWidth = 3.5;
     const wide = look.body === "heavy" ? 8 : 0;
-    if (look.outfit === "shirt") torso(() => shape(look.color, [-9, -86], [9, -86], [15 + wide, -2], [-15 - wide, -2]));
+    if (look.outfit === "shirt") torso(() => cloth(look.color, [-9, -86], [9, -86], [15 + wide, -2], [-15 - wide, -2]));
     if (look.outfit === "kurta"){
       const drop = face.stool > .5 ? 8 : 34;
-      torso(() => shape(look.color, [-9, -86], [9, -86], [21 + wide, drop], [-21 - wide, drop]));
+      torso(() => cloth(look.color, [-9, -86], [9, -86], [21 + wide, drop], [-21 - wide, drop]));
     }
-    if (look.outfit === "jersey") torso(() => { shape("#fff", [-10, -86], [10, -86], [15 + wide, -2], [-15 - wide, -2]); c.strokeStyle = look.color; c.lineWidth = 7; for (const y of [-70, -48, -26]) line([-9, y], [9, y]); c.strokeStyle = INK; });
-    if (look.outfit === "suit") torso(() => { shape(look.color, [-11, -87], [11, -87], [16 + wide, 6], [-16 - wide, 6]); c.lineWidth = 2; shape("#fff", [1, -86], [11, -86], [7, -52]); c.lineWidth = 3; c.strokeStyle = "#a8281a"; line([7, -84], [7, -60]); c.strokeStyle = INK; });
-    if (look.outfit === "coat") torso(() => { shape("#fff", [-11, -87], [11, -87], [19 + wide, 26], [-19 - wide, 26]); c.lineWidth = 2; line([5, -86], [7, 26]); c.strokeStyle = look.color; c.lineWidth = 3; c.beginPath(); c.moveTo(-3, -86); c.quadraticCurveTo(-2, -50, 10, -54); c.stroke(); c.strokeStyle = INK; });
+    if (look.outfit === "jersey") torso(() => { cloth("#ffffff", [-10, -86], [10, -86], [15 + wide, -2], [-15 - wide, -2]); c.strokeStyle = look.color; c.lineWidth = 7; for (const y of [-70, -48, -26]) line([-9, y], [9, y]); c.strokeStyle = INK; });
+    if (look.outfit === "suit") torso(() => { cloth(look.color, [-11, -87], [11, -87], [16 + wide, 6], [-16 - wide, 6]); c.lineWidth = 2; shape("#fff", [1, -86], [11, -86], [7, -52]); c.lineWidth = 3; c.strokeStyle = "#a8281a"; line([7, -84], [7, -60]); c.strokeStyle = INK; });
+    if (look.outfit === "coat") torso(() => { cloth("#ffffff", [-11, -87], [11, -87], [19 + wide, 26], [-19 - wide, 26]); c.lineWidth = 2; line([5, -86], [7, 26]); c.strokeStyle = look.color; c.lineWidth = 3; c.beginPath(); c.moveTo(-3, -86); c.quadraticCurveTo(-2, -50, 10, -54); c.stroke(); c.strokeStyle = INK; });
     if (look.outfit === "apron") torso(() => { shape("#fff", [-4, -80], [11, -80], [18 + wide, 22], [-12 - wide, 22]); c.strokeStyle = look.color; line([-14 - wide, -34], [16 + wide, -34]); c.strokeStyle = INK; });
     if (look.outfit === "frock" || look.outfit === "saree"){
       const k1 = add(l1[0]), k2 = add(l2[0]), y = Math.max(k1[1], k2[1], hip[1] + 14) + (look.outfit === "saree" && face.stool < .5 ? 38 : 0);
       const w = at(hip, 34, Math.PI - v[8]), n = at(hip, 86, Math.PI - v[8]);
-      shape(look.color, [n[0] - 8, n[1]], [n[0] + 8, n[1]], [w[0] + 10, w[1]], [Math.max(k1[0], k2[0], 12) + 13, y], [Math.min(k1[0], k2[0], -12) - 13, y], [w[0] - 10, w[1]]);
+      cloth(look.color, [n[0] - 8, n[1]], [n[0] + 8, n[1]], [w[0] + 10, w[1]], [Math.max(k1[0], k2[0], 12) + 13, y], [Math.min(k1[0], k2[0], -12) - 13, y], [w[0] - 10, w[1]]);
       if (look.outfit === "saree"){ c.strokeStyle = "#f2c230"; c.lineWidth = 5; line([n[0] - 6, n[1] + 4], [w[0] + 11, w[1] + 6]); line([Math.min(k1[0], k2[0], -12) - 11, y - 4], [Math.max(k1[0], k2[0], 12) + 11, y - 4]); c.strokeStyle = INK; c.lineWidth = 3.5; }
     }
-    if (look.outfit === "robe"){ const y = look.legs === "normal" ? Math.max(-12, hip[1] + 30) : hip[1] + 10, n = at(hip, 87, Math.PI - v[8]); shape(look.color, [n[0] - 10, n[1]], [n[0] + 10, n[1]], [hip[0] + 24 + wide, hip[1] * .55], [hip[0] * .4 + 30 + wide, y], [hip[0] * .4 - 30 - wide, y], [hip[0] - 24 - wide, hip[1] * .55]); c.strokeStyle = "#f2c230"; c.lineWidth = 4; line([hip[0] - 17 - wide, hip[1] - 8], [hip[0] + 17 + wide, hip[1] - 6]); c.strokeStyle = INK; }
-    if (look.outfit === "armor") torso(() => { shape("#c5ccd6", [-14, -88], [14, -88], [17 + wide, -34], [12 + wide, -4], [-12 - wide, -4], [-17 - wide, -34]); c.lineWidth = 2.5; line([1, -86], [1, -8]); line([-15 - wide, -36], [15 + wide, -36]); c.lineWidth = 3.5; shape(look.color, [-15 - wide, -8], [15 + wide, -8], [19 + wide, 18], [-19 - wide, 18]); for (const q of [-14, 14]){ c.fillStyle = "#aab3c0"; c.beginPath(); c.arc(q, -82, 9, 0, 7); c.fill(); c.stroke(); } });
-    if (look.outfit === "dhoti") torso(() => { shape(look.color, [-13 - wide, -14], [13 + wide, -14], [22 + wide, 36], [2, 28], [-20 - wide, 36]); c.strokeStyle = "#f2c230"; c.lineWidth = 5; line([-14 - wide, -13], [14 + wide, -13]); c.strokeStyle = "#d9730d"; c.lineWidth = 8; line([-9, -86], [15, -18]); c.strokeStyle = "#f2c230"; c.lineWidth = 3; c.beginPath(); c.arc(1, -84, 13, .4, 2.7); c.stroke(); c.strokeStyle = INK; });
+    if (look.outfit === "robe"){ const y = look.legs === "normal" ? Math.max(-12, hip[1] + 30) : hip[1] + 10, n = at(hip, 87, Math.PI - v[8]); cloth(look.color, [n[0] - 10, n[1]], [n[0] + 10, n[1]], [hip[0] + 24 + wide, hip[1] * .55], [hip[0] * .4 + 30 + wide, y], [hip[0] * .4 - 30 - wide, y], [hip[0] - 24 - wide, hip[1] * .55]); c.strokeStyle = "#f2c230"; c.lineWidth = 4; line([hip[0] - 17 - wide, hip[1] - 8], [hip[0] + 17 + wide, hip[1] - 6]); c.strokeStyle = INK; }
+    if (look.outfit === "armor") torso(() => { shape("#c5ccd6", [-14, -88], [14, -88], [17 + wide, -34], [12 + wide, -4], [-12 - wide, -4], [-17 - wide, -34]); c.lineWidth = 2.5; line([1, -86], [1, -8]); line([-15 - wide, -36], [15 + wide, -36]); c.lineWidth = 3.5; cloth(look.color, [-15 - wide, -8], [15 + wide, -8], [19 + wide, 18], [-19 - wide, 18]); for (const q of [-14, 14]){ c.fillStyle = "#aab3c0"; c.beginPath(); c.arc(q, -82, 9, 0, 7); c.fill(); c.stroke(); } });
+    if (look.outfit === "dhoti") torso(() => { cloth(look.color, [-13 - wide, -14], [13 + wide, -14], [22 + wide, 36], [2, 28], [-20 - wide, 36]); c.strokeStyle = "#f2c230"; c.lineWidth = 5; line([-14 - wide, -13], [14 + wide, -13]); c.strokeStyle = "#d9730d"; c.lineWidth = 8; line([-9, -86], [15, -18]); c.strokeStyle = "#f2c230"; c.lineWidth = 3; c.beginPath(); c.arc(1, -84, 13, .4, 2.7); c.stroke(); c.strokeStyle = INK; });
     if (look.outfit === "bones") torso(() => { c.strokeStyle = "#fff"; c.lineWidth = lw + 5; line([0, -88], [0, 0]); c.strokeStyle = INK; c.lineWidth = 3.5; line([0, -88], [0, 0]); for (let i = 0; i < 4; i++){ c.beginPath(); c.ellipse(0, -74 + i * 14, 16 - i * 1.5, 5, 0, 0, Math.PI); c.stroke(); } c.beginPath(); c.ellipse(0, -2, 13, 7, 0, 0, 7); c.stroke(); });
     if (look.outfit === "bandage") torso(() => { shape("#efe6cf", [-12 - wide, -88], [12 + wide, -88], [15 + wide, 4], [-15 - wide, 4]); c.lineWidth = 2; for (let y = -78; y < 2; y += 13) line([-13 - wide, y], [14 + wide, y + 7]); c.lineWidth = 5; c.strokeStyle = "#efe6cf"; line([13, 0], [24 + S(T * 2) * 4, 34]); c.strokeStyle = INK; });
     if (look.outfit === "fur" || look.outfit === "torn") torso(() => { const f = look.outfit === "fur" ? "#8a6238" : look.color; shape(f, [-13 - wide, look.outfit === "fur" ? -60 : -86], [13 + wide, -87], [17 + wide, 6], [11, 0], [7, 12], [1, 2], [-5, 13], [-10, 1], [-17 - wide, 9]); if (look.outfit === "fur"){ c.fillStyle = "#4a3018"; for (const q of [[-5, -34], [6, -52], [3, -18], [-9, -10]]){ c.beginPath(); c.arc(q[0], q[1], 3.4, 0, 7); c.fill(); } } });
     if (look.outfit === "spacesuit") torso(() => { shape("#f2f4f8", [-16 - wide, -90], [16 + wide, -90], [20 + wide, 6], [-20 - wide, 6]); c.fillStyle = look.color; c.fillRect(-10, -58, 21, 15); c.lineWidth = 2.5; c.strokeRect(-10, -58, 21, 15); c.fillStyle = "#c2301f"; c.beginPath(); c.arc(-4, -34, 3.5, 0, 7); c.fill(); });
-    if (look.back === "shield") torso(() => { c.save(); c.translate(-20, -44); shape(look.color, [-20, -28], [18, -28], [18, 6], [-1, 28], [-20, 6]); c.fillStyle = "#f2c230"; c.beginPath(); c.arc(-1, -6, 8, 0, 7); c.fill(); c.stroke(); c.restore(); });
-    if (look.outfit === "tie") torso(() => { shape(look.color, [1, -88], [9, -80], [10, -40], [5, -30], [0, -40]); });
+    if (look.back === "shield") torso(() => { c.save(); c.translate(-20, -44); cloth(look.color, [-20, -28], [18, -28], [18, 6], [-1, 28], [-20, 6]); c.fillStyle = "#f2c230"; c.beginPath(); c.arc(-1, -6, 8, 0, 7); c.fill(); c.stroke(); c.restore(); });
+    if (look.outfit === "tie") torso(() => { cloth(look.color, [1, -88], [9, -80], [10, -40], [5, -30], [0, -40]); });
     if (look.outfit === "gamcha") torso(() => { c.strokeStyle = look.color; c.lineWidth = 11; line([-9, -88], [9, -86]); line([8, -86], [13 + S(face.t * 2.4) * 2, -42]); c.strokeStyle = INK; });
 
+    K.garment(torso, {hip, k1:add(l1[0]), f1:add(l1[1]), k2:add(l2[0]), f2:add(l2[1])}, wide); K.trim(torso, wide);
     /* सिर */
     const hc = look.hairColor, top = look.hat === "none";
-    c.save(); c.translate(hd[0], hd[1]);
+    c.save(); c.translate(hd[0], hd[1]); c.scale(...K.faceScale);
     c.lineWidth = 3.5;
     const photo = photoOf(look.photo);
     if (photo){
@@ -544,6 +564,7 @@ const CharacterEngine = (() => {
       c.save(); c.translate(0, L.head + 4); c.rotate(talk * .05); c.scale(1 - talk * .03, 1 + talk * .07); c.imageSmoothingQuality = "high"; c.drawImage(photo, -ww / 2, -hh, ww, hh); c.restore();
       c.translate(0, 72 - hh * .9);
     } else {
+    K.hairBack(); K.ear();
     if (look.hair === "long"){ c.fillStyle = hc; c.beginPath(); c.moveTo(8, -33); c.quadraticCurveTo(-46, -34, -40, 26); c.lineTo(-36, 50); c.quadraticCurveTo(-18, 48, -10, 24); c.closePath(); c.fill(); }
     if (look.hair === "pony"){ c.strokeStyle = hc; c.lineWidth = 9; c.beginPath(); c.moveTo(-26, -14); c.quadraticCurveTo(-52, -14, -46 + S(face.t * 2.6) * 3, 26); c.stroke(); c.strokeStyle = INK; }
     if (look.hair === "afro"){ c.fillStyle = hc; for (let i = 0; i < 11; i++){ const a = Math.PI * (.85 + i * .125); c.beginPath(); c.arc(Math.cos(a) * 32, S(a) * 32 - 4, 16, 0, 7); c.fill(); } }
@@ -559,7 +580,8 @@ const CharacterEngine = (() => {
     if (H === "lionhead"){ c.fillStyle = "#9a5a22"; c.beginPath(); for (let i = 0; i <= 24; i++){ const a = i / 24 * 6.283, q = i % 2 ? 40 : 50; c.lineTo(C(a) * q, S(a) * q); } c.closePath(); c.fill(); c.lineWidth = 3.5; c.stroke(); c.fillStyle = look.skin; c.lineWidth = lw; }
     if (H === "heads"){ c.lineWidth = 3.5; for (let i = 4; i > 0; i--) for (const q of [-1, 1]){ c.fillStyle = look.skin; c.beginPath(); c.arc(q * i * 25, i * 1.5, 20, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; for (const e of [-5, 6]){ c.beginPath(); c.arc(q * i * 25 + e, -4 + i, 2.4, 0, 7); c.fill(); } c.beginPath(); c.moveTo(q * i * 25 - 8, 8); c.quadraticCurveTo(q * i * 25, 3, q * i * 25 + 9, 8); c.stroke(); shape("#f2c230", [q * i * 25 - 13, -15], [q * i * 25 + 13, -15], [q * i * 25 + 11, -28], [q * i * 25, -21], [q * i * 25 - 11, -28]); } c.lineWidth = lw; }
     if (H === "rabbit") for (const q of [-12, 10]){ c.beginPath(); c.ellipse(q, -46, 8, 24, q * .012, 0, 7); c.fill(); c.stroke(); }
-    c.fillStyle = look.skin; c.beginPath(); H === "robot" ? c.rect(-29, -28, 58, 56) : H === "pumpkin" ? c.ellipse(0, 2, 36, 30, 0, 0, 7) : H === "skull" ? (c.arc(0, -4, 29, Math.PI * .86, Math.PI * 2.14), c.lineTo(18, 30), c.lineTo(-12, 30), c.closePath()) : c.arc(0, 0, L.head, 0, 7); if (H === "pumpkin") c.fillStyle = "#ee8a2c"; if (H === "skull") c.fillStyle = "#f7f5ee"; c.fill(); c.stroke();
+    c.fillStyle = look.skin; c.beginPath(); H === "robot" ? c.rect(-29, -28, 58, 56) : H === "pumpkin" ? c.ellipse(0, 2, 36, 30, 0, 0, 7) : H === "skull" ? (c.arc(0, -4, 29, Math.PI * .86, Math.PI * 2.14), c.lineTo(18, 30), c.lineTo(-12, 30), c.closePath()) : K.headPath(); if (H === "pumpkin") c.fillStyle = "#ee8a2c"; if (H === "skull") c.fillStyle = "#f7f5ee"; c.fill(); c.stroke();
+    K.headShade();
     if (H === "pumpkin"){ c.lineWidth = 2.5; for (const q of [14, 26]){ c.beginPath(); c.ellipse(0, 2, q, 30, 0, 0, 7); c.stroke(); } c.lineWidth = 7; c.strokeStyle = "#3f7a34"; line([0, -28], [6, -42]); c.strokeStyle = INK; }
     if (H === "monkey"){ c.fillStyle = "#f0cfa6"; c.beginPath(); c.ellipse(9, 6, 20, 18, 0, 0, 7); c.fill(); }
     if (H === "robot"){ line([0, -28], [0, -42]); c.fillStyle = "#a8281a"; c.beginPath(); c.arc(0, -46, 6, 0, 7); c.fill(); }
@@ -574,6 +596,7 @@ const CharacterEngine = (() => {
     if (["short", "long", "pony", "bun", "braids"].includes(look.hair)){ c.fillStyle = hc; c.beginPath(); c.arc(0, 0, 32, Math.PI * .98, Math.PI * 1.88); c.quadraticCurveTo(6, -14, -14, -16); c.quadraticCurveTo(-26, -14, -32, 2); c.fill(); }
     if (top && look.hair === "mohawk"){ c.fillStyle = hc; path([[-24, -18], [-30, -44], [-14, -38], [-8, -54], [4, -40], [16, -52], [18, -26]]); c.closePath(); c.fill(); }
     if (look.hair === "curly"){ c.fillStyle = hc; for (let i = 0; i < 7; i++){ const a = Math.PI * (.98 + i * .13); c.beginPath(); c.arc(Math.cos(a) * 29, S(a) * 29, 9, 0, 7); c.fill(); } }
+    K.hairFront();
     if (look.hair === "sides"){ line([-29, -10], [-35, -2]); line([-30, -2], [-36, 7]); line([-28, 7], [-33, 14]); }
     }
     c.strokeStyle = INK; c.lineWidth = 3.5;
@@ -602,6 +625,7 @@ const CharacterEngine = (() => {
     if (look.hat === "ninja"){ c.fillStyle = "#2a2d36"; c.beginPath(); c.arc(0, 0, 32, 0, 7); c.moveTo(34, -14); c.lineTo(-14, -14); c.lineTo(-14, 3); c.lineTo(34, 3); c.closePath(); c.fill("evenodd"); c.strokeStyle = look.color; c.lineWidth = 6; line([-30, -14], [30, -16]); line([-30, -14], [-52, -4 + S(T * 3) * 4]); c.strokeStyle = INK; }
     if (look.hat === "flowers") for (let i = 0; i < 6; i++){ const a = Math.PI * (1.08 + i * .168), X = C(a) * 31, Y = S(a) * 31; c.fillStyle = ["#d6336c", "#f2c230", "#fff"][i % 3]; c.lineWidth = 2; for (let k = 0; k < 5; k++){ c.beginPath(); c.arc(X + S(k * 1.257) * 5, Y + C(k * 1.257) * 5, 4.5, 0, 7); c.fill(); } }
     if (look.aura === "ring"){ c.strokeStyle = "#f2b81e"; c.lineWidth = 5; c.beginPath(); c.ellipse(0, -56 + S(T * 2) * 2, 25, 7, 0, 0, 7); c.stroke(); c.strokeStyle = INK; }
+    if (!photo) K.headState();
     /* चेहरा */
     if (!photo){
     c.translate(face.shift || 0, 0);
@@ -609,7 +633,7 @@ const CharacterEngine = (() => {
     if (look.head === "skull"){ for (const ex of [2, 20]){ c.beginPath(); c.ellipse(ex, -7, 7.5, 9, 0, 0, 7); c.fill(); c.fillStyle = m === "angry" ? "#ff4b3a" : "#fff"; c.beginPath(); c.arc(ex + 1, -6, face.blink ? 0 : 2.4, 0, 7); c.fill(); c.fillStyle = INK; } shape(INK, [9, 4], [15, 4], [12, 10]); }
     if (look.head === "pumpkin"){ c.fillStyle = "#ffe06a"; for (const ex of [2, 22]){ path([[ex - 8, -2], [ex + (m === "angry" ? 6 : 0), -16], [ex + 8, -2]]); c.closePath(); c.fill(); } c.fillStyle = INK; }
     if (look.head === "cyclops"){ c.fillStyle = "#fff"; c.beginPath(); c.arc(12, -7, 13, 0, 7); c.fill(); c.lineWidth = 3; c.stroke(); c.fillStyle = "#227046"; c.beginPath(); c.arc(14, -6, face.blink ? 1 : 6, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(14.5, -6, face.blink ? 1 : 3, 0, 7); c.fill(); if (m === "angry"){ c.lineWidth = 5; line([-2, -24], [26, -18]); } c.lineWidth = 3.5; }
-    if (eyeless){} else if (look.glasses === "dark"){ c.fillRect(-3, -13, 15, 12); c.fillRect(15, -13, 13, 12); line([-3, -11], [28, -11]); line([0, -10], [-28, -8]); }
+    if (eyeless || (look.glasses !== "dark" && K.eyes(m))){} else if (look.glasses === "dark"){ c.fillRect(-3, -13, 15, 12); c.fillRect(15, -13, 13, 12); line([-3, -11], [28, -11]); line([0, -10], [-28, -8]); }
     else if (m === "love") for (const ex of [4, 20]){ c.fillStyle = "#d6336c"; c.beginPath(); c.moveTo(ex, 2); c.bezierCurveTo(ex - 13, -8, ex - 5, -17, ex, -10); c.bezierCurveTo(ex + 5, -17, ex + 13, -8, ex, 2); c.fill(); c.fillStyle = INK; }
     else if (m === "surprise" || m === "scared") for (const ex of [4, 21]){ c.fillStyle = "#fff"; c.lineWidth = 2.5; c.beginPath(); c.arc(ex, -7, 7.5, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(ex + (face.look ? face.look[0] * 3 : 0), -7 + (face.look ? face.look[1] * 3 : 0), 2.4, 0, 7); c.fill(); }
     else if (m === "wink"){ line([1, -6], [9, -4]); c.beginPath(); c.ellipse(20, -6, 3.2, 4.2, 0, 0, 7); c.fill(); }
@@ -617,13 +641,13 @@ const CharacterEngine = (() => {
       for (const ex of [5, 19]){ c.beginPath(); m === "laugh" || m === "shy" ? c.arc(ex, -3, 5, Math.PI, 0) : c.arc(ex, -7, 5, 0, Math.PI); c.stroke(); }
     } else for (const e0 of [5, 19]){ const ex = e0 + (face.look ? face.look[0] * 2.6 : 0); c.beginPath(); c.ellipse(ex, -6 + (face.look ? face.look[1] * 3 : 0), 3.2, face.blink ? .8 : 4.2, 0, 0, 7); c.fill(); }
     if (m === "shy"){ c.fillStyle = "rgba(214,51,108,.4)"; c.beginPath(); c.arc(-3, 7, 6, 0, 7); c.arc(26, 6, 5, 0, 7); c.fill(); c.fillStyle = INK; }
-    if (m === "scared" || m === "sad"){ c.lineWidth = 3; line([-2, -15], [7, -20]); line([26, -15], [18, -20]); c.lineWidth = 3.5; }
+    if (K.oldBrows && (m === "scared" || m === "sad")){ c.lineWidth = 3; line([-2, -15], [7, -20]); line([26, -15], [18, -20]); c.lineWidth = 3.5; }
     if (look.glasses === "patch"){ c.fillStyle = INK; c.beginPath(); c.arc(20, -6, 8, 0, 7); c.fill(); c.lineWidth = 3; line([28, -10], [-26, -20]); c.lineWidth = 3.5; }
     if (look.glasses === "bandit"){ c.save(); c.globalCompositeOperation = "destination-over"; c.restore(); c.fillStyle = look.outfit === "cape" ? look.color : "#2d3947"; c.beginPath(); c.rect(-29, -14, 58, 15); c.arc(5, -6, 5, 0, 7, true); c.arc(20, -6, 5, 0, 7, true); c.fill("evenodd"); c.fillStyle = INK; for (const ex of [5, 20]){ c.beginPath(); c.arc(ex, -6, 2.2, 0, 7); c.fill(); } }
     if (look.glasses === "round"){ c.lineWidth = 2.8; for (const ex of [4, 21]){ c.beginPath(); c.arc(ex, -6, 8, 0, 7); c.stroke(); } line([-4, -7], [-28, -9]); c.lineWidth = 3.5; }
     if (look.glasses === "clear"){ c.lineWidth = 2.8; c.strokeRect(-3, -13, 14, 14); c.strokeRect(14, -13, 13, 14); line([-3, -7], [-28, -9]); c.lineWidth = 3.5; }
-    if (m === "angry" && !eyeless){ line([-1, -19], [9, -14]); line([25, -19], [16, -14]); }
-    if (m === "cry"){ c.strokeStyle = "#2f7fd0"; const d = face.t * 26 % 16; line([5, 2 + d], [5, 6 + d]); line([20, 2 + d], [20, 6 + d]); c.strokeStyle = INK; }
+    if (K.oldBrows && m === "angry" && !eyeless){ line([-1, -19], [9, -14]); line([25, -19], [16, -14]); }
+    K.features(m); c.fillStyle = c.strokeStyle = INK; c.lineWidth = 3.5;
     if (face.lips && face.open > .02){ // शब्द के हिसाब से मुँह: [कितना खुला, कितना चौड़ा (+) या गोल (-)]
       const [o, w] = face.lips, k = Math.min(1, .35 + face.open);
       if (o < .06){ c.beginPath(); c.moveTo(6 - w * 2, 13); c.lineTo(18 + w * 2, 13); c.stroke(); }
@@ -648,7 +672,7 @@ const CharacterEngine = (() => {
     else if (hold && hold !== "guitar") prop(c, hold, a2[1][0], a2[1][1], look.color, face.t);
     c.strokeStyle = INK; c.lineWidth = lw;
     if (face.prop === "guitar") torso(() => { c.save(); c.translate(12, -38); c.rotate(-.35); c.fillStyle = "#c98a3a"; c.lineWidth = 3; for (const [q, w] of [[-14, 19], [8, 14]]){ c.beginPath(); c.arc(q, 0, w, 0, 7); c.fill(); c.stroke(); } c.beginPath(); c.arc(-14, 0, 19, 0, 7); c.arc(8, 0, 14, 0, 7); c.fill(); c.lineWidth = 7; line([16, 0], [78, 0]); c.fillStyle = INK; c.beginPath(); c.arc(-2, 0, 5, 0, 7); c.fill(); c.restore(); });
-    c.lineWidth = lw; line(root, ...a2);
+    c.lineWidth = lw; K.arm(root, ...a2); K.hand(a2[0], a2[1], !!hold && hold !== "guitar" && face.prop !== "dhol", true);
     if (face.ride){ c.save(); if (rot) c.rotate(-rot); c.translate(0, lift); ride(c, face.ride, look.color, face.t, INK); c.restore(); c.strokeStyle = INK; c.lineWidth = lw; }
     // सिर की जगह, ताकि बुलबुला और निशान सही जगह बनें
     const mt = new DOMMatrix().scale(dir * turn, 1).rotate(rot * 180 / Math.PI).transformPoint({x:hd[0], y:hd[1]});
@@ -667,10 +691,10 @@ const CharacterEngine = (() => {
   }
   /* किसी सीन में कपड़े या उम्र अलग हो तो वही किरदार, बस रूप थोड़ा बदला हुआ */
   function dressed(look, wear, age){
-    if (!wear && !age) return look; const o = {...look}; if (wear && look.beast === "none") o.outfit = wear;
+    if (!wear && !age) return look; const o = {...look}; if (wear && look.beast === "none"){ o.outfit = wear; if (Wardrobe.OUT[wear]) o.bottom = "auto"; }
     if (age === "kid"){ o.size = "kid"; o.beard = "none"; if (o.hair === "sides") o.hair = "short"; if (o.hairColor === "#a4abb3") o.hairColor = INK; o.pitch = Math.min(1.5, look.pitch * 1.28); }
     if (age === "young"){ if (["tiny", "kid"].includes(o.size)) o.size = "normal"; if (o.hair === "sides") o.hair = "short"; if (o.hairColor === "#a4abb3") o.hairColor = INK; if (look.size === "kid") o.pitch = Math.max(.65, look.pitch * .84); }
-    if (age === "aged"){ if (["tiny", "kid"].includes(o.size)) o.size = "normal"; o.hairColor = "#a4abb3"; if (o.glasses === "none") o.glasses = "clear"; if (["short", "spikes", "curly", "mohawk", "none"].includes(o.hair)) o.hair = "sides"; o.held = o.held === "none" ? "stick" : o.held; o.pitch = Math.max(.65, look.pitch * (look.size === "kid" ? .72 : .9)); }
+    if (age === "aged"){ if (["tiny", "kid"].includes(o.size)) o.size = "normal"; o.hairColor = "#a4abb3"; if (o.glasses === "none") o.glasses = "clear"; if (["short", "spikes", "curly", "mohawk", "none"].includes(o.hair)) o.hair = "sides"; o.cheeks = "wrinkle"; o.posture = "stoop"; o.held = o.held === "none" ? "stick" : o.held; o.pitch = Math.max(.65, look.pitch * (look.size === "kid" ? .72 : .9)); }
     return o;
   }
   // लाइब्रेरी और लाइनों में दिखने वाली छोटी तस्वीर

@@ -84,7 +84,7 @@ const Prompts = (() => {
   const O = CharacterEngine.OPTIONS;
   const VOICE = CharacterEngine.VOICE_TYPES;
   const COLOR = [["#1746d1", "नीला"], ["#a8281a", "लाल"], ["#227046", "हरा"], ["#a02a6d", "गुलाबी"], ["#7a3a9c", "बैंगनी"], ["#b25a00", "नारंगी"], ["#6b4226", "भूरा"], ["#0f6b75", "फ़िरोज़ी"], ["#3a424b", "काला"]];
-  const LOOK = [["जीव", "beast", O.beast], ["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held], ["पीठ पर", "back", O.back], ["चमक", "aura", O.aura], ["पैर", "legs", O.legs], ["हाथ", "arms", O.arms], ["आवाज़ का असर", "vfx", O.vfx], ["स्वभाव", "trait", O.trait]];
+  const LOOK = [["जीव", "beast", O.beast], ["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held], ["पीठ पर", "back", O.back], ["चमक", "aura", O.aura], ["पैर", "legs", O.legs], ["हाथ", "arms", O.arms], ["आवाज़ का असर", "vfx", O.vfx], ["स्वभाव", "trait", O.trait], ["चेहरा", "face", O.face], ["नाक", "nose", O.nose], ["गाल", "cheeks", O.cheeks], ["माथे पर", "tilak", O.tilak], ["गहने", "jewel", O.jewel], ["कपड़े का डिज़ाइन", "pattern", O.pattern], ["नीचे", "bottom", O.bottom], ["जूते", "shoes", O.shoes], ["पेट", "belly", O.belly], ["सहारा", "aid", O.aid], ["त्वचा", "skin", O.skin]];
   const TUNE = AudioEngine.MUSIC.filter(m => m[0] !== "own"), norm = s => Story.nfc(s).replace(/[\[\]।"'*`]/g, "").trim();
   // हूबहू वही शब्द; न हो तो जो सबसे ज़्यादा मिलता हो ("गुलाबी रंग", "लंबे काले बाल")
   const pickOf = (l, v) => { const n = norm(v); if (!n) return; const hit = l.find(x => norm(x[1]) === n); if (hit) return hit; const words = n.split(/\s+/); let best, top = 0; for (const x of l){ const w = norm(x[1]).split(/\s+/), k = w.filter(q => words.some(z => z === q || (q.length > 3 && z.startsWith(q.slice(0, -1))))).length / w.length; if (k > top){ top = k; best = x; } } return top >= .5 ? best : undefined; };
@@ -201,6 +201,7 @@ ${LOOK.map(([k, , l]) => `${k}: ${list(l)}`).join("\n")}
 [साउंड: ...] ${list(L.sfx[1])}
 [साथ: मोहित ताली बजाओ] यानी इसी समय दूसरा किरदार क्या करे
 [सवारी: ...] ${list(L.mount[1])}
+[बन जाओ: शेर] किरदार जादू से रूप बदले; वापस आने पर [बन जाओ: खुद]
 [धीमी चाल: हाँ] सिर्फ़ सबसे दमदार पल पर
 [रुको: 1] यानी लाइन के बाद एक सेकंड रुको
 
@@ -211,6 +212,14 @@ ${LOOK.map(([k, , l]) => `${k}: ${list(l)}`).join("\n")}
 [ढंग: ...] ${list(P.look[1])}
 [सजावट: ...] ${list(P.decor[1])} (सिर्फ़ त्योहार या जश्न में)
 [म्यूज़िक: ...] ${list(P.music[1])} (जब इस सीन का मूड बाकी कहानी से अलग हो)
+[ऋतु: ...] ${list(P.season[1])}
+[शहर: ...] ${list(P.city[1])} (कहानी उसी शहर की हो तभी)
+[आसमान: ...] ${list(P.sky[1])}
+[रंग: ...] ${list(P.hue[1])} (मूड बहुत अलग हो तभी)
+[समय बीते: ...] ${list(P.till[1])} (सीन के बीच में दिन से रात हो तब)
+[पालतू: ...] ${list(P.pet[1])}
+[बोर्ड: राजू स्टोर] दुकान या जगह के बोर्ड पर लिखा नाम
+[हालत: राजू चोटिल] ${list(Story.STATES)}
 [भीड़: 12] पीछे कितने लोग खड़े हों, 0 से 20
 [सामान: कुर्सी 30, मेज़ 60] यानी चीज़ और वो बाएँ से कितने प्रतिशत पर हो। चीज़ें: ${ScenesEngine.PROP_LIST.map(x => x[1]).join(", ")}
 [कपड़े: राजू सूट] या [उम्र: राजू बच्चा] सिर्फ़ इसी सीन के लिए; उम्र: ${list(Story.AGES)}
@@ -225,5 +234,40 @@ ${sample}
 
 ${end}`;
   }
-  return {before, TYPES, LENGTHS, make, partsOf, read, plan, auto, split, CUT};
+  const photo = () => `इस फ़ोटो में जो इंसान सबसे साफ़ दिख रहा है, उससे मिलता जुलता एक कार्टून किरदार बनाना है। वो कौन है ये मत बताना, सिर्फ़ रूप लिखो। जवाब में सिर्फ़ एक लाइन दो, ठीक इस ढंग में:
+रूप: किरदार | त्वचा: ... | चेहरा: ... | बाल: ... | बालों का रंग: ... | चश्मा: ... | दाढ़ी मूँछ: ... | नाक: ... | गाल: ... | माथे पर: ... | गहने: ... | सिर पर: ... | कपड़े: ... | कपड़ों का रंग: ... | कपड़े का डिज़ाइन: ... | कद: ... | आवाज़: ...
+
+सिर्फ़ इन शब्दों में से चुनो, हूबहू:
+${LOOK.filter(l => !["beast", "back", "aura", "legs", "arms", "vfx", "trait", "held", "head", "aid", "belly"].includes(l[1])).map(([k, , l]) => `${k}: ${list(l)}`).join("\n")}`;
+  // लिखी हुई कहानी के लिए AI सिर्फ़ एक्शन वगैरह चुनता है, डायलॉग नहीं छूता
+  const brain = items => { let n = 0, s = 0; return `नीचे एक हिंदी स्टिकमैन कार्टून की कहानी है। पूरी कहानी समझो, फिर हर लाइन के लिए एक्शन और भाव चुनो। इशारा और मूड वही हो जो उस पल में असली इंसान का होता, ताने और मज़ाक को भी समझो। डायलॉग मत बदलना।
+
+जवाब में सिर्फ़ ऐसी लाइनें दो, और कुछ नहीं:
+3 | एक्शन: हँसो | भाव: खुश
+स2 | रोशनी: शाम | म्यूज़िक: दुखी
+
+नियम:
+- नंबर के बाद सिर्फ़ वही लिखो जो ज़रूरी हो। हर लाइन में एक्शन ज़रूरी नहीं, एक ही एक्शन बार बार मत देना।
+- असर और साउंड सिर्फ़ दमदार पल पर।
+- सिर्फ़ इन शब्दों में से, हूबहू:
+एक्शन: ${list(Story.ACTIONS)}
+भाव: ${list(Story.LINE.mood[1])}
+लहजा: ${list(Story.LINE.tone[1])}
+कैमरा: ${list(Story.LINE.cam[1])}
+असर: ${list(Story.LINE.fx[1])}
+साउंड: ${list(Story.LINE.sfx[1].filter(x => !x[0].startsWith("own:")))}
+रोशनी: ${list(Story.PLACE.light[1])}
+मौसम: ${list(Story.PLACE.weather[1])}
+रंग: ${list(Story.PLACE.hue[1])}
+म्यूज़िक: ${list(Story.PLACE.music[1])}
+
+कहानी:
+${items.map(i => i.type === "scene" ? `स${++s}. सीन: ${Story.label(Story.SCENES, i.scene)}` : i.type === "line" ? `${++n}. ${i.who || "सुनाने वाला"}: ${i.say}` : "").filter(Boolean).join("\n")}`; };
+  function readBrain(text, items){
+    const ls = items.filter(i => i.type === "line"), ss = items.filter(i => i.type === "scene"), out = {lines:{}, scenes:[]}, L = Story.LINE, P = Story.PLACE, exact = (l, v) => l.find(x => norm(x[1]) === norm(v))?.[0], KL = {"एक्शन":["action", Story.ACTIONS], "भाव":["mood", L.mood[1]], "लहजा":["tone", L.tone[1]], "कैमरा":["cam", L.cam[1]], "असर":["fx", L.fx[1]], "साउंड":["sfx", L.sfx[1]]}, KS = {"रोशनी":["light", P.light[1]], "मौसम":["weather", P.weather[1]], "रंग":["hue", P.hue[1]], "म्यूज़िक":["music", P.music[1]]};
+    for (const raw of Story.nfc(text).split(/\n/)){ const m = raw.replace(/[*`]/g, "").match(/^\s*(स)?\s*(\d+)\s*[.|]\s*(.+)$/); if (!m) continue; const it = (m[1] ? ss : ls)[m[2] - 1]; if (!it) continue; const o = {}, K = m[1] ? KS : KL;
+      for (const b of m[3].split("|")){ const [k, ...v] = b.split(/[:：]/), f = Object.entries(K).find(x => norm(x[0]) === norm(k)), hit = f && exact(f[1][1], v.join(":")); if (hit) o[f[1][0]] = hit; } if (!it.who){ delete o.action; delete o.mood; } if (Object.keys(o).length) m[1] ? out.scenes[m[2] - 1] = {scene:it.scene, ...o} : out.lines[Auto.keyOf(it)] = o; }
+    return out;
+  }
+  return {photo, brain, readBrain, before, TYPES, LENGTHS, make, partsOf, read, plan, auto, split, CUT};
 })();

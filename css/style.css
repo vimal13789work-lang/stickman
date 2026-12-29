@@ -270,3 +270,23 @@ label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items
 #rows li.line>.grip{grid-column:1}#rows li.line>.face{grid-column:2}#rows li.line>.name{grid-column:3;grid-row:1}#rows li.line>.del{grid-column:4;grid-row:1}#rows li{scroll-margin:8px 0 96px}
 .me .seg.mode{background:rgba(21,24,31,.1);margin:6px 0;align-self:flex-start}.me .seg.mode button{background:transparent}.me .seg.mode [aria-pressed=true]{background:#15181f!important;color:#fff}
 @media(max-width:860px){#toast{bottom:80px;width:max-content}#toast span{font-size:15px}}
+
+/* पेज के रंग */
+html[data-skin=mint]{--mark:#5fd6a8;--mark-soft:#dcf7ec}html[data-skin=sky]{--mark:#7cc4ff;--mark-soft:#e0f1ff}html[data-skin=rose]{--mark:#ff9dbb;--mark-soft:#ffe8ef}html[data-skin=orange]{--mark:#ffa552;--mark-soft:#ffeddb}
+html.dark[data-skin=mint]{--mark-soft:#1f4538}html.dark[data-skin=sky]{--mark-soft:#1f3c55}html.dark[data-skin=rose]{--mark-soft:#4d2a37}html.dark[data-skin=orange]{--mark-soft:#4c3219}
+html:not([data-skin=yellow]) button.main:hover:not(:disabled){background:var(--mark)}
+.skins .dot{width:18px;height:18px;border-radius:50%;display:inline-block;border:1.5px solid rgba(0,0,0,.25)}
+/* पसंदीदा का तारा, मेरी जगहें */
+.cell{position:relative;display:flex;flex-direction:column}.cell>.tile{flex:1;width:100%}.cell:has(>.tile[hidden]){display:none}
+.star{position:absolute;top:5px;right:5px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.86);color:#9aa1ae;font-size:18px;line-height:1;z-index:1}.star[aria-pressed=true]{color:#e09a00;background:#fff}.star.x{font-size:14px;color:#15181f}
+#cards li{position:relative}.fam input{margin-top:4px;width:100%;padding:2px 8px}
+.pair{display:inline-flex}.pair .ic{width:32px}
+/* सेव की हुई आवाज़ें */
+.clips li,.heard li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.clips li>span,.heard li>span{flex:1;min-width:0;overflow-wrap:anywhere}.clips b{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px}.clips small{color:var(--soft);white-space:nowrap}.clips li.ok small{color:#1f7a4d}html.dark .clips li.ok small{color:#6fd3a0}
+button.live{background:var(--red);border-color:var(--red);color:#fff}html.dark button.live{color:#15181f}
+/* सरकाना */
+#rows li{touch-action:pan-y}#rows li.sliding{transition:none;box-shadow:0 2px 10px rgba(0,0,0,.15);position:relative;z-index:2;background:var(--paper)}#rows li[data-go=del]{background:#ffd9d5!important}#rows li[data-go=copy]{background:var(--mark-soft)!important}html.dark #rows li[data-go=del]{background:#5a2a27!important}
+/* गाइड */
+#guide{position:fixed;inset:0;z-index:50}#guide>i{position:absolute;border-radius:12px;box-shadow:0 0 0 200vmax rgba(12,14,20,.66),0 0 0 3px var(--mark);transition:all .25s;pointer-events:none}#guide .card1{position:absolute;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));background:var(--paper);border-radius:16px;padding:14px 16px;font-size:17px}#guide .line{margin:8px 0 0}#guide .chips{margin:0}
+@media(prefers-reduced-motion:reduce){#guide>i{transition:none}}
+@media(max-width:860px){#tab-story .head .ic{width:34px;min-height:34px}#tab-story .head .seg button{padding:2px 7px;font-size:14px}#tab-story .head{gap:2px!important}#dictate{display:none}#tab-cast .head{flex-wrap:wrap}#tab-cast .head .chips{margin:0;gap:6px}#tab-cast .head .chips button{padding:4px 10px;font-size:14px}}

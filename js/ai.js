@@ -6,7 +6,7 @@ const AI = (() => {
   // ChatGPT, Groq और OpenRouter एक ही तरीके से बात करते हैं
   const openai = base => ({
     head:bearer, listURL:base + "/models", rows:d => d.data || [],
-    ask:(model, msgs) => ({url:base + "/chat/completions", body:{model, messages:msgs}}),
+    ask:(model, msgs) => ({url:base + "/chat/completions", body:{model, messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"text", text:m.content}, {type:"image_url", image_url:{url:"data:image/jpeg;base64," + m.image}}]} : m)}}),
     read:d => { const c = d.choices?.[0]?.message?.content; return Array.isArray(c) ? c.map(x => x.text || "").join("") : c || ""; },
   });
   const NOT = /audio|realtime|image|tts|transcribe|embed|moderation|search|codex|instruct|whisper|guard|orpheus|safeguard|robotics|computer|live|omni|veo|lyria|nano|gemma|deep-research/i;
@@ -17,14 +17,14 @@ const AI = (() => {
       head:k => ({"x-goog-api-key":k}), listURL:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
       rows:d => (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => ({id:m.name.replace(/^models\//, ""), name:m.displayName})),
       keep:m => /^gemini/.test(m.id) && !NOT.test(m.id), want:[/^gemini-flash-latest$/, /^gemini-[\d.]+-flash$/, /flash/],
-      ask:(model, msgs) => ({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, body:{contents:msgs.map(m => ({role:m.role === "user" ? "user" : "model", parts:[{text:m.content}]}))}}),
+      ask:(model, msgs) => ({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, body:{contents:msgs.map(m => ({role:m.role === "user" ? "user" : "model", parts:[...(m.image ? [{inline_data:{mime_type:"image/jpeg", data:m.image}}] : []), {text:m.content}]}))}}),
       read:d => (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("")},
     openai:{name:"ChatGPT", hint:"OpenAI का। इसकी API के पैसे लगते हैं, ChatGPT के प्लान से अलग।", keys:"https://platform.openai.com/api-keys",
       ...openai("https://api.openai.com/v1"), keep:m => /^(gpt-|o\d|chatgpt)/.test(m.id) && !NOT.test(m.id) && !/-pro/.test(m.id), want:[/^gpt-[\d.]+-mini$/, /mini/]},
     claude:{name:"Claude", hint:"Anthropic का। इसकी API के पैसे लगते हैं, Claude के प्लान से अलग।", keys:"https://platform.claude.com/settings/keys",
       head:k => ({"x-api-key":k, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"}), listURL:"https://api.anthropic.com/v1/models?limit=1000",
       rows:d => (d.data || []).map(m => ({id:m.id, name:m.display_name, max:m.max_tokens})), keep:() => true, want:[/sonnet/],
-      ask:(model, msgs, max) => ({url:"https://api.anthropic.com/v1/messages", body:{model, max_tokens:Math.min(max || 8000, 16000), messages:msgs}}),
+      ask:(model, msgs, max) => ({url:"https://api.anthropic.com/v1/messages", body:{model, max_tokens:Math.min(max || 8000, 16000), messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"image", source:{type:"base64", media_type:"image/jpeg", data:m.image}}, {type:"text", text:m.content}]} : m)}}),
       read:d => (d.content || []).filter(p => p.type === "text").map(p => p.text).join("")},
     groq:{name:"Groq", hint:"मुफ़्त में भी चलता है और बहुत तेज़ है। लंबी मूवी में इसकी मुफ़्त सीमा जल्दी आ सकती है।", keys:"https://console.groq.com/keys",
       ...openai("https://api.groq.com/openai/v1"), keep:m => !NOT.test(m.id), want:[/llama-3\.3-70b/, /120b/, /70b/]},
@@ -81,5 +81,5 @@ const AI = (() => {
       }
     }
   }
-  return {LIST, st, save, connect, forget, ready, chat};
+  return {LIST, st, save, connect, forget, ready, chat, sees:() => ["gemini", "openai", "claude"].includes(st.use)};
 })();

@@ -37,42 +37,42 @@ const Cloud = (() => {
   const nameKey = n => Story.nfc(n).trim().toLowerCase();
   async function snapshot(){
     const vids = (await Videos.all()).filter(v => v.auto && v.status !== "done" && !v.draft).map(({keys, segs, frac, conf, ...v}) => ({...v, status:"stopped"}));
-    return {app:"stickman", v:3, at:Date.now(), stories:copy(stories.filter(s => !s.seed)), characters:copy(CharacterEngine.list()), settings:{...set}, setAt:+keep("stickman-settings-at") || 0, words:load("stickman-words", {}), says:copy(says), saysAt:+keep("stickman-says-at") || 0, sounds:load("stickman-sounds", []), jobs:vids, gone:load("stickman-gone", {}), current:sid};
+    return {app:"stickman", v:3, at:Date.now(), stories:copy(stories.filter(s => !s.seed)), characters:copy(CharacterEngine.list()), settings:{...set}, setAt:+keep("stickman-settings-at") || 0, words:load("stickman-words", {}), says:copy(says), saysAt:+keep("stickman-says-at") || 0, sounds:load("stickman-sounds", []), places:load("stickman-places", []), kits:load("stickman-kits", []), favs:load("stickman-favs", []), jobs:vids, gone:load("stickman-gone", {}), current:sid};
   }
   // जो पिछली बार था और अब नहीं है, वो हटाया गया है: उसका निशान रखते हैं ताकि दूसरे कंप्यूटर से वापस न आ जाए
-  function buried(d){ const was = load("stickman-synced", null), now = [...d.stories.map(s => "s:" + s.id), ...d.characters.map(c => "c:" + nameKey(c.name)), ...d.jobs.map(j => "j:" + j.id)]; if (was) for (const k of was) if (!now.includes(k)) d.gone[k] ||= Date.now(); for (const k of now) if (was && !was.includes(k)) delete d.gone[k]; return d; }
+  function buried(d){ const was = load("stickman-synced", null), now = [...d.stories.map(s => "s:" + s.id), ...d.characters.map(c => "c:" + nameKey(c.name)), ...d.jobs.map(j => "j:" + j.id), ...(d.places || []).map(p => "p:" + p.id), ...(d.kits || []).map(k => "k:" + k.id), ...(d.favs || []).map(f => "f:" + f)]; if (was) for (const k of was) if (!now.includes(k)) d.gone[k] ||= Date.now(); for (const k of now) if (was && !was.includes(k)) delete d.gone[k]; return d; }
   function merge(a, b){ // a = यहाँ का, b = बाहर का
     const gone = {...a.gone}; for (const k in b.gone || {}) gone[k] = Math.max(gone[k] || 0, b.gone[k]);
     const join = (x, y, key, pre) => { const m = new Map(x.map(i => [key(i), i])); for (const i of y || []){ const k = key(i), o = m.get(k); if (!o || (i.at || 0) > (o.at || 0)) m.set(k, pre === "c:" && o ? {...i, id:o.id} : i); } return [...m.values()].filter(i => !(gone[pre + key(i)] > (i.at || 0))); };
-    return {...a, stories:join(a.stories, b.stories, s => s.id, "s:"), characters:join(a.characters, b.characters, c => nameKey(c.name), "c:"), jobs:join(a.jobs, b.jobs, j => j.id, "j:"),
+    return {...a, stories:join(a.stories, b.stories, s => s.id, "s:"), characters:join(a.characters, b.characters, c => nameKey(c.name), "c:"), jobs:join(a.jobs, b.jobs, j => j.id, "j:"), places:join(a.places || [], b.places, p => p.id, "p:"), kits:join(a.kits || [], b.kits, k => k.id, "k:"), favs:[...new Set([...(a.favs || []), ...(b.favs || [])])].filter(f => !gone["f:" + f]),
       settings:(b.setAt || 0) > a.setAt ? b.settings : a.settings, setAt:Math.max(a.setAt, b.setAt || 0), words:{...b.words, ...a.words}, says:(b.saysAt || 0) > a.saysAt ? b.says : a.says, saysAt:Math.max(a.saysAt, b.saysAt || 0), sounds:[...new Map([...(b.sounds || []), ...a.sounds].map(s => [s.id, s])).values()], gone};
   }
   async function adopt(d){ // मिली हुई पोटली को ऐप में लगाना
     const mine = stories.find(s => s.id === sid), next = d.stories.length ? d.stories : stories, now = next.find(s => s.id === sid);
     stories = copy(next); saveStories(); CharacterEngine.replaceAll(d.characters); for (const k in DEF) if (typeof d.settings?.[k] === typeof DEF[k]) set[k] = d.settings[k]; if (set.narrator !== "auto") set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); keep("stickman-settings-at", String(d.setAt));
-    keep("stickman-words", JSON.stringify(d.words || {})); Story.relearn(); says = d.says || []; keep("stickman-says", JSON.stringify(says)); keep("stickman-says-at", String(d.saysAt || 0)); keep("stickman-sounds", JSON.stringify(d.sounds || [])); ownSounds(); keep("stickman-gone", JSON.stringify(d.gone || {}));
+    keep("stickman-words", JSON.stringify(d.words || {})); Story.relearn(); says = d.says || []; keep("stickman-says", JSON.stringify(says)); keep("stickman-says-at", String(d.saysAt || 0)); keep("stickman-sounds", JSON.stringify(d.sounds || [])); ownSounds(); for (const k of ["places", "kits", "favs"]) keep("stickman-" + k, JSON.stringify(d[k] || [])); keep("stickman-gone", JSON.stringify(d.gone || {}));
     const have = new Set((await Videos.all()).map(v => v.id)); for (const j of d.jobs || []) if (!have.has(j.id)) await Videos.save({...j, keys:[]}, true);
     if (!now) openStory(stories.find(s => s.id === d.current) || stories.slice().sort((a, b) => b.at - a.at)[0]); else if (!mine || JSON.stringify(now.items) !== JSON.stringify(items)) openStory(now); else build(true);
     charactersChanged(); if (tabNow !== "video" && !$("sub").hidden === false) redraw();
   }
-  const assetsOf = d => [...new Set([...d.stories.flatMap(s => usedAssets(s.items)), ...(d.jobs || []).flatMap(j => usedAssets(j.items || [])), ...(d.sounds || []).map(s => s.id), d.settings.logo, d.settings.musicfile, d.settings.introvid, d.settings.outrovid].filter(Boolean))];
+  const assetsOf = d => [...new Set([...d.stories.flatMap(s => usedAssets(s.items)), ...(d.jobs || []).flatMap(j => usedAssets(j.items || [])), ...(d.sounds || []).map(s => s.id), ...(d.places || []).flatMap(p => [p.bg, p.bg0]), ...(d.kits || []).flatMap(k => [k.set.logo, k.set.musicfile, k.set.introvid, k.set.outrovid]), d.settings.logo, d.settings.musicfile, d.settings.introvid, d.settings.outrovid].filter(Boolean))];
 
   async function sync(loud){
     if (busy || !ready()) return; if (!["idle", "play"].includes(mode)){ dirty = true; return later(60000); } busy = true; dirty = false; note = ""; paint();
     try {
       if (!st.who){ const u = await (await call("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")).json(); st.who = u.user?.emailAddress || "Google"; }
       const list = await files(), id = list.get(FILE), out = id ? await (await call(`${API}/${id}?alt=media`)).json().catch(() => null) : null;
-      const local = buried(await snapshot()), sum = out && out.app === "stickman" ? merge(local, out) : local, pick = x => JSON.stringify([x.stories.map(s => [s.id, s.at]).sort(), x.characters.map(c => [nameKey(c.name), c.at || 0]).sort(), x.jobs.map(j => j.id).sort(), x.setAt, x.saysAt, x.sounds.length, Object.keys(x.words || {}).length, Object.keys(x.gone).length]);
+      const local = buried(await snapshot()), sum = out && out.app === "stickman" ? merge(local, out) : local, pick = x => JSON.stringify([x.stories.map(s => [s.id, s.at]).sort(), x.characters.map(c => [nameKey(c.name), c.at || 0]).sort(), x.jobs.map(j => j.id).sort(), x.setAt, x.saysAt, x.sounds.length, (x.places || []).map(p => p.id).sort(), (x.kits || []).map(p => p.id).sort(), (x.favs || []).slice().sort(), Object.keys(x.words || {}).length, Object.keys(x.gone).length]);
       // पहले फ़ाइलें आएँ, फिर कहानी, ताकि रिकॉर्डिंग और फ़ोटो गायब न दिखें
       const ids = assetsOf(sum); let n = 0; for (const a of ids){ n++; const got = await Assets.read(a), key = "asset-" + a; if (got && !list.has(key)){ note = `फ़ाइलें भेज रहे हैं: ${n} / ${ids.length}`; paint(); await send(key, got); } else if (!got && list.has(key)){ note = `फ़ाइलें ला रहे हैं: ${n} / ${ids.length}`; paint(); await Assets.add(await (await call(`${API}/${list.get(key)}?alt=media`)).blob(), a); } }
       note = ""; if (pick(sum) !== pick(local) && mode === "idle"){ await adopt(sum); if (loud) toast("दूसरे कंप्यूटर का काम यहाँ आ गया।"); }
       if (!out || pick(sum) !== pick(out)) await send(FILE, new Blob([JSON.stringify({...sum, current:sid})], {type:"application/json"}), id);
-      keep("stickman-synced", JSON.stringify([...sum.stories.map(s => "s:" + s.id), ...sum.characters.map(c => "c:" + nameKey(c.name)), ...sum.jobs.map(j => "j:" + j.id)])); keep("stickman-gone", JSON.stringify(sum.gone)); st.at = Date.now(); keepSt();
+      keep("stickman-synced", JSON.stringify([...sum.stories.map(s => "s:" + s.id), ...sum.characters.map(c => "c:" + nameKey(c.name)), ...sum.jobs.map(j => "j:" + j.id), ...sum.places.map(p => "p:" + p.id), ...sum.kits.map(k => "k:" + k.id), ...sum.favs.map(f => "f:" + f)])); keep("stickman-gone", JSON.stringify(sum.gone)); st.at = Date.now(); keepSt();
     } catch (e){ console.error(e); note = explainAI(e); if (loud) toast(note); dirty = true; }
     busy = false; paint(); if (dirty && ready()) later(60000);
   }
   const later = (ms = 15000) => { clearTimeout(timer); timer = setTimeout(() => sync(), ms); };
-  function touch(k){ if (busy || !st.on || !/^stickman-(stories|library|settings|words|says|sounds)$/.test(k)) return; dirty = true; if (ready()) later(); }
+  function touch(k){ if (busy || !st.on || !/^stickman-(stories|library|settings|words|says|sounds|places|kits|favs)$/.test(k)) return; dirty = true; if (ready()) later(); }
   addEventListener("beforeunload", e => { if (busy) e.preventDefault(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && dirty && ready()) sync(); else if (!document.hidden && ready() && Date.now() - st.at > 120000) sync(); });
 
