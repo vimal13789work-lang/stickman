@@ -291,6 +291,7 @@ const GraphicsEngine = (() => {
         const k = T.beats.indexOf(n), big = MOVES[a] || a === "shake" || BIG[a] || n.item.also || n.item.then || n.give || n.mount[who]; let run = 0; for (let p = k; p >= 0 && !T.beats[p].first; p--) if (T.beats[p].who) run++;
         if (n.first || run % 5 === 0) z = 1; else if (big) z = MOVES[a] ? 1.2 : 1.25; else if (mate && run % 5 === 2) two = true; else if (mate && !spun && run % 5 === 4 && n.talk > 1.2) over = true; else z = 1.7;
       }
+      if (!own && Object.keys(n.from).some(k => n.up0?.[k] || n.up1?.[k])){ two = over = false; z = Math.min(z, who && (n.up0[who] || n.up1[who]) ? 1.2 : 1); } // कोई पेड़ पर हो तो इतना पास नहीं जाते कि वो कट जाए
       if (spun > 90) return {z, fx:pivot(n, at), fy:H * .53};
       if (own === "pan") return {z, fx:W * (.38 + .24 * at / n.dur), fy:H / 2};
       if (two && mate){ const m = XA(n, mate, at); return {z:Math.max(1, Math.min(1.55, W / (Math.abs(m - x) + 380 * n.size))), fx:(x + m) / 2, fy:g - 150 * n.size}; }

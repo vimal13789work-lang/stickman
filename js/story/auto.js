@@ -18,7 +18,7 @@ const Auto = (() => {
   /* बैकग्राउंड में जो पहले से है वो अलग से नहीं रखते: नदी सीन की अपनी चौड़ी नदी है, और नाव सिर्फ़ वहाँ जहाँ पानी हो */
   const TREES = {trees2:"trees", "trees2~2":"trees", "trees2~3":"trees", "trees2~4":"trees", trees3:"trees", "trees3~3":"trees~4", "trees3~4":"trees~3", "trees~2":"trees"}, isTree = o => /^trees/.test(o.id);
   let TOONLESS = false; // असली जैसे सीन में सिर्फ़ असली जैसी चीज़ें
-  const suits = (o, scene) => !Objects.backdrop(o) && o.base !== "stream" && !(o.id === "waterside~2" && SceneEngine.wet(scene)) && (!Objects.sails(o) || SceneEngine.wet(scene)) && !(isTree(o) && scene === "beach");
+  const suits = (o, scene) => !Objects.backdrop(o) && o.base !== "stream" && !(o.id === "waterside~2" && SceneEngine.wet(scene)) && (!Objects.sails(o) || SceneEngine.wet(scene)) && !(isTree(o) && (!SceneEngine.soil(scene) || TOONLESS && SceneEngine.scenic(scene)));
   /* ---- कहानी में जो हुआ वो पर्दे पर भी हो: नाव में बैठना, पेड़ पर चढ़ना, पेड़ के नीचे जाना, पत्थर या कुर्सी पर बैठना, कुछ छूना ---- */
   const rg = s => new RegExp(s.normalize("NFC")), BO = "(?:^|\\s)(?:नाव|नौका|किश्ती|कश्ती|बोट)", W3 = "(?:\\S+\\s+){0,3}?", END = "(?=[\\s।,!?]|$)";
   const DO = {in:rg(BO + "\\s+(?:में|पर|पे|के अंदर)\\s+" + W3 + "(?:बैठ|चढ़|सवार|आ जा|आओ)"), on:rg(BO + "\\s+(?:में|पर|की)\\s+" + W3 + "(?:बैठने|बैठे|बैठकर|बैठी|घूम|मज़ा|सैर|सफ़र)"), off:rg(BO + "\\s+से\\s+" + W3 + "(?:उतर|कूद|बाहर|नीचे)|किनारे\\s+(?:पर\\s+|पे\\s+)?(?:पहुँच|आ ग|लग|उतर)"),
@@ -47,13 +47,13 @@ const Auto = (() => {
       if (crew.size){ p.crew = cast.filter(k => crew.has(k)); const [lo, hi] = SceneEngine.free(p, W, H, set.art, "boat"); p.boatX = Math.round((lo + hi) / 2); props = props.filter(k => !Objects.sails(Objects.get(k.k))); for (const i of lines) if (i.who && aboard.has(i.who) && MOVING(i.action) && !["row", "swim", "board", "walk"].includes(i.action)) i.action = ""; }
     }
     if (p.props === "none") return [...aboard];
-    const up = new Set(), treeText = lines.some(i => /पेड़/.test(Story.nfc(i.say || "").normalize("NFC")) || Story.nfc(i.say || "").includes("पेड़".normalize("NFC")));
+    const soil = !inside && SceneEngine.soil(p.scene), up = new Set(), treeText = lines.some(i => /पेड़/.test(Story.nfc(i.say || "").normalize("NFC")) || Story.nfc(i.say || "").includes("पेड़".normalize("NFC")));
     lines.forEach((i, n) => {
       if (aboard.size && p.aboard && !says(i, DO.climb)) return; let m;
-      if (!inside && (says(i, DO.climb) || treeText && i.action === "climb")){ const who = i.action === "climb" && !says(i, DO.climb) ? [i.who] : doers(i, cast), x = spot("trees", 40, {climb:1}, [18, 82]); who.filter(Boolean).forEach((k, j) => { if (up.has(k)) return; up.add(k); give(i, k, "climb", {x:Math.max(8, Math.min(92, x + (j - (who.length - 1) / 2) * 9))}); }); return; }
+      if (soil && (says(i, DO.climb) || treeText && i.action === "climb")){ const who = i.action === "climb" && !says(i, DO.climb) ? [i.who] : doers(i, cast), x = spot("trees", 40, {climb:1}, [18, 82]); who.filter(Boolean).forEach((k, j) => { if (up.has(k)) return; up.add(k); give(i, k, "climb", {x:Math.max(8, Math.min(92, x + (j - (who.length - 1) / 2) * 9))}); }); return; }
       if (up.size && says(i, DO.down)){ for (const k of doers(i, cast)) if (up.has(k)){ up.delete(k); give(i, k, "walk"); } return; }
-      if (!inside && (m = says(i, DO.under))){ const x = spot("trees", 40, {climb:1}, [18, 82]), act = /बैठ|आराम/.test(m[1]) ? "sit" : /सो/.test(m[1]) ? "sleep" : "stand", who = doers(i, cast).filter(k => !up.has(k)); who.forEach((k, j) => give(i, k, act, {x:Math.max(8, Math.min(92, x + (x > 50 ? 1 : -1) * [-15, 11, -26, 20, 0][j % 5])), face:x})); return; }
-      if (m = says(i, DO.touch)){ const id = m[1].startsWith("प") && m[1].includes("ड़".normalize("NFC")) ? "trees" : "rocks"; if (id === "trees" && inside) return; const x = spot(id, id === "trees" ? 40 : 90, id === "trees" ? {climb:1} : {}, [18, 82]); for (const k of doers(i, cast)) give(i, k, "point", {x:Math.max(8, x - 9), face:x}); return; }
+      if (soil && (m = says(i, DO.under))){ const x = spot("trees", 40, {climb:1}, [18, 82]), act = /बैठ|आराम/.test(m[1]) ? "sit" : /सो/.test(m[1]) ? "sleep" : "stand", who = doers(i, cast).filter(k => !up.has(k)); who.forEach((k, j) => give(i, k, act, {x:Math.max(8, Math.min(92, x + (x > 50 ? 1 : -1) * [-15, 11, -26, 20, 0][j % 5])), face:x})); return; }
+      if (m = says(i, DO.touch)){ const id = m[1].startsWith("प") && m[1].includes("ड़".normalize("NFC")) ? "trees" : "rocks"; if (id === "trees" && !soil) return; const x = spot(id, id === "trees" ? 40 : 90, id === "trees" ? {climb:1} : {}, [18, 82]); for (const k of doers(i, cast)) give(i, k, "point", {x:Math.max(8, x - 9), face:x}); return; }
       if (m = says(i, DO.seat)){ const id = seatId(m[1]); if (!id || inside && id === "rocks") return; const who = doers(i, cast).slice(0, id === "chair" || id === "chairs~3" || id === "chairs~4" ? 1 : 2), x = spot(id, 90, {goal:"seat"}, [17, 83]); who.forEach((k, j) => give(i, k, "sit", {x:x + (j - (who.length - 1) / 2) * 8})); }
     });
     if (props.length) p.props = props; else if (Array.isArray(p.props)) delete p.props; return [...aboard];

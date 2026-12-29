@@ -87,7 +87,7 @@ const ScenesEngine = (() => {
     const T = (room ? ROOM : TINT)[L] || (dull ? [.86, .89, .94] : null);
     const tone = a => { if (look === "old") a = blend(a, [150, 138, 120], .42); if (look === "rural") a = blend(a, [205, 160, 105], .26); if (HUE[place.hue]) a = HUE[place.hue](a); if (place.city === "jaipur") a = blend(a, [236, 150, 128], .16); if (look === "rich"){ const m = (a[0] + a[1] + a[2]) / 3; a = a.map(x => m + (x - m) * 1.28); a = blend(a, [250, 214, 130], .06); } return T ? a.map((x, i) => x * T[i]) : a; };
     const cw = (W + PAD * 2) * q, ch = (H + PAD * 2) * q, layer = () => { const cv = newCanvas(cw, ch), c = ctxOf(cv); c.setTransform(q, 0, 0, q, PAD * q, PAD * q); return pen(c, tone, undefined, art, true); };
-    const M = layer(), N = layer(), F = room && !shot || ["cave", "undersea"].includes(scene) ? null : layer(), live = [], out = {W, H, live, room, dim, L, lit, tone, h, near:false};
+    const M = layer(), N = layer(), F = !shot && (room || ["cave", "undersea"].includes(scene)) ? null : layer(), live = [], out = {W, H, live, room, dim, L, lit, tone, h, near:false};
     const u = Math.min(1, W / 1280), sky = (SKY[L] || SKY[""]).map(s => HUE[place.hue] ? rgb(HUE[place.hue](hex(s))) : s).map(s => dull && s[0] === "#" ? rgb(blend(hex(s), place.weather === "storm" ? [104, 114, 136] : [172, 184, 200], .72)) : s);
     const add = (l, f) => live.push([l, f]), X = f => W * f;
     const glow = (p, x, y, r, o = .6) => { if (lit) halo(p.c, x, y, r, dim ? o : o * .5); };
@@ -292,7 +292,7 @@ const ScenesEngine = (() => {
     const real = SceneEngine.wants(place, opt.art), small = W * q <= 400, shot = real ? SceneEngine.want(place, small) : null; if ((place.art || opt.art) === "real" && !shot) place = {...place, art:"cartoon"};
     const key = [place.scene, place.look || "", place.light || "", place.decor || "", place.season || "", place.hue || "", place.art || opt.art || "", place.city || "", place.sky || "", place.sign || "", place.pet || "", place.house ?? "", ["rain", "storm", "snow", "fog"].includes(place.weather) ? place.weather : "", W, H, q, opt.life ? 1 : 0, shot ? shot.files.join() + (shot.small ? "s" : "") : "", opt.plant?.length ? JSON.stringify(opt.plant.map(k => [k.k, k.x, k.d, k.big, k.tint, k.on, k.flip, k.far, RealCast.loaded(k.k)])) + opt.size.toFixed(3) + RealCast.style.cast : ""].join("|");
     let x = kept.get(key); if (x){ kept.delete(key); kept.set(key, x); return x; }
-    x = make(place, W, H, g, q, opt, shot); if (shot) x.signs = shot.name === "street"; x.size = x.mid.width * x.mid.height * (x.far ? 3 : 2); held += x.size; kept.set(key, x);
+    x = make(place, W, H, g, q, opt, shot); if (shot) x.signs = SceneEngine.LETTERS.has(shot.name); x.size = x.mid.width * x.mid.height * (x.far ? 3 : 2); held += x.size; kept.set(key, x);
     for (const [k, v] of kept){ if (held <= ROOMY || kept.size < 2) break; kept.delete(k); held -= v.size; }
     return x;
   }
@@ -316,7 +316,7 @@ const ScenesEngine = (() => {
       if (x.far) lay(x.far, .3, "F"); lay(x.mid, 1, "M"); return x;
     }
     const b = opt.blur ? Math.max(0, Math.min(1, (z - 1.32) / .1)) : 0, k = d ? .4 : 1;
-    const back = cc => { shift(cc, cam, 1 + (z - 1) * k, W / 2 + (fx - W / 2) * k, H / 2 + (fy - H / 2) * k); }, mid = cc => shift(cc, cam, z, mx, fy);
+    const zf = 1 + (z - 1) * k, fyk = H / 2 + (fy - H / 2) * k, back = cc => { shift(cc, cam, zf, W / 2 + (fx - W / 2) * k, fyk); const gap = z * (x.h - fy) - zf * (x.h + 40 - fyk); if (gap > 0){ cc.translate(0, -PAD); cc.scale(1, 1 + gap / zf / (x.h + 40 + PAD)); cc.translate(0, PAD); } } /* आसमान नीचे ज़मीन तक खिंच जाए, बीच में खाली पट्टी न बचे */, mid = cc => shift(cc, cam, z, mx, fy);
     const sky = cc => { const vh = Math.min(H + PAD * 2, x.h + PAD + 64); cc.drawImage(x.far, 0, 0, x.far.width, x.far.height * vh / (H + PAD * 2), -PAD, -PAD, W + PAD * 2, vh); };
     if (opt.spin && opt.gentle){ // हल्का घूमना: दुनिया थोड़ी सी सरकती है और उतनी ही बड़ी होती है, ताकि किनारे पर उल्टी तस्वीर या उल्टी लिखाई कभी न दिखे
       if (b < 1){ if (x.far){ c.save(); back(c); nudge(c, W, H, opt.spin * .4); sky(c); liveOf(x, c, "F", t, opt); c.restore(); } c.save(); mid(c); nudge(c, W, H, opt.spin); c.drawImage(x.mid, -PAD, -PAD, W + PAD * 2, H + PAD * 2); liveOf(x, c, "M", t, opt); c.restore(); }

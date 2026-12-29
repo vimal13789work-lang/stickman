@@ -1,0 +1,8 @@
+scenery/ के चित्र tools/scenery के कोड से बने हैं। The pictures here are rendered from our own three.js scenes.
+
+3D models used in some of them (stations, palace, airport and so on), all CC0 1.0 (public domain, no credit required):
+- Poly Haven, https://polyhaven.com (most of them)
+- Mint, https://mint.gg/free-3d-models (AI-generated, released as CC0)
+collected in https://github.com/ChrisWu132/real-3d-models (branch glb; code MIT)
+
+Trees: @dgreenheck/ez-tree (MIT). three.js (MIT).
