@@ -29,7 +29,13 @@ const MovementEngine = (() => {
   const seat = t => pose([.35, .75], [.5, .75], [1.45, -1.45], [1.55, -1.5], 0, 0, S(t * 1.3) * .02);
   // e = आवाज़ का ज़ोर (0 से 1): ज़ोर से बोलने पर हाथ और सिर ज़्यादा हिलते हैं
   const talk = (t, e) => pose([-.3, .2], [.45 + e * .4 + S(t * 3.1) * .22, .95 + e * .45 + S(t * 4.3) * .3], [-.16, 0], [.16, 0], .02, 0, (e - .5) * .1 + S(t * 4) * .03);
-  const walk = ph => { const s = S(ph), c = Math.cos(ph); return pose([-s * .55, .35], [s * .55, .35], [s * .5, -.1 - Math.max(0, c) * .75], [-s * .5, -.1 - Math.max(0, -c) * .75], .06); };
+  /* असली इंसान की चाल: कूल्हा आगे पीछे, एड़ी टिकने पर घुटना हल्का मुड़े, पैर उठाकर लाते समय पूरा मुड़े, हाथ उल्टे पैर के साथ।
+     p = चक्र में कहाँ (0 = एड़ी अभी टिकी, .5 = दूसरी एड़ी) */
+  const bump = (p, at, wide) => { let d = Math.abs(((p - at) % 1 + 1.5) % 1 - .5); d /= wide; return Math.exp(-d * d); };
+  const GAITS = {walk:{hip:p => .08 + .43 * C(p * 6.2832) - .03 * C(p * 12.566), knee:p => -(.05 + .2 * bump(p, .13, .09) + .98 * bump(p, .73, .135)), arm:p => .04 - .42 * C(p * 6.2832), elbow:p => .3 - .16 * C(p * 6.2832), lean:.045, up:0},
+    run:{hip:p => .3 + .68 * C(p * 6.2832 - .25), knee:p => -(.28 + .3 * bump(p, .1, .1) + 1.45 * bump(p, .68, .16)), arm:p => -.05 - .85 * C(p * 6.2832), elbow:p => 1.5 - .25 * C(p * 6.2832), lean:.2, up:11}};
+  function gait(kind, ph){ const g = GAITS[kind], p = ph / 6.2832 - .25, q = p + .5; return pose([g.arm(p), g.elbow(p)], [g.arm(q), g.elbow(q)], [g.hip(p), g.knee(p)], [g.hip(q), g.knee(q)], g.lean + S(ph * 2) * .012, g.up * Math.max(0, C(ph * 2 - .6)), -g.lean * .5); }
+  const walk = ph => gait("walk", ph);
   function action(a, t){
     switch (a){
       case "wave":   return pose([-.28, .15], [2.5, .35 + S(t * 11) * .45], [-.16, 0], [.16, 0]);
@@ -43,7 +49,7 @@ const MovementEngine = (() => {
       case "laugh":  return pose([.5, 1.35], [.6, 1.35], [-.18, 0], [.18, 0], -.1 + S(t * 16) * .03, Math.abs(S(t * 13)) * 3, -.16);
       case "cry":    return pose([.55, 2.3], [.6, 2.3], [-.1, 0], [.1, 0], .16, 0, .25 + S(t * 9) * .03);
       case "angry":  return pose([-.75, 1.45], [.8, -1.45], [-.24, 0], [.24, 0], .08 + S(t * 20) * .012);
-      case "run":    { const p = walk(t * 15); p[8] = .24; p[1] = p[3] = 1.3; return p; }
+      case "run":    return gait("run", t * 15);
       case "sneak":  return pose([.8, 1.2], [.9, 1.3], [-.1, -.7], [.5, -.9], .4 + S(t * 4) * .04, 0, .1);
       case "hug":    return pose([1.25, .35], [1.4, .3], [-.14, 0], [.14, 0], .1);
       case "shake":  return pose([-.28, .15], [1.15 + S(t * 12) * .14, .25], [-.16, 0], [.16, 0], .05);
@@ -156,5 +162,5 @@ const MovementEngine = (() => {
   // किसी पल में किरदार कहाँ है, और कौन सा एक्शन चल रहा है
   function xAt(b, k, q){ let x = b.from[k]; for (const s of b.segs[k] || []){ if (q < s.t) break; x = s.from + (s.to - s.from) * (MOVES[s.a] || s.push ? glide(q - s.t, s.len) : 1); } return x; }
   function segAt(b, k, q){ let r = null; for (const s of b.segs[k] || []) if (q >= s.t) r = s; return r; }
-  return {MOVES, HIT, pose, idle, stand, seat, talk, walk, action, mix, ease, carry, glide, xAt, segAt};
+  return {gait, MOVES, HIT, pose, idle, stand, seat, talk, walk, action, mix, ease, carry, glide, xAt, segAt};
 })();
