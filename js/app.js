@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false, tl:false, v:5};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", kokoro:false, speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false, tl:false, v:5};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
@@ -19,7 +19,7 @@ let past = [], future = [], lastJSON = "", lastPush = 0;
 const voiceOf = b => {
   if (b.rec) return {rec:b.rec};
   const c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1};
-  return {q:set.voiceq, voice:c.voice, pitch:c.pitch, speed:+(+set.speed * (b.rate || 1)).toFixed(3), text:b.say.trim()};
+  return {q:set.voiceq, voice:set.kokoro ? (!b.who && /priyamvada/.test(c.voice) ? "kokoro-hf_beta" : AudioEngine.twin(c.voice, c.pitch)) : c.voice, pitch:c.pitch, speed:+(+set.speed * (b.rate || 1)).toFixed(3), text:b.say.trim()};
 };
 const speaks = b => b.type === "line" && !b.mute && !!(b.rec || /[\p{L}\p{N}]/u.test(b.say));
 const spoken = () => items.filter(speaks);

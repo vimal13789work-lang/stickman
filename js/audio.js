@@ -1,5 +1,5 @@
 "use strict";
-/* ऑडियो इंजन: Piper की हिंदी आवाज़ ब्राउज़र के अंदर ही बनाता है, और उसे चित्र के साथ मिलाकर चलाता है।
+/* ऑडियो इंजन: Piper और Kokoro की हिंदी आवाज़ ब्राउज़र के अंदर ही बनाता है, और उसे चित्र के साथ मिलाकर चलाता है।
    आवाज़ के मॉडल पहली बार इंटरनेट से आते हैं, फिर इसी ब्राउज़र में सेव रहते हैं। */
 const AudioEngine = (() => {
   const HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/";
@@ -9,7 +9,15 @@ const AudioEngine = (() => {
     ["hi_IN-priyamvada-medium", "प्रियंवदा (महिला)", "priyamvada/medium/"],
     ["hi_IN-pratham-medium", "प्रथम (पुरुष)", "pratham/medium/"],
     ["hi_IN-rohan-medium", "रोहन (पुरुष)", "rohan/medium/"],
+    ["kokoro-hf_alpha", "अल्फ़ा (महिला, Kokoro)"], ["kokoro-hf_beta", "बीटा (महिला, Kokoro)"], ["kokoro-hm_omega", "ओमेगा (पुरुष, Kokoro)"], ["kokoro-hm_psi", "साई (पुरुष, Kokoro)"],
   ];
+  /* Kokoro (Apache 2.0): चारों आवाज़ें एक ही मॉडल से बनती हैं, हर आवाज़ की अपनी छोटी फ़ाइल है।
+     नीचे मॉडल की वर्णमाला है: अक्षर की जगह ही उसका नंबर है। */
+  const KHF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/", KMODEL = {key:KHF + "onnx/model_quantized.onnx", size:92.4e6, urls:[KHF + "onnx/model_quantized.onnx"]};
+  const KVOCAB = ["",";",":",",",".","!","?","","","—","…","\"","(",")","“","”"," ","̃","ʣ","ʥ","ʦ","ʨ","ᵝ","ꭧ","A","I","","","","","","O","","Q","","S","T","","","W","","Y","ᵊ","a","b","c","d","e","f","","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","ɑ","ɐ","ɒ","æ","","","β","ɔ","ɕ","ç","","ɖ","ð","ʤ","ə","","ɚ","ɛ","ɜ","","","ɟ","","ɡ","","","","","","","ɥ","","ɨ","ɪ","ʝ","","","","","","","ɯ","ɰ","ŋ","ɳ","ɲ","ɴ","ø","","ɸ","θ","œ","","","ɹ","","ɾ","ɻ","","ʁ","ɽ","ʂ","ʃ","ʈ","ʧ","","ʊ","ʋ","","ʌ","ɣ","ɤ","","χ","ʎ","","","","ʒ","ʔ","","","","","","","","ˈ","ˌ","ː","","","","ʰ","","ʲ","","","","","↓","","→","↗","↘","","","","ᵻ"];
+  const isK = id => id.startsWith("kokoro-");
+  // "सब Kokoro से" चुना हो तो Piper वाली आवाज़ की जगह उससे मिलती जुलती Kokoro आवाज़
+  const twin = (id, pitch = 1) => isK(id) ? id : "kokoro-" + (id.includes("priyamvada") ? (pitch < 1 ? "hf_beta" : "hf_alpha") : id.includes("rohan") ? "hm_psi" : "hm_omega");
   const FPS = 50;
 
   /* ---- फ़ाइलें लाना ----
@@ -22,6 +30,7 @@ const AudioEngine = (() => {
   // हल्की क्वालिटी में दो ही आवाज़ें हैं; रोहन की जगह प्रथम बोलता है
   const real = (id, q) => q === "light" && id.includes("rohan") ? "hi_IN-pratham-medium" : id;
   function voiceFiles(id, q){
+    if (isK(id)){ const u = KHF + "voices/" + id.slice(7) + ".bin"; return [KMODEL, {key:u, size:522240, urls:[u]}]; }
     const v = VOICES.find(x => x[0] === id);
     if (q === "light"){ const n = v[2].split("/")[0] + "-light.onnx"; return [{key:"voices/" + n + ".json", size:5e3, urls:own(n + ".json")}, {key:"voices/" + n, size:18.6e6, urls:own(n)}]; }
     const u = HF + v[2] + id + ".onnx"; return [{key:u + ".json", size:5e3, urls:[u + ".json"]}, {key:u, size:63.2e6, urls:[u]}];
@@ -56,10 +65,10 @@ const AudioEngine = (() => {
     for (const f of all.values()) if (!await Assets.get(f.key)) miss.push(f);
     if (!miss.length) return;
     const total = miss.reduce((n, f) => n + f.size, 0), got = miss.map(() => 0), mine = abort = new AbortController();
-    const show = () => note(`आवाज़ पहली बार डाउनलोड हो रही है: ${Math.min(Math.round(total / 1e6), Math.round(got.reduce((a, b) => a + b, 0) / 1e6))} / ${Math.max(1, Math.round(total / 1e6))} MB`);
-    show(); try { navigator.storage.persist(); } catch {} // ब्राउज़र जगह कम होने पर इन्हें न हटाए
-    try { await Promise.all(miss.map((f, i) => download(f, mine.signal, n => { got[i] = n; show(); }))); }
-    catch (e){ mine.abort(); throw e; } finally { if (abort === mine) abort = null; }
+    const show = () => note(`आवाज़ पहली बार डाउनलोड हो रही है: ${Math.min(Math.round(total / 1e6), Math.round(got.reduce((a, b) => a + b, 0) / 1e6))} / ${Math.max(1, Math.round(total / 1e6))} MB`), tell = end => api.loading(got.reduce((a, b) => a + b, 0), total, end);
+    show(); tell(); try { navigator.storage.persist(); } catch {} // ब्राउज़र जगह कम होने पर इन्हें न हटाए
+    try { await Promise.all(miss.map((f, i) => download(f, mine.signal, n => { got[i] = n; show(); tell(); }))); }
+    catch (e){ mine.abort(); throw e; } finally { tell(true); if (abort === mine) abort = null; }
   }
   const file = async f => { const b = await Assets.get(f.key); if (!b) throw new Error("आवाज़ की फ़ाइल नहीं मिली। फिर से बटन दबाओ।"); return b.arrayBuffer(); };
 
@@ -76,10 +85,26 @@ const AudioEngine = (() => {
     const jobs = {
       async init(d){
         importScripts(d.ort + "ort.wasm.min.js", d.piper + "piper_phonemize.js");
-        ort = self.ort; ort.env.wasm.wasmPaths = d.ort; ort.env.wasm.numThreads = 1;
+        ort = self.ort; ort.env.wasm.wasmPaths = d.ort; ort.env.wasm.numThreads = d.threads || 1;
         phonWasm = d.wasm; phonData = d.data;
       },
       async model(d){ models[d.id] = {cfg:d.cfg, s:await ort.InferenceSession.create(d.onnx, {executionProviders:["wasm"]})}; },
+      async kokoro(d){ if (d.onnx) models.kokoro = {s:await ort.InferenceSession.create(d.onnx, {executionProviders:["wasm"]}), vocab:Object.fromEntries(d.vocab.map((c, i) => [c, i]).filter(x => x[0])), style:{}}; models.kokoro.style[d.id] = new Float32Array(d.style); },
+      async sayK(d){
+        const {s, vocab, style} = models.kokoro, st = style[d.id], chunks = [], RATE = 24000, [a, b, c] = s.inputNames;
+        for (const sent of await phonemize(d.text)){
+          const ph = sent.phonemes.join("").replace(/dʒ/g, "ʤ").replace(/tʃ/g, "ʧ").replace(/-/g, "").trim(), all = [...ph].map(x => vocab[x]).filter(x => x !== undefined);
+          for (let o = 0; o < all.length; o += 500){
+            const ids = all.slice(o, o + 500); if (ids.length < 2) continue; const row = Math.min(509, ids.length - 1) * 256;
+            const r = await s.run({[a]:new ort.Tensor("int64", BigInt64Array.from([0, ...ids, 0], BigInt), [1, ids.length + 2]), [b]:new ort.Tensor("float32", st.slice(row, row + 256), [1, 256]), [c]:new ort.Tensor("float32", Float32Array.from([Math.max(.5, Math.min(2, 1 / d.stretch))]), [1])});
+            // मॉडल आगे पीछे लंबी चुप्पी छोड़ता है, उसे काटकर वाक्यों के बीच थोड़ी सी रखते हैं
+            const x = r[s.outputNames[0]].data; let i = 0, j = x.length - 1; while (i < j && Math.abs(x[i]) < .012) i++; while (j > i && Math.abs(x[j]) < .012) j--;
+            if (chunks.length) chunks.push(new Float32Array(RATE * .2)); chunks.push(x.slice(Math.max(0, i - RATE * .04), Math.min(x.length, j + RATE * .1)));
+          }
+        }
+        const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks){ pcm.set(c, o); o += c.length; }
+        return {pcm, rate:RATE};
+      },
       async say(d){
         const {cfg, s} = models[d.id], map = cfg.phoneme_id_map, inf = cfg.inference;
         const chunks = [];
@@ -107,7 +132,7 @@ const AudioEngine = (() => {
     }); };
   }
   // एक से ज़्यादा वर्कर हों तो लंबी कहानी की आवाज़ें साथ साथ बनती हैं
-  const pool = [], waiting = {}; let seq = 0;
+  const pool = [], waiting = {}, KLANE = 3; let seq = 0; // Kokoro बड़ा मॉडल है, उसका अपना एक वर्कर
   function slot(i){
     if (pool[i]) return pool[i];
     const w = new Worker(URL.createObjectURL(new Blob([`(${workerMain})()`], {type:"text/javascript"})));
@@ -118,10 +143,15 @@ const AudioEngine = (() => {
   const call = (i, job, d, move = []) => new Promise((res, rej) => { const n = ++seq; waiting[n] = [res, rej, i]; slot(i).w.postMessage({job, n, ...d}, move); });
   function init(i){
     const s = slot(i);
-    return s.ready ||= (async () => { const [wasm, data] = await Promise.all([file(WASM), file(PHON)]); await call(i, "init", {ort:ORT, piper:PIPER, wasm, data}, [wasm, data]); })().catch(e => { s.ready = null; throw e; });
+    return s.ready ||= (async () => { const [wasm, data] = await Promise.all([file(WASM), file(PHON)]); await call(i, "init", {ort:ORT, piper:PIPER, wasm, data, threads:i === KLANE && self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1}, [wasm, data]); })().catch(e => { s.ready = null; throw e; });
   }
   function model(i, id, q, note){
     const {loaded} = slot(i);
+    if (isK(id)) return loaded[id] ||= (async () => {
+      loaded.kokoro ||= {}; const [m, v] = voiceFiles(id), first = !loaded.kokoro.on; loaded.kokoro.on = true;
+      try { const style = await file(v), onnx = first ? await file(m) : null; if (first) note("आवाज़ तैयार हो रही है…"); await call(i, "kokoro", {id, style, onnx, vocab:first ? KVOCAB : null}, [style, ...(onnx ? [onnx] : [])]); }
+      catch (e){ if (first) loaded.kokoro.on = false; throw e; }
+    })().catch(e => { delete loaded[id]; throw e; });
     return loaded[id + q] ||= (async () => {
       const [c, m] = voiceFiles(id, q), cfg = JSON.parse(new TextDecoder().decode(await file(c))), onnx = await file(m);
       note("आवाज़ तैयार हो रही है…");
@@ -131,7 +161,7 @@ const AudioEngine = (() => {
 
   /* ---- क्लिप ---- */
   const clips = new Map();
-  const keyOf = s => s.rec ? "rec|" + s.rec : [real(s.voice, s.q), s.q, s.pitch, s.speed, s.text].join("|");
+  const keyOf = s => s.rec ? "rec|" + s.rec : [real(s.voice, s.q), isK(s.voice) ? "" : s.q, s.pitch, s.speed, s.text].join("|");
   const clip = s => clips.get(keyOf(s)) || null;
   function envelope(pcm, rate){
     const n = Math.ceil(pcm.length / rate * FPS), w = rate / FPS, raw = new Float32Array(n);
@@ -159,9 +189,10 @@ const AudioEngine = (() => {
       const buffer = await decode(b), c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
       clips.set(keyOf(s), c); return c;
     }
+    if (isK(s.voice)) i = KLANE;
     await fetchFiles([s], note); await init(i); const id = real(s.voice, s.q); await model(i, id, s.q, note);
     // आवाज़ को पतला/भारी करने से रफ़्तार बदलती है, इसलिए उतना ही पहले से धीमा/तेज़ बनाते हैं।
-    const {pcm, rate} = await call(i, "say", {id:id + s.q, text:s.text, stretch:s.pitch / s.speed});
+    const {pcm, rate} = await call(i, isK(id) ? "sayK" : "say", {id:isK(id) ? id : id + s.q, text:s.text, stretch:s.pitch / s.speed});
     if (!pcm.length) return null;
     const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0);
@@ -180,8 +211,10 @@ const AudioEngine = (() => {
     const stop = () => cancel(); signal && signal.addEventListener("abort", stop);
     try {
       await fetchFiles(todo, t => on(0, total, t));
-      const lanes = total < 12 ? 1 : Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
-      await Promise.all(Array.from({length:lanes}, async (_, i) => { while (next < total && !(signal && signal.aborted)){ const s = todo[next++]; await make(s, () => {}, i, keepIt); on(++done, total, `आवाज़ बन रही है: ${done} / ${total}`); } }));
+      const tick = () => on(++done, total, `आवाज़ बन रही है: ${done} / ${total}`), big = todo.filter(s => !s.rec && isK(s.voice)), rest = todo.filter(s => s.rec || !isK(s.voice));
+      const lanes = rest.length < 12 ? 1 : Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+      await Promise.all(Array.from({length:lanes}, async (_, i) => { while (next < rest.length && !(signal && signal.aborted)){ const s = rest[next++]; await make(s, () => {}, i, keepIt); tick(); } }));
+      for (const s of big){ if (signal && signal.aborted) break; await make(s, () => {}, KLANE, keepIt); tick(); }
     } finally { signal && signal.removeEventListener("abort", stop); }
   }
   const forget = specs => { for (const s of specs) clips.delete(keyOf(s)); };
@@ -305,5 +338,6 @@ const AudioEngine = (() => {
     return new Blob([v], {type:"audio/wav"});
   }
   function preview(buffer){ const a = context(); stop(); const n = a.createBufferSource(); n.buffer = buffer; n.connect(a.destination); n.start(); live.push(n); }
-  return {VOICES, MUSIC, makeAll, forget, drop, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  const api = {VOICES, twin, loading(){}, MUSIC, makeAll, forget, drop, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  return api;
 })();

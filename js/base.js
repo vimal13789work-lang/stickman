@@ -16,6 +16,13 @@ const copy = x => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 10);
 function choose(accept){ return new Promise(res => { const f = $("file"); f.value = ""; f.accept = accept; f.onchange = () => res(f.files[0]); f.oncancel = () => res(null); f.click(); }); }
 function save(blob, name){ const u = URL.createObjectURL(blob), a = el("a", {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+// वॉइस मॉडल के डाउनलोड की पट्टी; पॉपअप खुला हो तो भी सबसे ऊपर दिखे
+AudioEngine.loading = (got, total, end) => {
+  const b = $("loading"), f = Math.min(1, got / total), open = b.matches(":popover-open"), mb = n => Math.round(n / 1e6);
+  if (end){ if (open) setTimeout(() => b.hidePopover(), f > .97 ? 900 : 0); return; }
+  if (!open && b.showPopover) b.showPopover();
+  b.querySelector("output").textContent = Math.floor(f * 100) + "%"; b.querySelector("progress").value = f; b.querySelector("small").textContent = `${Math.min(mb(total), mb(got))} / ${Math.max(1, mb(total))} MB। ये बस एक बार होगा, फिर ब्राउज़र में सेव रहेगा।`;
+};
 function toast(text, back){
   const t = $("toast"), b = t.querySelector("button"); t.querySelector("span").textContent = text;
   b.hidden = !back; b.textContent = "वापस लाओ"; b.onclick = () => { t.hidden = true; back(); };

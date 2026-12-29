@@ -23,7 +23,7 @@ button.main:hover:not(:disabled){background:#ffc814;border-color:#15181f}
 .bad{color:var(--red);font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .chips [aria-pressed=true],.seg [aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#15181f;font-weight:700}
-.seg{display:inline-flex;background:var(--wash);border-radius:var(--r);padding:3px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--wash);border-radius:var(--r);padding:3px}
 .seg button{border:0;background:transparent;min-height:32px;padding:2px 11px;border-radius:7px}
 .f{display:block;font-size:14px;color:var(--soft);margin:10px 0}
 .f input,.f select,.f textarea{display:block;width:100%;font-size:16px;color:var(--ink);margin-top:3px}
@@ -193,3 +193,5 @@ label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items
 #ai-make{min-height:44px;white-space:nowrap}.two{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.two .f{margin:6px 0}.two select{width:100%}
 .made{display:block;width:100%;max-height:62vh;background:#000;border-radius:12px;margin:8px 0}
 @media(max-width:860px){.two{grid-template-columns:1fr;gap:0}#title{flex:1 1 calc(100% - 110px)}#make,#ai-make{flex:1 1 40%}#dl{order:10;flex:1 1 100%}}
+#loading{position:fixed;inset:12px 0 auto;margin:0 auto;width:min(420px,calc(100% - 24px));padding:12px 16px;border:1.5px solid var(--mark);border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px rgba(21,24,31,.22)}
+#loading>div{display:flex;justify-content:space-between;gap:12px}#loading output{font-weight:700;font-variant-numeric:tabular-nums}#loading progress{margin:6px 0 4px;height:10px}#loading small{display:block;font-size:13px;color:var(--soft)}
