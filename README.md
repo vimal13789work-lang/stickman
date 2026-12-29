@@ -31,7 +31,7 @@
 | `js/character/` | किरदार | `characters.js` लाइब्रेरी और चित्र; `wardrobe.js` बाल, आँखें, कपड़े, गहने; `creatures.js` जानवर और राक्षस; `character-page.js` बनाने वाला पेज; `puppet.js`, `puppet-page.js` फ़ोटो से चलता किरदार; `library.js` सेंट्रल लाइब्रेरी |
 | `js/movement/` | मूवमेंट | `movement.js` हर एक्शन का पोज़, चाल, रफ़्तार, मार का असर, कौन कब कहाँ |
 | `js/audio/` | ऑडियो | `audio.js` Kokoro से आवाज़, साउंड, म्यूज़िक और हर वाक्य सेव; `clips.js` ऑडियो टैब और टुकड़ों का हिसाब; `listen.js` ऑडियो से कहानी |
-| `js/video/` | वीडियो | `movie.js` MP4 बनाना और जोड़ना; `graphics.js` हर फ़्रेम; `scenes.js` बैकग्राउंड; `camera.js` घूमता कैमरा; `videos.js` बने वीडियो का हिसाब |
+| `js/video/` | वीडियो | `movie.js` MP4 बनाना और जोड़ना; `graphics.js` हर फ़्रेम; `scenes.js` बैकग्राउंड; `camera.js` घूमता कैमरा; `checker.js` सीन की जाँच; `videos.js` बने वीडियो का हिसाब |
 
 `js/app/` में इंजन नहीं, ऐप के पन्ने हैं: `ui.js` टैब और बटन, `app.js` हालत और चलाना, `studio.js` टूल, `extras.js` गाइड, परिवार, टेम्पलेट, `cloud.js` Google से सिंक, `assets.js` ब्राउज़र में रखी फ़ाइलें।
 
