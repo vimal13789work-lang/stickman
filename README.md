@@ -71,7 +71,9 @@
 
 ## सेंट्रल लाइब्रेरी
 
-किरदार Cloudflare D1 में रहते हैं (`stickman-library`), सर्वर का कोड `worker/index.js` में है। देखना और लेना सबके लिए खुला है। अपलोड और हटाने के लिए पासवर्ड चाहिए: Cloudflare में Workers & Pages > stickman > Settings > Variables and Secrets में `UPLOAD_KEY` नाम का Secret बनाओ। पासवर्ड कोड में कभी मत लिखना।
+किरदार Cloudflare D1 में रहते हैं (`stickman-library`), सर्वर का कोड `worker/index.js` में है। देखना, लेना और भेजना सबके लिए खुला है। नया किरदार पहले एडमिन की स्क्रीन पर आता है (लाइब्रेरी > एडमिन), मंज़ूरी के बाद ही सबको दिखता है। 
+
+दो मोड हैं। हर कोई यूज़र है। D1 की `admins` तालिका में एक मालिक (`owner`) है: वो किरदार मंज़ूर करता है, और किसी की भी Gmail को एडमिन बना या हटा सकता है। एडमिन मंज़ूर कर सकता है, पर दूसरा एडमिन नहीं बना सकता। पहचान Google लॉगिन से होती है (`js/config.js` वाली Client ID ज़रूरी है), कोई अलग पासवर्ड नहीं है। लॉगिन करने पर साइट के सर्वर को सिर्फ़ Google का पहचान वाला token जाता है (ईमेल देखने के लिए, सेव नहीं होता), Drive वाला token कभी नहीं जाता।
 
 ## आवाज़ों का लाइसेंस
 
@@ -84,7 +86,7 @@
 इसे चालू करने के लिए एक मुफ़्त Client ID चाहिए (एक ही बार):
 
 1. [Google Cloud Console](https://console.cloud.google.com/projectcreate) में नया प्रोजेक्ट बनाओ।
-2. [Google Auth Platform](https://console.cloud.google.com/auth/overview) में ऐप का नाम और ईमेल भरो, Audience में External चुनो, और अपना Gmail टेस्ट यूज़र में जोड़ो।
+2. [Google Auth Platform](https://console.cloud.google.com/auth/overview) में ऐप का नाम और ईमेल भरो, Audience में External चुनो, और अपना Gmail टेस्ट यूज़र में जोड़ो। जिसे एडमिन बनाओ, उसकी Gmail भी यहीं जोड़ो।
 3. [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) चालू करो।
 4. [Clients](https://console.cloud.google.com/auth/clients) में Web application वाला client बनाओ, और Authorized redirect URIs में `https://stickman.privacy360.online/` डालो।
 5. मिली हुई Client ID को `js/config.js` में डालो (या ऐप की सेटिंग में)। Client secret कहीं मत डालना।

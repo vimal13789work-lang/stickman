@@ -278,6 +278,7 @@ function cards(){
     const pic = el("canvas", {width:196, height:224}); CharacterEngine.portrait(pic, c); if (c.photo || c.puppet) CharacterEngine.photosReady([c]).then(() => CharacterEngine.portrait(pic, c));
     return el("li", {}, el("button", {className:"card", title:"बदलो", onclick:() => CharacterPage.open(c.id)}, pic, el("span", {textContent:c.name})), star("c:" + c.name), el("button", {className:"small", textContent:"कहानी में डालो", onclick:() => { tab("story"); addLine(c.name); }}));
   }));
+  if (!find) Library.badge($("central"), "सेंट्रल लाइब्रेरी");
   if (!list.length) box.append(el("li", {className:"hint", textContent:"इस नाम का कोई किरदार नहीं है।"}));
 }
 

@@ -11,18 +11,21 @@ const Cloud = (() => {
 
   /* ---- लॉगिन: पूरा पेज Google पर जाकर वापस आता है (पॉपअप इस साइट के सुरक्षा हेडर के साथ नहीं चलता) ---- */
   function login(quiet){
-    if (!client() || !web()) return; const state = uid() + uid(); ses("g-state", state); if (quiet) ses("g-quiet", "1");
-    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({client_id:client(), redirect_uri:here(), response_type:"token", scope:SCOPE, state, include_granted_scopes:"true", ...(quiet ? {prompt:"none", ...(st.who ? {login_hint:st.who} : {})} : {prompt:"select_account"})});
+    if (!client() || !web()) return; const state = uid() + uid(), nonce = uid() + uid(); ses("g-state", state); ses("g-nonce", nonce); if (quiet) ses("g-quiet", "1");
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({client_id:client(), redirect_uri:here(), response_type:"token id_token", nonce, scope:SCOPE + " openid email", state, include_granted_scopes:"true", ...(quiet ? {prompt:"none", ...(st.who ? {login_hint:st.who} : {})} : {prompt:"select_account"})});
   }
   // Google से लौटने पर पता वाली पट्टी में token आता है; उसे तुरंत वहाँ से हटा देते हैं
   function back(){
     const h = new URLSearchParams(location.hash.slice(1)); if (!h.has("state") || !(h.has("access_token") || h.has("error"))) return false; const ok = h.get("state") === ses("g-state"); ses("g-state", null); history.replaceState(null, "", location.pathname + location.search);
     if (!ok) return false; if (h.has("error")){ note = ses("g-quiet") ? "" : "Google लॉगिन पूरा नहीं हुआ। फिर से कोशिश करो।"; return false; }
     if (!(h.get("scope") || SCOPE).includes(SCOPE)){ note = "Drive वाले डिब्बे पर टिक नहीं था, इसलिए सेव नहीं हो पाएगा। फिर से लॉगिन करके उस पर टिक करो।"; return false; }
-    ses("g-token", JSON.stringify({t:h.get("access_token"), exp:Date.now() + (+h.get("expires_in") || 3600) * 1000 - 60000})); st.on = true; keepSt(); return true;
+    ses("g-token", JSON.stringify({t:h.get("access_token"), exp:Date.now() + (+h.get("expires_in") || 3600) * 1000 - 60000})); try { const d = JSON.parse(atob((h.get("id_token") || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); ses("g-id", d.nonce === ses("g-nonce") ? h.get("id_token") : null); } catch { ses("g-id", null); } ses("g-nonce", null); forget(); st.on = true; keepSt(); return true;
   }
+  // कौन है, ये बताने वाला अलग token: साइट के सर्वर को सिर्फ़ यही जाता है, Drive वाला कभी नहीं
+  const idToken = () => ready() && ses("g-id") || ""; let role = "user", asked = null;
+  const ask = () => asked ||= (async () => { if (!idToken()) return "user"; const r = await fetch("/api/me", {headers:{authorization:"Bearer " + idToken()}}); return r.ok ? (await r.json()).role : "user"; })().catch(() => { asked = null; return "user"; }).then(r => { role = r; paint(); return r; }), forget = () => { asked = null; role = "user"; };
   const ready = () => { if (!token) try { token = JSON.parse(ses("g-token")); } catch {} return !!(st.on && token && token.exp > Date.now()); };
-  function logout(){ if (token) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(token.t), {method:"POST", mode:"no-cors"}).catch(() => {}); token = null; ses("g-token", null); Object.assign(st, {on:false, who:""}); keepSt(); paint(); }
+  function logout(){ if (token) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(token.t), {method:"POST", mode:"no-cors"}).catch(() => {}); token = null; ses("g-token", null); ses("g-id", null); forget(); Object.assign(st, {on:false, who:""}); keepSt(); paint(); }
   async function call(url, o = {}){
     const r = await fetch(url, {...o, headers:{Authorization:"Bearer " + token.t, ...(o.headers || {})}}); if (r.ok) return r;
     if (r.status === 401){ token = null; ses("g-token", null); throw new Error("Google का लॉगिन पुराना हो गया। फिर से लॉगिन करो।"); }
@@ -87,7 +90,7 @@ const Cloud = (() => {
   function card(b = el("section", {className:"ai cloud"})){
     box = b; b.classList.toggle("on", ready()); const h = el("div", {className:"head"}, el("h3", {textContent:"Google से लॉगिन"})), p = (t, c = "hint") => el("p", {className:c, textContent:t}), err = note && !busy ? p(note, "bad") : null;
     if (!web()){ b.replaceChildren(h, p("ये साइट पर चलता है, कंप्यूटर की फ़ाइल से खोलने पर नहीं।")); return b; }
-    if (ready()){ h.append(el("button", {textContent:"लॉगआउट", onclick:logout})); b.replaceChildren(h, p(`${st.who || "जुड़ रहा है"}। कहानियाँ, किरदार, सेटिंग, रिकॉर्डिंग और फ़ोटो अपने आप सेव होते हैं। दूसरे लैपटॉप पर इसी Google से लॉगिन करो, सब वहीं मिलेगा।`), el("p", {className:"writing", role:"status", textContent:busy ? note || "सेव हो रहा है…" : st.at ? "आख़िरी बार सेव: " + new Date(st.at).toLocaleString("hi-IN", {day:"numeric", month:"long", hour:"numeric", minute:"2-digit"}) : ""}), ...(err ? [err] : []), el("div", {className:"chips"}, el("button", {textContent:"अभी सेव करो", disabled:busy, onclick:() => sync(true)})), p("बने हुए वीडियो और AI की key नहीं जाते। अधूरा AI वीडियो दूसरे लैपटॉप पर कहानी से आगे चलता है, और वीडियो के टुकड़े वहाँ नए सिरे से बनते हैं।")); return b; }
+    if (ready()){ if (!asked) ask(); h.append(el("button", {textContent:"लॉगआउट", onclick:logout})); b.replaceChildren(h, ...(role === "user" ? [] : [el("div", {className:"chips"}, el("span", {className:"hint", textContent:role === "owner" ? "आप मालिक हो (एडमिन मोड)" : "आप एडमिन हो"}), el("button", {textContent:"एडमिन की स्क्रीन", onclick:() => Library.admin()}))]), p(`${st.who || "जुड़ रहा है"}। कहानियाँ, किरदार, सेटिंग, रिकॉर्डिंग और फ़ोटो अपने आप सेव होते हैं। दूसरे लैपटॉप पर इसी Google से लॉगिन करो, सब वहीं मिलेगा।`), el("p", {className:"writing", role:"status", textContent:busy ? note || "सेव हो रहा है…" : st.at ? "आख़िरी बार सेव: " + new Date(st.at).toLocaleString("hi-IN", {day:"numeric", month:"long", hour:"numeric", minute:"2-digit"}) : ""}), ...(err ? [err] : []), el("div", {className:"chips"}, el("button", {textContent:"अभी सेव करो", disabled:busy, onclick:() => sync(true)})), p("बने हुए वीडियो और AI की key नहीं जाते। अधूरा AI वीडियो दूसरे लैपटॉप पर कहानी से आगे चलता है, और वीडियो के टुकड़े वहाँ नए सिरे से बनते हैं।")); return b; }
     if (client()){ b.replaceChildren(h, p("लॉगिन करो तो सारा काम आपके अपने Google Drive में सेव रहेगा, और किसी भी लैपटॉप या फ़ोन पर वहीं से आगे चलेगा।"), ...(err ? [err] : []), el("div", {className:"chips"}, el("button", {className:"main", textContent:st.on ? "फिर से लॉगिन करो" : "Google से लॉगिन करो", onclick:() => login()}), CONFIG.googleClientId ? "" : el("button", {textContent:"Client ID बदलो", onclick:() => { keep("stickman-google-client", ""); paint(); }}))); return b; }
     const id = el("input", {type:"text", placeholder:"…apps.googleusercontent.com", spellcheck:false}), bad = p("", "bad"); id.setAttribute("aria-label", "Google Client ID");
     const link = (t, u) => el("a", {href:u, target:"_blank", rel:"noopener", textContent:t});
@@ -98,5 +101,5 @@ const Cloud = (() => {
       el("li", {}, link("Clients", "https://console.cloud.google.com/auth/clients"), " में Create client, फिर Web application चुनो। Authorized redirect URIs में ये डालो: ", el("code", {textContent:here()})),
       el("li", {textContent:"जो Client ID मिले उसे यहाँ पेस्ट करो। Client secret की ज़रूरत नहीं है, उसे कहीं मत डालना।"})), el("div", {className:"keyrow"}, id, el("button", {className:"main", textContent:"सेव करो", onclick:() => { const v = id.value.trim(); if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ bad.textContent = "ये Client ID नहीं लगती। उसके आख़िर में .apps.googleusercontent.com होता है।"; return; } keep("stickman-google-client", v); paint(); }})), bad); return b;
   }
-  return {start, card, sync, backup, restore, merge, snapshot, adopt, ready};
+  return {start, card, sync, backup, restore, merge, snapshot, adopt, ready, idToken, ask, role:() => role};
 })();

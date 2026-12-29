@@ -308,3 +308,7 @@ button.main2{background:#15181f;border-color:#15181f;color:#fff;font-weight:700}
 .rigbox{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}.rig{display:block;max-width:100%;max-height:56vh;margin:6px auto;border-radius:12px;border:1.5px solid var(--line);touch-action:none;cursor:grab}.riglive{display:block;margin:0 auto;max-width:100%;height:230px;background:#eaf1fa;border-radius:12px}
 dialog:has(.rigbox){width:min(900px,96vw);max-width:none}.foot{position:sticky;bottom:0;background:var(--paper);padding:8px 0;margin:0;z-index:2}.foot .main{flex:1;min-height:46px}
 @media(max-width:860px){dialog:has(.rigbox){width:100%;max-height:96dvh}.rigbox{grid-template-columns:minmax(0,1fr)}.rig{max-height:46dvh}.riglive{height:180px}#tab-cast .head{align-items:flex-start}}
+
+/* एडमिन की स्क्रीन */
+.waiting li{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.waiting canvas{width:120px;height:136px;flex:none;border-radius:12px;background:var(--wash)}.waiting li>div{flex:1;min-width:0}.waiting b,.waiting small{display:block}.waiting small{color:var(--soft)}.waiting img{height:84px;max-width:100%;object-fit:contain;border-radius:8px;margin-top:6px;background:var(--wash)}
+.team li{display:flex;align-items:center;gap:10px;padding:8px 0}.team span{flex:1;min-width:0;overflow-wrap:anywhere}.team small{color:var(--soft)}
