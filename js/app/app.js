@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", spin:"auto", bigwords:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, autonature:true, autofix:true, aithings:true, aiwords:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"real", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:7};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, autonature:true, autofix:true, aithings:true, aiwords:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"real", cast:"auto", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:7};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (Object.keys(old).length && !(old.v >= 7) && !old.art) set.art = "real"; // नया ढंग सबको एक बार दिखे; "साफ़ कार्टून" वापस चुन सकते हैं
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
@@ -17,7 +17,7 @@ if (!(old.v >= 5)){ set.autocam = "auto"; set.fps = "30"; } set.v = 7; // कै
 // flat = वही कहानी, पर जो खुद नहीं चुना वो ऑटोमेटिक भरा हुआ; eff = सेटिंग, जिसमें "auto" की जगह असली मान
 let flat = [], eff = {...set}, check = {left:[], fixed:0}; // check: बची गड़बड़ियाँ, और कितनी ऐप ने खुद ठीक कीं
 const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : ""), {seed:storyNow()?.mix || 0, brain:storyNow()?.brain}); eff = Auto.settings(set, items); const auto = set.autofill !== false && set.autofix !== false; try { check = Checker.heal(flat, items, ...SHAPES[set.shape], {fix:auto}); flat = check.list; } catch (e){ console.warn(e); check = {left:[], fixed:0}; } Story.tie(flat); dressAll(); };
-const dressAll = () => Object.assign(Wardrobe.style, {build:set.body, eyes:set.eyes, hands:set.hands, brows:set.brows, stroke:set.ink, shade:set.shade});
+const dressAll = () => (RealCast.style.cast = set.cast) && Object.assign(Wardrobe.style, {build:set.body, eyes:set.eyes, hands:set.hands, brows:set.brows, stroke:set.ink, shade:set.shade});
 let items, active = -1, T, P = null, now = 0, stopAt = null, mode = "idle"; // idle | voice | play | rec | ending
 let run = null, rec = null, url = null, job = 0, mic = null;
 let stories = load("stickman-stories", null), sid;

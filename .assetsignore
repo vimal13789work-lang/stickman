@@ -10,3 +10,4 @@ worker
 wrangler.jsonc
 .gitignore
 tools
+cast/people.json

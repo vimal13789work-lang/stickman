@@ -7,3 +7,6 @@
 
 /scenery/*
   Access-Control-Allow-Origin: *
+
+/cast/*
+  Access-Control-Allow-Origin: *

@@ -310,7 +310,7 @@ const GraphicsEngine = (() => {
       c.save(); ScenesEngine.shift(c, cam, cam.z, cam.fx, cam.fy);
       if (!own && !back){ backdrop(c, place, W, H, g, t); light(c, place.light, W, H, place.scene, t); }
       const tone = back ? back.tone : ScenesEngine.same, dim = back ? back.dim : ["night", "dark"].includes(place.light);
-      if (place.crowd){ const f = cc => ScenesEngine.crowd(cc, place.crowd, W, g, t, Q, tone); if (gentle){ c.save(); ScenesEngine.nudge(c, W, H, spin); f(c); c.restore(); } else spin ? ScenesEngine.around(c, W, H, CameraEngine.sweep(spin, W), f) : f(c); }
+      if (place.crowd){ const f = cc => SceneEngine.wants(place, set.art) && RealCast.crowd(cc, place.crowd, W, g, t, Q, dim) || ScenesEngine.crowd(cc, place.crowd, W, g, t, Q, tone); if (gentle){ c.save(); ScenesEngine.nudge(c, W, H, spin); f(c); c.restore(); } else spin ? ScenesEngine.around(c, W, H, CameraEngine.sweep(spin, W), f) : f(c); }
       const sun = set.shadow === false ? null : back ? back.sun : dim ? null : [.2, .2, .12], wet = back && back.wet;
       const cast = T.names.filter(k => on(k) && (!only || only.includes(k))), list = [...cast.map(k => [dep(b, k), 1, k]), ...(place.props || []).map(p => [p.d / 10 - .01, 0, p])].map(m => !m[1] && m[2].d < -3 ? [m[0] - 5, m[1], m[2], m[0]] : spin ? [m[0] + (spot(m[1] ? X(m[2]) : m[2].x / 100 * W, m[0]).z - m[0] * 60) / 260, m[1], m[2], m[0]] : [...m, m[0]]).sort((m, n) => m[0] - n[0] || m[1] - n[1]);
       { // बोलने वाला किसी के पीछे न छिपे: कोई उसके ठीक आगे आ रहा हो तो बोलने वाला ऊपर

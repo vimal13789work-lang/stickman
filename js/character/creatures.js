@@ -175,7 +175,7 @@ const Creatures = (() => {
     c.translate(jit + m.dx * dir, -m.lift); c.scale(dir * turn, 1); c.lineCap = c.lineJoin = "round"; c.strokeStyle = INK;
     if (m.rot){ c.translate(0, -8); c.rotate(m.rot); }
     const K = {c, sp, col, m, t, mood, open, blink:face.blink, look, P, hold:face, wide};
-    FORM[sp.f](K);
+    K.flames = flames; if (!(RealCast.beastOn(look) && RealCast.beast(K, look.beast))) FORM[sp.f](K);
     c.restore();
     // सिर की जगह दुनिया के हिसाब से
     let hx = P.hx, hy = P.hy; if (m.rot){ const a = m.rot, X = hx * C(a) - hy * S(a), Y = hx * S(a) + hy * C(a) - 8; hx = X; hy = Y; }
