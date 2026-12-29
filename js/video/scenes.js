@@ -62,6 +62,7 @@ const ScenesEngine = (() => {
     snowman:["बर्फ़ का पुतला", p => p.o(0, -34, 36, "#ffffff", 3).o(0, -88, 25, "#ffffff", 3).o(-8, -94, 3, "#23262e", 0).o(8, -94, 3, "#23262e", 0).p("#f08a24", [0, -88, 22, -84, 0, -82]).l("#8a5a2f", 4, -22, -92, -56, -112).l("#8a5a2f", 4, 22, -92, 56, -112).l("#e0483c", 9, -20, -68, 20, -68)],
   });
   const LIVELY = new Set(["plant", "tree", "tv", "fan", "swing"]);
+  for (const o of Objects.LIST) PROPS[o.id] = [o.name, (p, t, dim, r) => Objects.draw(p, o.id, t, dim, r)]; // बाकी सारी चीज़ें objects.js से
   const PROP_LIST = Object.entries(PROPS).map(([k, v]) => [k, v[0]]);
 
   const halos = new Map();
@@ -336,7 +337,9 @@ const ScenesEngine = (() => {
     const l = people.get(k); for (let i = 0; i < n; i++){ const row = i % 2, x = W * (i + .5 + (rnd(i) - .5) * .5) / n, s = row ? .95 : .82, y = g - 16 + row * 8 - Math.abs(S(t * (2 + rnd(i) * 1.6) + i * 2)) * 5; c.drawImage(l[Math.floor(rnd(i + 30) * 6)], x - 40 * s, y - 184 * s, 80 * s, 190 * s); }
   }
   const WIDE = {chair:30, table:84, sofa:118, charpai:116, bed:122, tv:68, fridge:40, lamp:24, plant:26, bench:90, car:138, cycle:92, matka:34, box:46, gifts:52, board:60, well:74, tent:120, shelf:52, cart:98, rickshaw:94, cooler:40, swing:90, snowman:34, fan:28}, TALL = {tree:230, fridge:176, lamp:166, well:200, tent:168, shelf:186, swing:196, cart:200, rickshaw:140, board:158};
-  function prop(c, k, x, y, s, t, tone, dim, sun){ if (!PROPS[k]) return; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); c.fill(); } PROPS[k][1](pen(c, tone, "#3a404c"), t, dim); c.restore(); }
+  for (const o of Objects.LIST) if (!o.air){ WIDE[o.id] = o.w; TALL[o.id] = o.h; }
+  // more: {dir: -1 = बाईं तरफ़ मुँह, roll: पहिए कितने घूमे, on: छोटी मेज़ पर रखी}
+  function prop(c, k, x, y, s, t, tone, dim, sun, more = {}){ if (!PROPS[k]) return; if (more.on){ prop(c, "tables~3", x, y, s, t, tone, dim, sun); y -= 64 * s; sun = null; } s *= Objects.get(k)?.scale || 1; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); c.fill(); } const p = pen(c, tone, "#3a404c"); if (more.dir < 0){ c.scale(-1, 1); const say = p.t; p.t = (w, a, b, z, col) => { c.save(); c.translate(a, 0); c.scale(-1, 1); say(w, 0, b, z, col); c.restore(); return p; }; } PROPS[k][1](p, t, dim, more.roll || 0); c.restore(); }
   const same = a => a;
-  return {draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
+  return {pen, draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
 })();

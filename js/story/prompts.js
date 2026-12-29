@@ -84,7 +84,7 @@ const Prompts = (() => {
   const O = CharacterEngine.OPTIONS;
   const VOICE = CharacterEngine.VOICE_TYPES;
   const COLOR = [["#1746d1", "नीला"], ["#a8281a", "लाल"], ["#227046", "हरा"], ["#a02a6d", "गुलाबी"], ["#7a3a9c", "बैंगनी"], ["#b25a00", "नारंगी"], ["#6b4226", "भूरा"], ["#0f6b75", "फ़िरोज़ी"], ["#3a424b", "काला"]];
-  const LOOK = [["जीव", "beast", O.beast], ["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held], ["पीठ पर", "back", O.back], ["चमक", "aura", O.aura], ["पैर", "legs", O.legs], ["हाथ", "arms", O.arms], ["आवाज़ का असर", "vfx", O.vfx], ["स्वभाव", "trait", O.trait], ["चेहरा", "face", O.face], ["नाक", "nose", O.nose], ["गाल", "cheeks", O.cheeks], ["माथे पर", "tilak", O.tilak], ["गहने", "jewel", O.jewel], ["कपड़े का डिज़ाइन", "pattern", O.pattern], ["नीचे", "bottom", O.bottom], ["जूते", "shoes", O.shoes], ["पेट", "belly", O.belly], ["सहारा", "aid", O.aid], ["त्वचा", "skin", O.skin]];
+  const LOOK = [["जीव", "beast", O.beast], ["आवाज़", "voice", VOICE], ["कद", "size", O.size], ["बनावट", "body", O.body], ["सिर", "head", O.head], ["बाल", "hair", O.hair], ["बालों का रंग", "hairColor", O.hairColor], ["सिर पर", "hat", O.hat], ["चश्मा", "glasses", O.glasses], ["दाढ़ी मूँछ", "beard", O.beard], ["कपड़े", "outfit", O.outfit], ["कपड़ों का रंग", "color", COLOR], ["हाथ में", "held", O.held.filter(h => !/~/.test(h[0]))], ["पीठ पर", "back", O.back], ["चमक", "aura", O.aura], ["पैर", "legs", O.legs], ["हाथ", "arms", O.arms], ["आवाज़ का असर", "vfx", O.vfx], ["स्वभाव", "trait", O.trait], ["चेहरा", "face", O.face], ["नाक", "nose", O.nose], ["गाल", "cheeks", O.cheeks], ["माथे पर", "tilak", O.tilak], ["गहने", "jewel", O.jewel], ["कपड़े का डिज़ाइन", "pattern", O.pattern], ["नीचे", "bottom", O.bottom], ["जूते", "shoes", O.shoes], ["पेट", "belly", O.belly], ["सहारा", "aid", O.aid], ["त्वचा", "skin", O.skin]];
   const TUNE = AudioEngine.MUSIC.filter(m => m[0] !== "own"), norm = s => Story.nfc(s).replace(/[\[\]।"'*`]/g, "").trim();
   // हूबहू वही शब्द; न हो तो जो सबसे ज़्यादा मिलता हो ("गुलाबी रंग", "लंबे काले बाल")
   const pickOf = (l, v) => { const n = norm(v); if (!n) return; const hit = l.find(x => norm(x[1]) === n); if (hit) return hit; const words = n.split(/\s+/); let best, top = 0; for (const x of l){ const w = norm(x[1]).split(/\s+/), k = w.filter(q => words.some(z => z === q || (q.length > 3 && z.startsWith(q.slice(0, -1))))).length / w.length; if (k > top){ top = k; best = x; } } return top >= .5 ? best : undefined; };
@@ -222,7 +222,7 @@ ${LOOK.map(([k, , l]) => `${k}: ${list(l)}`).join("\n")}
 [बोर्ड: राजू स्टोर] दुकान या जगह के बोर्ड पर लिखा नाम
 [हालत: राजू चोटिल] ${list(Story.STATES)}
 [भीड़: 12] पीछे कितने लोग खड़े हों, 0 से 20
-[सामान: कुर्सी 30, मेज़ 60] यानी चीज़ और वो बाएँ से कितने प्रतिशत पर हो। चीज़ें: ${ScenesEngine.PROP_LIST.map(x => x[1]).join(", ")}
+[सामान: कुर्सी 30, मेज़ 60] यानी चीज़ और वो बाएँ से कितने प्रतिशत पर हो। चीज़ के बाद "दाएँ चले" या "बाएँ चले" लिखो तो वो चलेगी, जैसे [सामान: कार 20 -4 दाएँ चले]। चीज़ें: ${ScenesEngine.PROP_LIST.filter(x => !x[0].includes("~")).map(x => x[1]).join(", ")}
 [कपड़े: राजू सूट] या [उम्र: राजू बच्चा] सिर्फ़ इसी सीन के लिए; उम्र: ${list(Story.AGES)}
 [याद: हाँ] पुरानी याद वाला सीन
 [दूसरी तरफ़: ऑफ़िस] दो लोग अलग जगह से फ़ोन पर बात करें तब

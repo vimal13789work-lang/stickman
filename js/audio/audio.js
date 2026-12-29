@@ -354,7 +354,7 @@ const AudioEngine = (() => {
       for (const k in b.segs) for (const s of b.segs[k]){
         const id = set.autosfx && !(b.item.sfx && k === b.who) && AUTO[s.a]; if (id && !seen.has(id + s.t)){ seen.add(id + s.t); P.sfx.push([b.t0 + s.t + (s.a === "fall" ? .5 : .05), await sound(id), pan(s.from)]); }
         // कदम: जितनी दूर चला उतने कदम, और रफ़्तार चाल से मिलती हुई
-        if (step && s.tread && !b.mount[k] && !["cycle", "drive"].includes(s.a)) for (let q = .15; q < s.len; q += s.a === "run" ? .2 : .36) P.steps.push([b.t0 + s.t + q, step, 0, 1]);
+        if (step && s.tread && !b.mount[k] && !["cycle", "drive", "bike", "row", "skate"].includes(s.a)) for (let q = .15; q < s.len; q += s.a === "run" ? .2 : .36) P.steps.push([b.t0 + s.t + q, step, 0, 1]);
         if (step && !b.mount[k] && {walk:1, near:1, far:1, enter:1, exit:1, run:1, sneak:1, limp:1}[s.a]){ const far = Math.abs(s.to - s.from), n = Math.min(24, Math.floor(far / ((s.a === "run" ? 105 : 74) * b.size))); let q = 0; for (let i = 1; i <= n; i++){ while (q < s.len && Story.glide(q, s.len) < i / (n + 1)) q += .02; const x = s.from + (s.to - s.from) * i / (n + 1); if (x > -60 && x < T.W + 60) P.steps.push([b.t0 + s.t + q, step, pan(x), s.a === "sneak" ? .35 : 1]); } }
       }
       if (set.autosfx && ["rain", "storm"].includes(b.place.weather)) P.rain.push([b.t0, b.dur, await sound("rain")]);

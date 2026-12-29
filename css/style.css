@@ -312,3 +312,8 @@ dialog:has(.rigbox){width:min(900px,96vw);max-width:none}.foot{position:sticky;b
 /* एडमिन की स्क्रीन */
 .waiting li{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.waiting canvas{width:120px;height:136px;flex:none;border-radius:12px;background:var(--wash)}.waiting li>div{flex:1;min-width:0}.waiting b,.waiting small{display:block}.waiting small{color:var(--soft)}.waiting img{height:84px;max-width:100%;object-fit:contain;border-radius:8px;margin-top:6px;background:var(--wash)}
 .team li{display:flex;align-items:center;gap:10px;padding:8px 0}.team span{flex:1;min-width:0;overflow-wrap:anywhere}.team small{color:var(--soft)}
+
+/* ऊपर वाला साइन इन बटन */
+.bar #who{width:auto;padding:0 10px;gap:6px;border-color:var(--line);border-radius:20px;font-size:14px;white-space:nowrap}.bar #who.in{width:36px;padding:0;border-color:transparent}.bar #who b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--mark);color:#15181f;font-size:16px}.cloud.bare{margin:0}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chips.scroll button{flex:none}
+@media(max-width:860px){.bar #who{width:36px;padding:0}.bar #who span{display:none}}

@@ -4,7 +4,7 @@
    नया एक्शन जोड़ना हो तो: यहाँ action() में पोज़ लिखो, और कहानी इंजन की ACTIONS लिस्ट में उसका नाम। */
 const MovementEngine = (() => {
   // एक सेकंड में कितना चलते हैं
-  const MOVES = {walk:230, near:230, far:230, enter:230, exit:230, run:520, sneak:110, hug:230, cycle:330, drive:430, crawl:70, limp:110, swim:150};
+  const MOVES = {walk:230, near:230, far:230, enter:230, exit:230, run:520, sneak:110, hug:230, cycle:330, drive:430, crawl:70, limp:110, swim:150, bike:430, row:130, skate:330};
   // किस वार पर सामने वाला क्या करे
   const HIT = {punch:"hurt", kick:"hurt", attack:"hurt", swordfight:"hurt", arrow:"fall", push:"hurt"};
   const GAIT = {proud:"swagger", brave:"swagger", lazy:"slow", sad:"slow", happy:"bouncy", funny:"bouncy", naughty:"bouncy", shy:"shy", coward:"shy", nervous:"shy", romantic:"sway"};
@@ -90,6 +90,11 @@ const MovementEngine = (() => {
       case "photo":  return pose([.95, 1.45], [1.0, 1.4], [-.16, 0], [.2, 0], .04);
       case "guitar": return pose([.95, .75], [.35 + S(t * 12) * .14, 1.2], [-.2, 0], [.2, 0], S(t * 4) * .05, Math.abs(S(t * 4)) * 4, S(t * 4) * .08);
       case "flute":  return pose([.95, 1.75], [1.15, 1.45], [-.14, 0], [.14, 0], S(t * 2.4) * .06, 0, .05);
+      case "football": { const p = t % 1.1, k = p < .34 ? S(p / .34 * Math.PI) : 0, j = k ? 0 : Math.abs(S(p * 9)); return pose([-.5 - k * .5, .5], [.6 + k * .4, .6], [-.14 - k * .12, -j * .3], [.2 + k * .85, -.25 * (1 - k) - j * .2], -.12 * k + .05, j * 5); }
+      case "dribble": { const k = Math.abs(C(t * 6)); return pose([-.5, .6], [.75 + k * .3, .75 - k * .55], [-.22, -.18], [.32, -.3], .16, 0, .1); }
+      case "bike":   return pose([1.12, .3], [1.2, .25], [1.0, -1.25], [1.05, -1.3], .2, 30 + Math.abs(S(t * 17)) * 1.5, -.1);
+      case "row":    { const s = S(t * 3.2); return pose([.95 + s * .4, .5 - s * .3], [1.05 + s * .4, .5 - s * .3], [1.42, -1.2], [1.48, -1.25], .1 + s * .22, 16 + S(t * 1.6) * 3); }
+      case "skate":  return pose([-1.15 + S(t * 3) * .14, -.3], [1.0 + S(t * 3) * .14, .4], [-.42, -.2], [.5, -.42], .1 + S(t * 3) * .05, 27);
       case "swim":   { const p = t * 5; return pose([p % 6.283, .1], [(p + Math.PI) % 6.283, .1], [-.12 + S(t * 13) * .22, -.1], [.08 - S(t * 13) * .22, -.1], 0, 0, -.45, 1.36, 4 + S(t * 3) * 4); }
       case "climb":  { const s = S(t * 5); return pose([2.35 + s * .35, .35], [2.35 - s * .35, .35], [.65 + s * .5, -1.1 - s * .4], [.65 - s * .5, -1.1 + s * .4], .1, 0, -.2, 0, 28 + ease(t / 2) * 60); }
       case "crawl":  { const s = S(t * 6) * .3; return pose([.35 + s, .05], [.35 - s, .05], [.1 + s, -1.5], [.1 - s, -1.5], 1.25, 0, -.75); }

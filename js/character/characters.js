@@ -19,7 +19,7 @@ const CharacterEngine = (() => {
     legs:   [["normal", "पैर"], ["fish", "मछली की पूँछ"], ["smoke", "धुएँ की पूँछ"], ["snake", "साँप की पूँछ"]],
     skin:   [["#ffffff", "सफ़ेद"], ["#f6d9bd", "गोरा"], ["#d9a877", "गेहुँआ"], ["#a8754a", "साँवला"], ["#a9d6a0", "हरा"], ["#b9cbe6", "नीला"], ["#6fa3e0", "गहरा नीला"], ["#c8473a", "लाल"], ["#8e6bb5", "बैंगनी"], ["#8f959f", "स्लेटी"], ["#e0a94e", "सुनहरा"], ["#f3b7a6", "गुलाबी"], ["#e8a06a", "नारंगी"], ["#8a5a3b", "भूरा"], ["#e0d4b8", "मटमैला"]],
     ink:    [["#15181f", "काली"], ["#1746d1", "नीली"], ["#a8281a", "लाल"], ["#227046", "हरी"]],
-    shoes:  [["none", "नहीं"], ["yes", "हाँ"]],
+    shoes:  [["none", "ऑटोमेटिक"], ["bare", "नहीं"], ["yes", "हाँ"]],
     held:   [["none", "कुछ नहीं"], ["phone", "मोबाइल"], ["book", "किताब"], ["umbrella", "छाता"], ["flower", "फूल"], ["balloon", "गुब्बारा"], ["bat", "बल्ला"], ["stick", "लाठी"], ["mic", "माइक"], ["cup", "चाय"], ["bag", "झोला"], ["sword", "तलवार"], ["wand", "जादू की छड़ी"], ["staff", "जादुई लाठी"], ["trident", "त्रिशूल"], ["gada", "गदा"], ["bow", "धनुष"], ["axe", "कुल्हाड़ी"], ["spear", "भाला"], ["club", "डंडा"], ["lotus", "कमल"], ["flute", "बाँसुरी"], ["torch", "मशाल"], ["lamp", "जादुई चिराग"], ["broom", "झाड़ू"], ["scythe", "हँसिया"], ["treasure", "ख़ज़ाना"]],
     vfx:    [["none", "सामान्य"], ["phone", "फ़ोन जैसी"], ["echo", "गूँज"], ["robot", "रोबोट जैसी"], ["whisper", "दबी हुई"], ["monster", "राक्षस जैसी"], ["radio", "रेडियो जैसी"], ["hall", "बड़े हॉल जैसी"]],
     trait:  [["none", "सामान्य"], ["happy", "खुशमिज़ाज"], ["funny", "मज़ाकिया"], ["angry", "गुस्सैल"], ["strict", "सख़्त"], ["sad", "दुखी"], ["shy", "शर्मीला"], ["coward", "डरपोक"], ["nervous", "घबराया हुआ"], ["brave", "बहादुर"], ["proud", "घमंडी"], ["clever", "चालाक"], ["naughty", "शरारती"], ["kind", "दयालु"], ["lazy", "आलसी"], ["romantic", "रोमांटिक"]],
@@ -30,7 +30,7 @@ const CharacterEngine = (() => {
     sad:{mood:"sad", rate:.88, stand:[[-.12, .1], [.12, .1], .1, .2]}, shy:{mood:"shy", rate:.95, stand:[[.35, .9], [.4, .95], .05, .16]}, coward:{mood:"scared", rate:1.1, stand:[[.6, 1.8], [.7, 1.8], .06, .06], shake:1}, nervous:{mood:"scared", rate:1.14, stand:[[.45, 1.2], [.5, 1.25], .03, .06], shake:.6},
     brave:{rate:1, stand:[[-.8, 1.5], [.8, -1.5], -.06, -.06]}, proud:{rate:.93, stand:[[-.8, 1.5], [.8, -1.5], -.12, -.14]}, clever:{mood:"wink", rate:1.02, stand:[[.5, 1.2], [.5, 2.1], .02, .04]}, naughty:{mood:"wink", rate:1.1, sway:.07}, kind:{mood:"happy", rate:.94, stand:[[.5, 1.5], [.5, 1.55], .04, .04]}, lazy:{mood:"sleep", rate:.82, stand:[[-.05, .1], [.1, .1], .14, .16]}, romantic:{mood:"love", rate:.92},
   };
-  Object.assign(OPTIONS, Wardrobe.OPTIONS); OPTIONS.hair.push(...Wardrobe.HAIR); OPTIONS.shoes.push(...Wardrobe.SHOES); OPTIONS.outfit.push(...Wardrobe.OUTFITS); OPTIONS.held.push(...Wardrobe.PROPS);
+  Object.assign(OPTIONS, Wardrobe.OPTIONS); OPTIONS.hair.push(...Wardrobe.HAIR); OPTIONS.shoes.push(...Wardrobe.SHOES); OPTIONS.outfit.push(...Wardrobe.OUTFITS); OPTIONS.held.push(...Wardrobe.PROPS); OPTIONS.held.push(...Objects.HELD.filter(o => !OPTIONS.held.some(h => h[1] === o[1])));
   const F0 = "kokoro-hf_alpha", F1 = "kokoro-hf_beta", M0 = "kokoro-hm_omega", R0 = "kokoro-hm_psi";
   // पुरानी (Piper वाली) आवाज़ें लाइसेंस की वजह से हटा दी गईं। सेव किरदारों में उनका नाम मिले, तो सबसे मिलती जुलती Kokoro आवाज़
   const voiceNow = (id, pitch = 1) => /^kokoro-/.test(id) ? id : /priyamvada/.test(id) ? (pitch < 1 ? F1 : F0) : /rohan/.test(id) ? R0 : M0;
@@ -136,7 +136,66 @@ const CharacterEngine = (() => {
     ["आदिमानव", /आदिमानव|गुफा मानव|caveman/, {voice:M2, pitch:.82, hair:"afro", beard:"beard", outfit:"fur", held:"club", trait:"funny"}, "hero"],
     ["डाकू", /डाकू|डकैत|गब्बर/, {voice:M2, pitch:.84, hat:"pagdi", beard:"both", glasses:"none", outfit:"kurta", color:"#23262e", held:"sword", trait:"angry"}, "hero"],
   ].map(([n, x, l, g]) => ({name:n, x:new RegExp(Story.nfc(x.source), "i"), look:{...l, name:n}, g}));
-  const TALE_GROUPS = [["fairy", "परी और राजकुमारी"], ["god", "देवी देवता"], ["demon", "राक्षस, चुड़ैल और भूत"], ["magic", "जादूगर, बौने और जिन्न"], ["hero", "योद्धा और हीरो"]];
+  const TALE_GROUPS = [["fairy", "परी और राजकुमारी"], ["god", "देवी देवता"], ["demon", "राक्षस, चुड़ैल और भूत"], ["magic", "जादूगर, बौने और जिन्न"], ["hero", "योद्धा और हीरो"], ["sport", "खिलाड़ी"], ["work", "काम करने वाले"], ["city", "शहर और गाँव के लोग"]];
+  // [नाम, पहचानने के शब्द, रूप, समूह]
+  const Q = {voice:F}, P1 = {voice:M}, P2 = {voice:M2}, SK = "#e8b98f";
+  for (const [n, x, l, g] of [
+    ["फुटबॉल खिलाड़ी", /फ़?ु?टबॉल(?:र| खिलाड़ी)|footballer/, {...P1, hair:"short", outfit:"jersey", color:"#1746d1", bottom:"shorts", bottomColor:"#f1eee6", shoes:"sneaker", held:"o:football", skin:SK, trait:"happy"}, "sport"],
+    ["गोलकीपर", /गोलकीपर|goalkeeper/, {...P1, size:"tall", hair:"spikes", outfit:"jersey", color:"#227046", bottom:"shorts", shoes:"sneaker", skin:SK, trait:"brave"}, "sport"],
+    ["क्रिकेटर", /क्रिकेटर|बल्लेबाज़|बल्लेबाज|cricketer/, {...P1, hat:"helmet", outfit:"jersey", color:"#2f7fd0", held:"bat", shoes:"sneaker", skin:SK, trait:"brave"}, "sport"],
+    ["गेंदबाज़", /गेंदबाज़|गेंदबाज|bowler/, {...P1, hair:"curly", outfit:"jersey", color:"#d9730d", held:"o:smallball", shoes:"sneaker", skin:"#a8754a"}, "sport"],
+    ["बास्केटबॉल खिलाड़ी", /बास्केटबॉल/, {...P2, size:"tall", hair:"buzz", outfit:"jersey", color:"#e07b2a", bottom:"shorts", shoes:"sneaker", held:"o:football~2", skin:"#a8754a"}, "sport"],
+    ["टेनिस खिलाड़ी", /टेनिस/, {...Q, hair:"pony", hat:"cap", outfit:"frock", color:"#4aa56a", held:"o:racket~2", shoes:"sneaker", skin:SK}, "sport"],
+    ["बैडमिंटन खिलाड़ी", /बैडमिंटन/, {...Q, hair:"ponylow", outfit:"jersey", color:"#a02a6d", bottom:"shorts", held:"o:racket", shoes:"sneaker", skin:SK}, "sport"],
+    ["पहलवान", /पहलवान|कुश्ती/, {...P2, body:"heavy", hair:"buzz", beard:"mustache", bottom:"shorts", bottomColor:"#a8281a", shoes:"bare", skin:SK, trait:"proud"}, "sport"],
+    ["बॉक्सर", /बॉक्सर|मुक्केबाज़|boxer/, {...P2, body:"heavy", hair:"short", bottom:"shorts", bottomColor:"#3b62a8", shoes:"boot", skin:"#a8754a", trait:"angry"}, "sport"],
+    ["कोच", /^कोच|coach/, {...P2, hat:"cap", outfit:"tshirt", color:"#c2301f", held:"o:clock~4", beard:"mustache", bottom:"pants", skin:SK, trait:"strict"}, "sport"],
+    ["धावक", /धावक|runner/, {...P1, body:"thin", hair:"short", outfit:"jersey", color:"#7a3a9c", bottom:"shorts", shoes:"sneaker", skin:"#a8754a"}, "sport"],
+    ["दमकल वाला", /दमकल वाला|फ़ायरमैन|फायरमैन|fireman/, {...P2, hat:"helmet", outfit:"coat", color:"#d9480f", held:"axe", shoes:"boot", skin:SK, trait:"brave"}, "work"],
+    ["मैकेनिक", /मैकेनिक|मिस्त्री|mechanic/, {...P1, hat:"cap", outfit:"tshirt", color:"#3b62a8", held:"o:tool~3", bottom:"jeans", shoes:"boot", skin:SK}, "work"],
+    ["बढ़ई", /बढ़ई|carpenter/, {...P2, outfit:"apron", color:"#8a5a2b", held:"o:tool~4", beard:"mustache", hair:"sides", skin:SK}, "work"],
+    ["मज़दूर", /मज़दूर|मजदूर|labou?rer/, {...P1, hat:"helmet", outfit:"shirt", color:"#d9a02e", held:"o:toolbox~4", bottom:"lungi", shoes:"chappal", skin:"#a8754a"}, "work"],
+    ["प्लंबर", /प्लंबर|नलसाज़|plumber/, {...P2, hat:"cap", beard:"beard", outfit:"tshirt", color:"#227046", held:"o:tool~3", bottom:"jeans", skin:SK, trait:"funny"}, "work"],
+    ["बिजली वाला", /बिजली वाला|इलेक्ट्रीशियन|electrician/, {...P1, hat:"helmet", outfit:"shirt", color:"#0f6b75", held:"o:tool~2", shoes:"boot", skin:SK}, "work"],
+    ["पेंटर", /पेंटर|चित्रकार|painter/, {...P1, hat:"hat", hair:"wavy", outfit:"apron", color:"#a02a6d", held:"o:pencil~2", skin:SK, trait:"happy"}, "work"],
+    ["वैज्ञानिक", /वैज्ञानिक|साइंटिस्ट|scientist/, {...P2, hair:"afro", hairColor:"#a4abb3", glasses:"round", outfit:"coat", color:"#0f6b75", held:"o:science~4", skin:SK, trait:"clever"}, "work"],
+    ["डाकिया", /डाकिया|पोस्टमैन|postman/, {...P2, hat:"police", outfit:"shirt", color:"#7a6235", held:"o:papers", bottom:"pants", skin:SK, trait:"kind"}, "work"],
+    ["डिलीवरी वाला", /डिलीवरी|delivery/, {...P1, hat:"helmet", outfit:"tshirt", color:"#d8301f", held:"o:papers~4", bottom:"jeans", shoes:"sneaker", skin:SK}, "work"],
+    ["ड्राइवर", /ड्राइवर|चालक|driver/, {...P2, hat:"cap", beard:"mustache", outfit:"shirt", color:"#7a6235", bottom:"pants", skin:SK}, "work"],
+    ["दर्ज़ी", /दर्ज़ी|दर्जी|tailor/, {...P2, hair:"sides", glasses:"clear", outfit:"kurta", color:"#4d6272", held:"o:stationery", skin:SK}, "work"],
+    ["नाई", /^नाई|barber/, {...P1, hair:"quiff", beard:"mustache", outfit:"apron", color:"#1746d1", held:"o:stationery", skin:SK, trait:"funny"}, "work"],
+    ["हलवाई", /हलवाई|मिठाई वाला/, {...P2, body:"heavy", belly:"pot", hat:"topi", outfit:"apron", color:"#b3401f", held:"o:sweets", beard:"mustache", skin:SK, trait:"happy"}, "work"],
+    ["दुकानदार", /दुकानदार|shopkeeper/, {...P2, hair:"sides", glasses:"clear", outfit:"shirt", color:"#227046", belly:"pot", beard:"mustache", held:"o:money", skin:SK}, "work"],
+    ["सफ़ाई वाला", /सफ़ाई वाला|सफाई वाला|cleaner/, {...P1, hat:"cap", outfit:"shirt", color:"#d9730d", held:"broom", bottom:"pants", skin:"#a8754a", trait:"kind"}, "work"],
+    ["माली", /माली$|gardener/, {...P2, hat:"hat", outfit:"kurta", color:"#3f7a2a", held:"o:flowers", hairColor:"#a4abb3", hair:"sides", beard:"mustache", skin:SK, trait:"kind"}, "work"],
+    ["मछुआरा", /मछुआरा|मछुवारा|fisherman/, {...P2, hat:"hat", outfit:"tshirt", color:"#0f6b75", bottom:"lungi", beard:"beard", shoes:"bare", skin:"#a8754a"}, "work"],
+    ["चायवाला", /चाय\s*वाला/, {...P1, hair:"curly", outfit:"apron", color:"#8a5a2b", held:"o:drinks", skin:SK, trait:"happy"}, "work"],
+    ["फलवाली", /फल\s*वाली|सब्ज़ी\s*वाली/, {...Q, hair:"gajra", outfit:"saree", color:"#d9730d", held:"o:fruit", tilak:"bindi", skin:SK}, "work"],
+    ["कैमरामैन", /कैमरामैन|फ़ोटोग्राफ़र|फोटोग्राफर|cameraman/, {...P1, hat:"cap", outfit:"tshirt", color:"#3a424b", held:"camera", bottom:"jeans", skin:SK}, "work"],
+    ["जासूस", /जासूस|डिटेक्टिव|detective/, {...P2, hat:"hat", glasses:"dark", outfit:"coat", color:"#6b4226", skin:SK, trait:"clever"}, "work"],
+    ["नेता जी", /नेता\s*जी|नेता$|मंत्री|politician/, {...P2, hat:"topi", glasses:"clear", outfit:"kurta", color:"#f1eee6", belly:"pot", held:"mic", skin:SK, trait:"proud"}, "work"],
+    ["गायक", /गायक|सिंगर|singer/, {...P1, hair:"wavy", glasses:"dark", outfit:"suit", color:"#7a3a9c", held:"mic", skin:SK, trait:"proud"}, "work"],
+    ["यूट्यूबर", /यूट्यूबर|youtuber/, {...P1, hair:"quiff", hat:"phones", outfit:"tshirt", color:"#d8301f", held:"phone", bottom:"jeans", shoes:"sneaker", skin:SK, trait:"happy"}, "city"],
+    ["कॉलेज की लड़की", /कॉलेज/, {...Q, hair:"fringe", outfit:"tshirt", color:"#d6699a", bottom:"jeans", held:"o:books", shoes:"sneaker", skin:SK}, "city"],
+    ["गेमर", /गेमर|gamer/, {...P1, hair:"messy", hat:"phones", outfit:"tshirt", color:"#3a3148", held:"o:gaming", bottom:"jeans", shoes:"sneaker", skin:SK}, "city"],
+    ["अमीर सेठ", /सेठ/, {...P2, body:"heavy", belly:"pot", hat:"pagdi", beard:"mustache", outfit:"suit", color:"#8e1f2f", jewel:"chain", held:"o:money~2", skin:SK, trait:"proud"}, "city"],
+    ["सरपंच", /सरपंच|मुखिया/, {...P2, hat:"pagdi", beard:"both", hairColor:"#a4abb3", outfit:"kurta", color:"#f1eee6", held:"stick", skin:SK, trait:"strict"}, "city"],
+    ["पनिहारिन", /पनिहारिन|गाँव की औरत/, {...Q, hair:"ponylow", outfit:"saree", color:"#c2301f", held:"o:bucket", tilak:"bindi", jewel:"chudi", shoes:"payal", skin:"#a8754a"}, "city"],
+    ["ग्वाला", /ग्वाला|दूध\s*वाला|milkman/, {...P1, hat:"pagdi", beard:"mustache", outfit:"kurta", color:"#1746d1", held:"o:bucket", skin:SK}, "city"],
+    ["स्कूल का लड़का", /स्कूल का लड़का/, {...Q, pitch:1.2, size:"kid", hair:"sidepart", outfit:"schooldress", color:"#2d4a86", held:"o:satchel", shoes:"yes", skin:SK}, "city"],
+    ["स्कूल की लड़की", /स्कूल की लड़की/, {...Q, pitch:1.28, size:"kid", hair:"braids", outfit:"schooldress", color:"#227046", held:"o:books", shoes:"yes", skin:SK}, "city"],
+    ["शरारती बच्चा", /शरारती/, {...Q, pitch:1.22, size:"kid", hair:"messy", hat:"cap", outfit:"tshirt", color:"#e07b2a", bottom:"shorts", held:"o:kite~4", shoes:"sneaker", skin:SK, trait:"naughty"}, "city"],
+    ["गुब्बारे वाला", /गुब्बारे\s*वाला/, {...P2, hat:"topi", beard:"beard", outfit:"kurta", color:"#a02a6d", held:"balloon", skin:SK, trait:"kind"}, "city"],
+    ["पर्यटक", /पर्यटक|टूरिस्ट|tourist/, {...P1, hat:"hat", glasses:"dark", outfit:"tshirt", pattern:"flowers", color:"#0f8a8a", bottom:"shorts", held:"camera", shoes:"sneaker", skin:"#f6d9bd", trait:"happy"}, "city"],
+    ["बूढ़े मास्टर जी", /मास्टर\s*जी|मास्टरजी/, {...P2, pitch:.88, hair:"sides", hairColor:"#a4abb3", glasses:"round", beard:"mustache", outfit:"kurta", color:"#6b4226", held:"o:books", posture:"stoop", skin:SK, trait:"strict"}, "city"],
+  ]) TALES.push({name:n, x:new RegExp(Story.nfc(x.source), "i"), look:{...l, name:n}, g});
+  /* एक ही किरदार के और रूप: बाल, रंग, चश्मा और दाढ़ी बदलकर तीन नए चेहरे। हर बार वही मिलते हैं। */
+  function kin(look){
+    const TOP = ["#1746d1", "#c2301f", "#227046", "#d9730d", "#7a3a9c", "#0f6b75", "#a02a6d", "#8a6100"], SKIN = ["#f6d9bd", "#e8b98f", "#d9a877", "#a8754a"], girl = look.voice === F && !["none", "short", "curly", "spikes", "sidepart", "messy"].includes(look.hair), HAIRS = girl ? ["long", "pony", "bun", "braids", "wavy", "bob"] : ["short", "curly", "sidepart", "quiff", "spikes", "messy"]; let n = 5; for (const c of look.name || "") n = (n * 31 + c.codePointAt(0)) >>> 0;
+    const next = (l, was, i) => l.filter(x => x !== was)[(n + i * 3) % l.filter(x => x !== was).length];
+    return [look, ...[1, 2, 3].map(i => { const o = {...look, color:next(TOP, look.color, i)}; if (look.beast !== "none") return {...o, size:["normal", "kid", "tall"][i - 1] === look.size ? "giant" : ["normal", "kid", "tall"][i - 1], hat:i === 2 && look.hat === "none" ? "cap" : look.hat, glasses:i === 3 && look.glasses === "none" ? "dark" : look.glasses};
+      if (look.head === "round" && look.aura === "none" && !["monster", "echo"].includes(look.vfx)) o.skin = next(SKIN, look.skin, i); if (look.hair !== "none" || look.hat === "none") o.hair = next(HAIRS, look.hair, i); if (i === 2) o.glasses = look.glasses === "none" ? "clear" : "none"; if (!girl && look.voice !== F && look.size !== "kid") o.beard = ["none", "mustache", "beard"][(n + i) % 3]; if (i === 3) o.body = look.body === "heavy" ? "normal" : look.body === "thin" ? "normal" : "heavy"; o.pitch = Math.max(.65, Math.min(1.5, (look.pitch || 1) * [1, 1.06, .95, 1.1][i])); return o; })];
+  }
   // जीवों की पहचान: "शेर राजा", "चतुर लोमड़ी", "काला नाग" सब पकड़ में आएँ
   const BEASTX = {cat:"बिल्ल|बिलौट|\\bcat", dog:"कुत्त|पिल्ल|टॉमी|\\bdog", rabbit:"खरगोश|ख़रगोश|rabbit", mouse:"चूह|मूषक|mouse", squirrel:"गिलहरी|squirrel", cow:"गाय$|गाय\\s|गऊ|बछड़|बैल$|\\bcow", buffalo:"भैंस|buffalo", goat:"बकर|मेमन|goat", sheep:"भेड़(?!ि)|sheep|lamb", horse:"घोड़|horse", donkey:"गधा|गधे|खच्चर|donkey", pig:"सुअर|सूअर|\\bpig", camel:"ऊँट|ऊंट|camel", elephant:"हाथी|गजराज|elephant", lioness:"शेरनी|lioness", lion:"शेर(?!ू|नी)|सिंह$|lion", tiger:"बाघ|टाइगर|tiger", leopard:"चीत|तेंदु|leopard|cheetah", bear:"भालू|रीछ|\\bbear", panda:"पांडा|panda", wolf:"भेड़िय|wolf", fox:"लोमड़|सियार|गीदड़|\\bfox", deer:"हिरन|हिरण|मृग|बारहसिंग|deer", giraffe:"जिराफ|giraffe", zebra:"ज़ेबरा|जेबरा|zebra", monkey:"बंदर|लंगूर|monkey", rhino:"गैंड|rhino", hippo:"दरियाई घोड़|hippo", croc:"मगर(?:मच्छ)?$|घड़ियाल|croc", turtle:"कछु|turtle|tortoise", lizard:"छिपकल|गिरगिट|lizard", unicorn:"यूनिकॉर्न|unicorn", pegasus:"उड़ने वाला घोड़|पंखों वाला घोड़|pegasus", icedragon:"बर्फ़ वाला ड्रैगन|बर्फीला ड्रैगन|नीला ड्रैगन", greendragon:"हरा ड्रैगन|छोटा ड्रैगन", hydra:"तीन सिर", dragon:"ड्रैगन|ड्रेगन|dragon", trike:"तीन सींग|ट्राइसेराटॉप्स|tricera", longneck:"लंबी गर्दन वाला डाय|brachio", stego:"काँटों वाला|stego", raptor:"छोटा डायनासोर|रैप्टर|raptor", ptero:"उड़ने वाला डायनासोर|ptero", trex:"डायनासोर|डायनोसॉर|टी-?रेक्स|dino|rex", parrot:"तोता|तोते|मिट्ठू|parrot", crow:"कौआ|कौवा|कौए|crow", sparrow:"चिड़िया|गौरैया|बुलबुल|मैना|कोयल|bird|sparrow", pigeon:"कबूतर|फ़ाख़्ता|pigeon|dove", peacock:"^मोर|मयूर|peacock", owl:"उल्लू|owl", hen:"मुर्गी|\\bhen", rooster:"मुर्ग[ाे]|rooster|cock$", chick:"चूज़|चूजा|chick", duck:"बत्तख|बतख|duck", swan:"^हंस|राजहंस|swan", eagle:"चील|बाज़$|बाज$|eagle", vulture:"गिद्ध|vulture", penguin:"पेंगुइन|penguin", ostrich:"शुतुरमुर्ग|ostrich", bat:"चमगादड़", cobra:"नाग$|नागराज|कोबरा|cobra", snake:"साँप|सांप|अजगर|snake", fish:"मछली|मछल|fish", shark:"शार्क|shark", whale:"व्हेल|whale", dolphin:"डॉल्फ़?िन|dolphin", octopus:"ऑक्टोपस|octopus", crab:"केकड़|crab", frog:"मेंढक|मेढक|frog", butterfly:"तितली|butterfly", bee:"मधुमक्खी|भँवर|भंवर|\\bbee", ant:"चींट|चीटी|\\bant\\b", spider:"मकड़|spider", slime:"चिपचिप|slime", eyeblob:"कई आँख", furball:"बालों वाला राक्षस", toothy:"बड़े मुँह", shadow:"साया|परछाई|shadow", sheet:"^(?:सफ़ेद\\s|छोटा\\s)?भूत|प्रेत|ghost", golem:"पत्थर का|golem", yeti:"यति|हिममानव|बर्फ़ का|yeti", lava:"लावा|आग का", treeman:"पेड़|वृक्ष|tree"};
   const BEAST_LIST = Object.keys(BEASTX).map(k => [k, new RegExp(Story.nfc(BEASTX[k]), "i")]);
@@ -292,7 +351,7 @@ const CharacterEngine = (() => {
 
   // हाथ में पकड़ी चीज़ें; (x, y) = हथेली
   function prop(c, kind, x, y, col, t){
-    if (Wardrobe.hold(c, kind, x, y, t || 0)) return;
+    if (Wardrobe.hold(c, kind, x, y, t || 0) || Objects.hold(c, kind, x, y, t || 0)) return;
     const P = (...a) => { c.beginPath(); for (let i = 0; i < a.length; i += 2) i ? c.lineTo(a[i], a[i + 1]) : c.moveTo(a[i], a[i + 1]); };
     c.save(); c.translate(x, y); c.lineWidth = 3; c.fillStyle = "#fff";
     const box = (a, b, w, h, f) => { c.fillStyle = f; c.fillRect(a, b, w, h); c.strokeRect(a, b, w, h); };
@@ -341,6 +400,9 @@ const CharacterEngine = (() => {
     const wheel = (x, r) => { c.fillStyle = "#fff"; c.beginPath(); c.arc(x, -r, r, 0, 7); c.fill(); c.stroke(); c.lineWidth = 1.8; for (let i = 0; i < 4; i++){ const a = t * 9 + i * Math.PI / 4; P(x - C(a) * r, -r - S(a) * r, x + C(a) * r, -r + S(a) * r); } c.lineWidth = 4; };
     if (kind === "cycle"){ wheel(-52, 32); wheel(76, 32); c.strokeStyle = col; c.lineWidth = 5; P(-52, -32, -8, -92, 56, -92, 14, -34, -52, -32); P(14, -34, -8, -92); P(76, -32, 54, -104, 70, -112); c.strokeStyle = ink; P(-20, -100, 6, -100); }
     if (kind === "car"){ box(-92, -76, 214, 58, col); c.fillStyle = "#cfe3f5"; P(46, -76, 28, -132, 22, -132); box(-78, -64, 34, 18, "#fff"); c.fillStyle = "#f2c230"; c.beginPath(); c.arc(114, -54, 7, 0, 7); c.fill(); c.stroke(); wheel(-52, 20); wheel(82, 20); }
+    const O = {bike:["bike", 0, 0, 1.12], boat:["boat", 10, 14, 1.15], skateboard:["skate", 4, 0, .95]}[kind]; if (O){ c.save(); c.translate(O[1], O[2]); c.scale(O[3], O[3]); Objects.draw(ScenesEngine.pen(c, ScenesEngine.same, "#3a404c"), O[0], t, false, t * 2); c.restore(); }
+    if (kind === "football"){ const u = t % 1.1 / 1.1; Objects.soccer(ScenesEngine.pen(c, ScenesEngine.same, "#3a404c"), 52 + S(u * Math.PI) * 34, -20 - S(u * Math.PI) * 120, 20, t * 6); }
+    if (kind === "basketball"){ const u = Math.abs(C(t * 6)); Objects.basket(ScenesEngine.pen(c, ScenesEngine.same, "#3a404c"), 62, -24 - (1 - u) * 74, 22, t * 3); }
     if (kind === "door"){ c.fillStyle = "#b98a5a"; c.fillRect(74, -212, 74, 212); c.strokeRect(74, -212, 74, 212); c.lineWidth = 2.5; c.strokeRect(86, -198, 50, 80); c.strokeRect(86, -98, 50, 80); c.fillStyle = "#f2c230"; c.beginPath(); c.arc(84, -108, 5, 0, 7); c.fill(); }
     if (kind === "stove"){ box(48, -78, 92, 78, "#fff"); c.lineWidth = 2.5; c.strokeRect(60, -56, 68, 42); c.lineWidth = 4; box(66, -108, 58, 28, "#8b96a0"); c.lineWidth = 2.5; c.strokeStyle = "#a4abb3"; for (const d of [80, 96, 112]){ c.beginPath(); c.moveTo(d, -114); c.quadraticCurveTo(d + 8, -128, d + S(t * 3 + d) * 6, -146); c.stroke(); } }
     if (kind === "desk"){ box(34, -88, 104, 9, "#d9a877"); P(44, -80, 44, 0); P(128, -80, 128, 0); c.fillStyle = "#2d3947"; c.beginPath(); c.moveTo(66, -91); c.lineTo(108, -91); c.lineTo(120, -128); c.lineTo(82, -128); c.closePath(); c.fill(); c.stroke(); }
@@ -350,9 +412,13 @@ const CharacterEngine = (() => {
     if (kind === "water"){ c.fillStyle = "rgba(94,160,220,.55)"; c.strokeStyle = "#2f7fd0"; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-190, 14); for (let x = -190; x <= 190; x += 10) c.lineTo(x, -46 + S(x * .05 + t * 3) * 6); c.lineTo(190, 14); c.closePath(); c.fill(); c.beginPath(); for (let x = -190; x <= 190; x += 10) x > -190 ? c.lineTo(x, -46 + S(x * .05 + t * 3) * 6) : c.moveTo(x, -46 + S(x * .05 + t * 3) * 6); c.stroke(); }
     if (kind === "bush"){ c.fillStyle = "#cfe6c4"; c.strokeStyle = "#227046"; c.beginPath(); for (const [x, y, q] of [[-10, -34, 40], [40, -46, 46], [92, -32, 38]]){ c.moveTo(x + q, y); c.arc(x, y, q, 0, 7); } c.fill(); c.stroke(); c.fillStyle = "#cfe6c4"; c.fillRect(-46, -30, 170, 32); }
   }
+  // जूते "ऑटोमेटिक" हों तो कपड़ों के हिसाब से; बच्चों को खेल के जूते। देव, साधु, जीव और भूत नंगे पाँव
+  const FEET = {suit:"yes", coat:"yes", tie:"yes", schooldress:"yes", pilot:"yes", advocate:"yes", army:"boot", armor:"boot", spacesuit:"boot", saree:"chappal", frock:"chappal", kurta:"jutti", none:"sneaker", shirt:"sneaker", tshirt:"sneaker", jersey:"sneaker", hoodie:"sneaker", sweater:"sneaker", cape:"boot", apron:"yes"}, shodOf = new WeakMap();
+  function shod(look){ let r = shodOf.get(look); if (r) return r; const odd = look.legs !== "normal" || look.aura !== "none" || !["round"].includes(look.head) || ["monster", "echo", "robot"].includes(look.vfx), k = odd ? "bare" : FEET[look.outfit] || "bare"; r = {...look, shoes:k !== "bare" && (look.size === "kid" || look.size === "tiny") && look.outfit !== "schooldress" ? "sneaker" : k}; shodOf.set(look, r); return r; }
   function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}){
     if (look.beast !== "none") return Creatures.draw(c, {x, ground, z, dir, face, look, name, font});
     if (look.puppet && Puppet.get(look)) return Puppet.draw(c, {x, ground, z, dir, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor});
+    if (look.shoes === "none") look = shod(look);
     const INK = look.ink; v = MovementEngine.carry(v, look, face);
     const K = Wardrobe.kit(c, look, face, INK, WEIGHT[look.body]);
     const L = {torso:92, up:46, low:44, thigh:52, shin:54, neck:9, head:30}, lw = K.lw;
@@ -595,5 +661,5 @@ const CharacterEngine = (() => {
     lib = lib.map(c => { if (c.beast !== "none" || c.photo) return c; const t = taleOf(c.name), id = t && t.beast || auto[c.head]; if (!id) return c; const fur = !(t && t.beast) && c.skin === "#ffffff" && c.hair !== "none" ? (c.hairColor === INK ? "#5a5e6b" : c.hairColor) : c.skin; return complete({...BASE, id:c.id, name:c.name, voice:c.voice, pitch:c.pitch, vfx:c.vfx, trait:c.trait, color:c.color, size:"normal", beast:id, skin:fur}); });
     if (save()) localStorage.setItem(KEY + "-beasts", "1");
   } } catch {}
-  return {guess, replaceAll, voiceNow, dressed, prop, gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw};
+  return {guess, replaceAll, voiceNow, dressed, prop, gallery, kin, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw};
 })();

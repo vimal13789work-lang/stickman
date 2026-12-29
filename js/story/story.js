@@ -15,7 +15,12 @@ const Story = (() => {
     ["cook",   "खाना बनाओ",  /(?:खाना|रोटी|चाय|सब्ज़ी)\s*(?:बना|पका|बेल)|पकाओ|पकाते|cook/i],
     ["sweep",  "झाड़ू लगाओ",  /झाड़|सफ़ाई|सफाई|पोछ|sweep|clean/i],
     ["drive",  "गाड़ी चलाओ",  /(?:गाड़ी|कार|ट्रक|बस|ऑटो|रिक्शा|ट्रैक्टर)\s*चला|ड्राइव|drive/i],
-    ["cycle",  "साइकिल चलाओ", /साइकिल|साईकिल|साइकल|बाइक|मोटरसाइकिल|स्कूटर|स्कूटी|cycl|bike/i],
+    ["football","फुटबॉल खेलो", /फ[ु]?़?ु?टबॉल|फुटबाल|soccer|football/i],
+    ["dribble","बास्केटबॉल खेलो", /बास्केटबॉल|basketball|dribbl/i],
+    ["bike",   "बाइक चलाओ",  /बाइक|मोटरसाइकिल|मोटर साइकिल|स्कूटर|स्कूटी|motorcycle|motorbike/i],
+    ["row",    "नाव चलाओ",   /(?:नाव|नौका)\s*(?:चला|खे)|चप्पू|rowing/i],
+    ["skate",  "स्केटबोर्ड चलाओ", /स्केट|skate/i],
+    ["cycle",  "साइकिल चलाओ", /साइकिल|साईकिल|साइकल|cycl|bike/i],
     ["type",   "कंप्यूटर चलाओ", /कंप्यूटर|कम्प्यूटर|लैपटॉप|टाइप|typing|laptop/i],
     ["photo",  "फ़ोटो खींचो", /फ़ोटो|फोटो|तस्वीर|photo/i],
     ["guitar", "गिटार बजाओ", /गिटार|सितार|guitar/i],
@@ -124,7 +129,7 @@ const Story = (() => {
     ["haunted","भूतिया हवेली", /भूत|हवेली|खंडहर|कब्रिस्तान|क़ब्रिस्तान|श्मशान|haunt|ghost|graveyard/i],
     ["palace","महल",    /महल|दरबार|राजमहल|क़िल|किला|किले|palace|castle/i],
     ["jungle","जंगल",   /जंगल|वन$|वन\s|jungle|forest/i],
-    ["river","नदी",     /नदी|तालाब|झील|नहर|घाट|पुल|झरन|river|lake|bridge/i],
+    ["river","नदी",     /नदी|(?:^|\s)नाव(?:\s|$)|तालाब|झील|नहर|घाट|पुल|झरन|river|lake|bridge/i],
     ["farm","खेत",      /खेत|खलिहान|farm|field/i],
     ["cave","गुफा",     /गुफा|गुफ़ा|सुरंग|cave|tunnel/i],
     ["fair","मेला",     /मेल[ाे](?:\s|$)|झूल[ाे]|सर्कस|fair|circus|carnival/i],
@@ -188,7 +193,10 @@ const Story = (() => {
     sign:   ["बोर्ड", {read:v => v.slice(0, 24), write:v => v}],
     state:  ["हालत", {read:v => Object.fromEntries(pairs(v, t => (STATES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(STATES, w)}`).join(", ")}],
     split:  ["दूसरी तरफ़", {read:v => (find(SCENES, v) || [""])[0], write:v => label(SCENES, v)}],
-    props:  ["सामान", {read:v => v.split(/[,،]/).map(x => { const m = x.trim().match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/), p = ScenesEngine.PROP_LIST.find(q => nfc(q[1]) === (m ? m[1] : x).trim()); return p && {k:p[0], x:m ? pct(m[2]) : 50, d:m && m[3] ? depth(m[3]) : 0}; }).filter(Boolean), write:l => l.map(p => `${ScenesEngine.PROP_LIST.find(q => q[0] === p.k)[1]} ${p.x}${p.d ? " " + p.d : ""}`).join(", ")}],
+    // "ट्रेन 30 -4 दाएँ चले 1.5गुना मेज़ पर": नाम, बाएँ से %, आगे-पीछे, फिर चाल, साइज़ और मेज़
+    props:  ["सामान", {read:v => { if (/^\s*(?:कुछ नहीं|none)\s*$/.test(v)) return "none"; return v.split(/[,،]/).map(x => { let s = x.trim(), go, big, on, flip; const cut = (re, f) => { const m = s.match(re); if (m){ f(m); s = s.replace(re, " ").replace(/\s+/g, " ").trim(); } }; cut(/मेज़ पर$/, () => { on = 1; }); cut(/([\d.]+)\s*गुना/, m => { big = Math.max(.4, Math.min(3, +m[1] || 1)); }); cut(/(दाएँ|बाएँ) चले/, m => { go = m[1] === "दाएँ" ? "right" : "left"; }); cut(/बाएँ मुँह/, () => { go = "none"; flip = 1; }); cut(/रुक[ाीे]$/, () => { go = "none"; });
+      const m = s.match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/), name = (m ? m[1] : s).trim(), p = ScenesEngine.PROP_LIST.find(q => nfc(q[1]) === name) || (o => o && [o.id])(Objects.find(name)[0]); return p && {k:p[0], x:m ? pct(m[2]) : 50, d:m && m[3] ? depth(m[3]) : 0, ...(go ? {go} : {}), ...(flip ? {flip} : {}), ...(big && big !== 1 ? {big} : {}), ...(on ? {on} : {})}; }).filter(Boolean); },
+      write:l => l.map(p => `${ScenesEngine.PROP_LIST.find(q => q[0] === p.k)[1]} ${p.x}${p.d ? " " + p.d : ""}${p.go === "right" ? " दाएँ चले" : p.go === "left" ? " बाएँ चले" : p.go === "none" ? p.flip ? " बाएँ मुँह" : " रुका" : ""}${p.big && p.big !== 1 ? ` ${p.big}गुना` : ""}${p.on ? " मेज़ पर" : ""}`).join(", ")}],
     pos:    ["खड़े", {read:v => Object.fromEntries(v.split(/[,،]/).map(x => x.trim().match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/)).filter(Boolean).map(m => [m[1], {x:pct(m[2]), d:m[3] ? depth(m[3]) : 0}])), write:o => Object.entries(o).map(([k, p]) => `${k} ${p.x}${p.d ? " " + p.d : ""}`).join(", ")}],
     wear:   ["कपड़े", {read:v => Object.fromEntries(pairs(v, t => (CharacterEngine.OPTIONS.outfit.find(o => nfc(o[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(CharacterEngine.OPTIONS.outfit, w)}`).join(", ")}],
     age:    ["उम्र", {read:v => Object.fromEntries(pairs(v, t => (AGES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(AGES, w)}`).join(", ")}],
@@ -362,7 +370,7 @@ const Story = (() => {
   /* किस लाइन की कौन सी जगह है: उम्र के हिसाब से आवाज़ बदलने में काम आता है */
   const tied = new WeakMap(), tie = items => { let p = null; for (const it of items){ if (it.type === "scene") p = it; else if (it.type === "line") tied.set(it, p); } }, placeOf = it => tied.get(it) || null;
   const SLOW = 2.3;
-  const DOWN = ["stand", "jump", "dance", "kick", "fall", "sleep", "fly", "spin", "yoga", "squat", "victory", "climb", "push", "pull", "dig", "sweep", "kneel", "shout", "hide", "hurt"];
+  const DOWN = ["football", "dribble", "stand", "jump", "dance", "kick", "fall", "sleep", "fly", "spin", "yoga", "squat", "victory", "climb", "push", "pull", "dig", "sweep", "kneel", "shout", "hide", "hurt"];
   function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0, tail = .5}){
     const all = names(items), u = Math.min(W / 1280, 1), lo = 90, hi = W - 90, off = 160;
     const start = items.findIndex(b => b.type === "scene"), always = start > 0 ? names(items.slice(0, start).filter(b => b.type === "cast")) : [];
@@ -386,7 +394,7 @@ const Story = (() => {
       else if (a === "far") me.x -= side * step;
       else if (a === "exit") me.x = me.x < W / 2 ? -off : W + off;
       else if (a === "enter") me.x = home(i);
-      else if (["walk", "near", "run", "sneak", "cycle", "drive", "crawl", "limp", "swim"].includes(a)){ const room = near ? Math.abs(st[near].x - me.x) - minGap : 1e9; me.x += room >= step ? side * step : -side * step; }
+      else if (["walk", "near", "run", "sneak", "cycle", "drive", "crawl", "limp", "swim", "bike", "row", "skate"].includes(a)){ const room = near ? Math.abs(st[near].x - me.x) - minGap : 1e9; me.x += room >= step ? side * step : -side * step; }
       if (a && a !== "exit" && MOVES[a]) me.x = Math.max(lo, Math.min(hi, me.x));
       if (a === "sit") me.sit = true; else if (DOWN.includes(a) || MOVES[a]) me.sit = false;
       return near;
@@ -400,7 +408,7 @@ const Story = (() => {
       if (b.type !== "line" || !(b.who || b.say) || b.mute) return;
       const clip = b.say && clipOf ? clipOf(b) : null, slow = b.slow ? SLOW : 1;
       const talk = !b.say ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1) * (TONE[b.tone]?.rate || 1)));
-      const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}; let end = 0, give = null, act = 0;
+      const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "bike", "skate", "row", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}; let end = 0, give = null, act = 0;
       if (b.who && b.mount) st[b.who].mount = b.mount === "off" ? "" : b.mount;
       who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; form[k] = st[k].form; mess[k] = st[k].mess; held[k] = st[k].held; });
       const run = (k, l, t0) => { let at = t0; segs[k] = l.map((a, n) => {
