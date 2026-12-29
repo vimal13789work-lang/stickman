@@ -44,7 +44,7 @@ html.dark .switch input:checked{background:#5b5530}
 #title:hover,#title:focus{border-color:var(--line)}
 #status{flex:1;text-align:right;font-size:15px;color:var(--soft);padding:0 8px;overflow:hidden;text-overflow:ellipsis}
 #status.bad{color:var(--red);font-weight:500}
-#make{font-size:18px;min-height:44px;padding:4px 24px}
+#make{min-height:44px;white-space:nowrap}
 .rail{grid-area:rail;background:var(--rail);display:flex;flex-direction:column;gap:6px;padding:12px 8px}
 .rail button{flex-direction:column;gap:3px;background:transparent;border:0;color:#c9ced8;padding:9px 2px 7px;font-size:14px;line-height:1.2;min-height:62px}
 .rail button:hover{background:#2a2f3a;color:#fff}
@@ -179,7 +179,7 @@ body.dragging{cursor:grabbing;user-select:none}
 @media(max-width:1180px){#app{grid-template-columns:72px 370px minmax(0,1fr)}.big span{display:none}.big{width:38px;padding:0}}
 @media(max-width:860px){
   #app{height:100dvh;grid-template:"bar" auto "view" auto "side" minmax(0,1fr) "rail" auto / minmax(0,1fr)}
-  .bar{padding:6px 10px;flex-wrap:wrap}#title{flex:1;min-width:0;width:auto}#status{order:9;flex-basis:100%;text-align:left;padding:0 4px}#status:empty{display:none}#make{font-size:16px;padding:4px 14px}
+  .bar{padding:6px 10px;flex-wrap:wrap}#title{flex:1;min-width:0;width:auto}#status{order:9;flex-basis:100%;text-align:left;padding:0 4px}#status:empty{display:none}#make,#ai-make{order:8;flex:1;font-size:15px;padding:4px 10px;min-height:40px}
   #app>.side,#app>.view{grid-area:2/1/4/2}.view{padding:0}.player{border-radius:0}.tl{display:none}
   .rail{flex-direction:row;padding:5px 6px;gap:4px}.rail button{flex:1;min-width:0;min-height:52px;font-size:12px;padding:5px 0}.side{border:0}
   #charpage{grid-area:2/1/4/2;display:block;overflow-y:auto}.me{overflow:visible}.me .big{height:300px;flex:none}.make{overflow:visible;padding:0 14px 60px}
@@ -189,3 +189,7 @@ body.dragging{cursor:grabbing;user-select:none}
 
 audio{width:100%;height:42px;margin:6px 0}
 label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:10px;font-size:16px;color:var(--ink)}
+
+#ai-make{min-height:44px;white-space:nowrap}.two{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.two .f{margin:6px 0}.two select{width:100%}
+.made{display:block;width:100%;max-height:62vh;background:#000;border-radius:12px;margin:8px 0}
+@media(max-width:860px){.two{grid-template-columns:1fr;gap:0}#title{flex:1 1 calc(100% - 110px)}#make,#ai-make{flex:1 1 40%}#dl{order:10;flex:1 1 100%}}

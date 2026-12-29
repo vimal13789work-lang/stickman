@@ -2,7 +2,7 @@
 /* मूवी इंजन: कहानी को हिस्सों में बाँटता है, हर हिस्सा बनाकर इसी ब्राउज़र में सेव करता है, और आख़िर में सबको जोड़कर एक MP4 देता है।
    यहाँ वीडियो रिकॉर्ड नहीं होता, फ़्रेम सीधे बनते हैं। इसलिए लंबाई से कम समय में बन सकता है और फ़्रेम नहीं छूटते। */
 const MovieEngine = (() => {
-  const RATE = 48000, VERSION = "1", PREFIX = "movie:";
+  const RATE = 48000, VERSION = "2", PREFIX = "movie:", STEP = 5; // STEP: इतने सेकंड का टुकड़ा बनते ही सेव
   const supported = () => typeof VideoEncoder === "function" && typeof AudioEncoder === "function" && typeof Mp4Muxer === "object";
   const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 
@@ -56,8 +56,12 @@ const MovieEngine = (() => {
       done:() => new Blob([...blobs, ...held]),
     };
   }
-  async function encode({T, P, set, conf, loud, onFrame, signal}){
-    const fps = +set.fps, frames = Math.max(1, Math.round(T.total * fps)), limit = frames / fps * 1e6, out = writer(), meta = {}; let fail = null;
+  /* वीडियो 5-5 सेकंड के टुकड़ों में बनता है और हर टुकड़ा बनते ही सेव होता है। आवाज़ पूरे हिस्से की एक साथ बनती है,
+     नहीं तो हर जोड़ पर आवाज़ में खटका आता। */
+  async function encode({T, P, set, conf, loud, onFrame, signal, key}){
+    const fps = +set.fps, frames = Math.max(1, Math.round(T.total * fps)), limit = frames / fps * 1e6, meta = {}; let out = writer(), fail = null;
+    const size = fps * STEP, count = Math.ceil(frames / size), mark = `${key}:s:${hash(JSON.stringify([frames, T.beats.map(b => [b.t0, b.dur]), T.bar, T.song, T.cont, T.more]))}:`, old = await Assets.get(mark + "meta"), segs = [];
+    if (old) try { meta.video = JSON.parse(await old.text()); } catch {}
     const init = (kind, m) => { if (m && m.decoderConfig && !meta[kind]){ const {description, ...c} = m.decoderConfig; meta[kind] = {...c, ...(description ? {description:[...new Uint8Array(description.buffer || description, description.byteOffset || 0, description.byteLength)]} : {})}; } };
     const ve = new VideoEncoder({output:(c, m) => { init("video", m); out.add(0, c, limit); }, error:e => { fail = e; }}); ve.configure(conf.video);
     const cv = document.createElement("canvas"); cv.width = conf.video.width; cv.height = conf.video.height; const ctx = cv.getContext("2d", {alpha:false});
@@ -74,16 +78,24 @@ const MovieEngine = (() => {
         }
         await ae.flush();
       }
-      for (let f = 0; f < frames; f++){
+      const sound = out.done();
+      for (let s = 0; s < count; s++){
+       const from = s * size, to = Math.min(frames, from + size), had = meta.video && await Assets.get(mark + s);
+       if (had){ segs.push(had); onFrame(to / frames, null, [s + 1, count]); if (signal.aborted) return null; continue; }
+       out = writer();
+       for (let f = from; f < to; f++){
         GraphicsEngine.render(ctx, T, f / fps, set);
         const v = new VideoFrame(cv, {timestamp:Math.round(f / fps * 1e6), duration:Math.round(1e6 / fps)});
-        ve.encode(v, {keyFrame:f % (fps * 4) === 0}); v.close();
+        ve.encode(v, {keyFrame:f === from}); v.close();
         if (f % 4 === 0 || ve.encodeQueueSize > 6) do { await breathe(); } while (ve.encodeQueueSize > 6 && !fail);
         if (fail) throw fail; if (signal.aborted) return null;
-        if (f % 15 === 0) onFrame((f + 1) / frames, cv);
+        if (f % 15 === 0) onFrame((f + 1) / frames, cv, [s, count]);
+       }
+       await ve.flush(); if (fail) throw fail;
+       const b = out.done(); if (!old && !s || !await Assets.get(mark + "meta")) await Assets.put(mark + "meta", new Blob([JSON.stringify(meta.video)]));
+       segs.push(await Assets.put(mark + s, b) && await Assets.get(mark + s) || b); onFrame(to / frames, cv, [s + 1, count]);
       }
-      await ve.flush(); if (fail) throw fail;
-      return {blob:out.done(), meta, dur:limit / 1e6};
+      return {blob:new Blob([sound, ...segs]), meta, dur:limit / 1e6};
     } finally { for (const e of [ve, ae]) if (e && e.state !== "closed") e.close(); cv.width = cv.height = 0; }
   }
 
@@ -142,8 +154,7 @@ const MovieEngine = (() => {
     const parts = split(o.items, o.minutes, +set.speed), n = parts.length, sum = parts.reduce((s, p) => s + p.est, 0) || 1;
     const loud = (set.sound && o.items.some(b => b.type === "line")) || set.music !== "none" || set.autosfx || o.items.some(b => b.sfx);
     parts.forEach((p, i) => { p.key = keyOf(p, i, n, set, o.looksOf(p.items), conf); p.state = "wait"; p.frac = 0; });
-    if (n > 1) await clear(parts.map(p => p.key));
-    for (const p of parts){ const s = n > 1 && await saved(p.key); if (s){ p.made = s; p.state = "done"; p.frac = 1; } }
+    for (const p of parts){ const s = await saved(p.key); if (s){ p.made = s; p.state = "done"; p.frac = 1; } }
     const show = () => o.on({parts, n}); show();
     let music = 0, bar = 0, song = 0;
     for (let i = 0; i < n; i++){
@@ -151,7 +162,7 @@ const MovieEngine = (() => {
       if (!p.made){
         p.state = "voice"; show();
         const specs = set.sound ? p.items.filter(o.speaks).map(o.voiceOf) : [], fresh = specs.filter(s => !AudioEngine.clip(s));
-        await AudioEngine.makeAll(specs, (k, m, note) => { p.frac = m ? k / m * .5 : 0; p.note = note; show(); }, signal); if (signal.aborted) return null;
+        await AudioEngine.makeAll(specs, (k, m, note) => { p.frac = m ? k / m * .5 : 0; p.note = note; show(); }, signal, true); if (signal.aborted) return null;
         const T = Story.timeline(p.items, {W:o.W, H:o.H, cast:CharacterEngine.resolve, clipOf:b => set.sound && o.speaks(b) ? AudioEngine.clip(o.voiceOf(b)) : null, speed:+set.speed,
           intro:i === 0 && set.title ? 2.4 : 0, outro:i === n - 1 && set.outro ? 2.6 : 0, tail:i === n - 1 ? .5 : 0});
         const next = parts[i + 1] && parts[i + 1].items.find(b => b.type === "scene"), begins = parts[i + 1] && parts[i + 1].items[0] === next;
@@ -159,13 +170,14 @@ const MovieEngine = (() => {
         const P = await AudioEngine.prepare(T, set);
         await Promise.all([CharacterEngine.photosReady(T.cast), Assets.ready(set.logo), ...p.items.map(b => Assets.ready(b.bg))]);
         p.state = "draw"; p.note = ""; show();
-        const r = await encode({T, P, set, conf, loud, signal, onFrame:(f, cv) => { p.frac = .5 + f * .5; o.on({parts, n, frame:cv}); }}); if (!r) return null;
+        const r = await encode({T, P, set, conf, loud, signal, key:p.key, onFrame:(f, cv, segs) => { p.frac = .5 + f * .5; p.segs = segs; o.on({parts, n, frame:cv}); }}); if (!r) return null;
         const cues = T.beats.filter(b => b.say).map(b => [b.t0 + Story.LEAD, b.t0 + Story.LEAD + b.talk, b.who, b.say]);
         p.made = {meta:r.meta, dur:r.dur, cues, blob:r.blob};
-        if (n > 1){ // सेव होने के बाद मेमोरी वाली कॉपी छोड़कर डिस्क वाली पकड़ो
+        { // सेव होने के बाद मेमोरी वाली कॉपी छोड़कर डिस्क वाली पकड़ो
           const ok = await Assets.put(p.key, r.blob) && await Assets.put(p.key + ":meta", new Blob([JSON.stringify({meta:r.meta, dur:r.dur, cues})]));
           if (ok) p.made = await saved(p.key) || p.made; else p.unsaved = true;
-          AudioEngine.forget(fresh);
+          if (ok){ for (const k of await Assets.keys(p.key + ":s:")) await Assets.del(k); await AudioEngine.drop(specs); }
+          if (n > 1) AudioEngine.forget(fresh);
         }
         p.state = "done"; p.frac = 1; show();
       }
@@ -177,5 +189,7 @@ const MovieEngine = (() => {
     return {blob, parts, conf, cues, dur:at};
   }
   const single = (part, conf) => join([part.made], conf);
-  return {supported, split, run, single, clear};
+  // सेव किए हिस्सों से पूरा वीडियो वापस बनाता है; कोई हिस्सा न मिले तो null
+  async function rejoin(keys, conf, on){ const l = []; for (const k of keys){ const s = await saved(k); if (!s) return null; l.push(s); } return l.length ? join(l, conf, on) : null; }
+  return {supported, split, run, single, clear, rejoin};
 })();

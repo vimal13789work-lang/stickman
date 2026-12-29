@@ -183,12 +183,16 @@ function moviePanel(s){
   const f = share(s); box.querySelector(".now").textContent = s.joining !== undefined ? `सारे हिस्से जुड़ रहे हैं: ${Math.round(s.joining * 100)}%` : `${s.n} में से ${s.parts.filter(p => p.state === "done").length} हिस्से तैयार, कुल ${Math.floor(f * 100)}%`;
   box.querySelector("progress").value = f;
   const run = f - movie.f0, gone = (performance.now() - movie.t0) / 1000; box.querySelector(".eta").textContent = run > .01 && gone > 8 && f < 1 ? `बचा समय: ${about(gone / run * (1 - f))}` : "";
-  s.parts.forEach((p, i) => { const li = box.querySelector("ol").children[i]; li.className = p.state; li.lastChild.textContent = p.state === "done" ? `तैयार, ${mmss(p.made.dur)}` : p.state === "wait" ? `बाकी, लगभग ${mmss(p.est)}` : p.state === "voice" ? p.note || "आवाज़ बन रही है" : `वीडियो बन रहा है: ${Math.round((p.frac - .5) * 200)}%`; });
+  s.parts.forEach((p, i) => { const li = box.querySelector("ol").children[i]; li.className = p.state; li.lastChild.textContent = p.state === "draw" && p.segs ? `5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : p.state === "done" ? `तैयार, ${mmss(p.made.dur)}` : p.state === "wait" ? `बाकी, लगभग ${mmss(p.est)}` : p.state === "voice" ? p.note || "आवाज़ बन रही है" : `वीडियो बन रहा है: ${Math.round((p.frac - .5) * 200)}%`; });
 }
 function cancelMovie(){ if (movie){ movie.ctl.abort(); AudioEngine.cancel(); say("रद्द हो रहा है…"); } }
-async function makeMovie(){
+// auto: AI वाले पॉपअप से चला हो तो {rec: वीडियो का हिसाब, on(हालत)}
+async function makeMovie(auto){
+  const quiet = !!auto, v = auto ? auto.rec : await Videos.forStory(sid) || Videos.make({story:sid}); let steps = "", keys = [];
+  if (mode !== "idle") return null;
+  navigator.storage?.persist?.().catch(() => {}); Object.assign(v, {name:$("title").value, items:copy(items), status:"making", frac:0, shape:set.shape}); Videos.live = v.id; await Videos.save(v);
   const [W, H] = SHAPES[set.shape], ctl = new AbortController(); let lock = null;
-  movie = {ctl, t0:performance.now(), f0:0}; mode = "movie"; ui(); $("dl").hidden = true; say("तैयारी हो रही है…");
+  movie = {ctl, t0:performance.now(), f0:0, quiet}; mode = "movie"; ui(); $("dl").hidden = true; say("तैयारी हो रही है…");
   try { lock = await navigator.wakeLock.request("screen"); } catch {}
   let r = null, err = null, first = true;
   try {
@@ -196,7 +200,9 @@ async function makeMovie(){
       looksOf:list => Story.names(list).map(faceOf),
       on(s){
         if (ctl.signal.aborted) return;
-        if (first){ movie.f0 = share(s); first = false; }
+        if (first){ movie.f0 = share(s); first = false; keys = s.parts.map(p => p.key); v.keys = [...new Set([...(v.keys || []), ...keys])]; }
+        const at = s.parts.map(p => p.state === "done" ? "x" : p.segs ? p.segs[0] : "").join(); if (at !== steps){ steps = at; v.frac = share(s); Videos.save(v); } // हर टुकड़े पर हिसाब सेव
+        if (auto) auto.on(s, share(s));
         if (s.frame){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(s.frame, 0, 0, cv.width, cv.height); }
         const p = s.parts.find(p => p.state === "voice" || p.state === "draw");
         say(s.joining !== undefined ? "वीडियो तैयार हो रहा है…" : p && p.state === "voice" ? p.note || "आवाज़ बन रही है…" : `वीडियो बन रहा है: ${Math.floor(share(s) * 100)}%`);
@@ -204,20 +210,22 @@ async function makeMovie(){
       }});
   } catch (e){ if (!ctl.signal.aborted){ console.error(e); err = e; } }
   try { lock && lock.release(); } catch {}
+  if (r && r.blob){ const same = r.parts.every(p => !p.unsaved); Object.assign(v, {status:"done", frac:1, keys, conf:r.conf, dur:r.dur, size:r.blob.size, kept:same, done:Date.now()}); } else v.status = "stopped";
+  await Videos.save(v); if (r && r.blob) await Videos.sweep(); Videos.live = "";
   movie = null; mode = "idle"; build(true); if ($("p-title").textContent === "मूवी बन रही है") $("panel").close();
   if (ctl.signal.aborted) return say("रद्द कर दिया।");
   if (r && r.unsupported) return makeOld();
   if (err) return say(/[\u0900-\u097f]/.test(err.message) ? err.message : "वीडियो बीच में रुक गया। फिर से \"वीडियो बनाओ\" दबाओ, बने हुए हिस्से दोबारा नहीं बनेंगे।", true);
   if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.blob);
   const a = $("dl"); a.href = url; a.download = fileName("mp4"); a.hidden = false; a.click(); lastMovie = r.parts.length > 1 ? r : null;
-  say("वीडियो तैयार है और डाउनलोड हो गया।"); if (lastMovie) movieDone(r);
+  say("वीडियो तैयार है और डाउनलोड हो गया।"); if (lastMovie && !quiet) movieDone(r); return r;
 }
 function movieDone(r){
   const cues = r.cues.map(([a, b, w, s], i) => `${i + 1}\n${stamp(a, ",")} --> ${stamp(b, ",")}\n${w ? w + ": " : ""}${s}\n`).join("\n"), size = r.blob.size > 1e9 ? (r.blob.size / 1e9).toFixed(1) + " GB" : Math.round(r.blob.size / 1e6) + " MB";
   const list = el("ol"); r.parts.forEach((p, i) => list.append(el("li", {className:"done"}, el("b", {textContent:`हिस्सा ${i + 1}`}), el("span", {textContent:mmss(p.made.dur)}), el("button", {textContent:"डाउनलोड", onclick:async e => { e.target.disabled = true; save(await MovieEngine.single(p, r.conf), fileName("mp4").replace(/\.mp4$/, ` ${i + 1}.mp4`)); e.target.disabled = false; }}))));
   panel("मूवी तैयार है", [el("div", {className:"movie"}, el("p", {className:"now", textContent:`${r.parts.length} हिस्से जुड़कर एक मूवी बनी: ${clock(r.dur)}, ${size}। डाउनलोड शुरू हो गया है।`}),
     el("div", {className:"chips"}, el("a", {className:"btn", href:url, download:fileName("mp4"), textContent:"मूवी फिर से डाउनलोड करो"}), el("button", {textContent:"सबटाइटल (SRT)", onclick:() => save(new Blob(["\ufeff" + cues], {type:"text/plain"}), fileName("srt"))}),
-      el("button", {textContent:"ब्राउज़र से हिस्से हटाओ", onclick:async e => { await MovieEngine.clear(); lastMovie = null; $("panel").close(); toast("हिस्से हटा दिए, जगह खाली हो गई।"); }})),
+      el("button", {textContent:"मेरे वीडियो देखो", onclick:() => { $("panel").close(); tab("files"); }})),
     el("p", {className:"hint", textContent:"हिस्से ब्राउज़र में रखे हैं। कहानी में थोड़ा बदलाव करके फिर से बनाओगे, तो सिर्फ़ बदले हुए हिस्से बनेंगे।"}), list)]);
 }
 addEventListener("beforeunload", e => { if (mode === "movie") e.preventDefault(); });

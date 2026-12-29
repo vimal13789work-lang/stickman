@@ -29,6 +29,7 @@ function ui(){
   const busy = ["rec", "voice", "ending", "movie"].includes(mode), playing = mode === "play";
   document.body.classList.toggle("busy", busy);
   $("side").inert = $("rail").inert = $("charpage").inert = busy;
+  $("ai-make").lastChild.textContent = auto.busy ? "AI वीडियो बन रहा है…" : "AI से वीडियो बनाओ"; $("ai-make").disabled = busy && !auto.busy; $("make").hidden = auto.busy && mode !== "movie";
   $("make").textContent = busy ? "रद्द करो" : "वीडियो बनाओ"; $("make").disabled = !T.total || mode === "ending";
   $("play").replaceChildren(icon(playing ? "pause" : "play")); $("play").setAttribute("aria-label", playing ? "रोको" : "चलाओ"); $("play").title = playing ? "रोको (Space)" : "चलाओ (Space)";
   $("play").disabled = $("seek").disabled = $("title").disabled = busy; if (!T.total) $("play").disabled = true;
@@ -278,6 +279,7 @@ function extras(text){
 }
 function newStory(name, list, music){ const s = {id:uid(), name, items:list, at:Date.now(), ...(music ? {music} : {})}; stories.unshift(s); openStory(s); saveStories(); return s; }
 function filesTab(){
+  const films = el("div"); videoList(films);
   const list = el("ul", {className:"stories"});
   for (const s of stories.slice().sort((a, b) => b.at - a.at)){
     const o = el("button", {className:"open", onclick:() => { openStory(s); tab("story"); }}, el("b", {textContent:s.name}), el("span", {textContent:`${s.items.filter(i => i.type === "line").length} लाइनें, ${new Date(s.at).toLocaleDateString("hi-IN", {day:"numeric", month:"long"})}`})); o.setAttribute("aria-pressed", s.id === sid);
@@ -286,7 +288,7 @@ function filesTab(){
   }
   const b = (t, hint, f) => el("div", {className:"ex"}, el("button", {textContent:t, onclick:async () => { try { await f(); } catch (e){ console.error(e); say(explain(e), true); } }}), el("span", {className:"hint", textContent:hint}));
   $("tab-files").replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"फ़ाइलें"}), el("button", {className:"main", textContent:"नई कहानी", onclick:() => { newStory("नई कहानी", []); tab("story"); $("title").select(); }})),
-    h3("मेरी कहानियाँ"), list, el("div", {className:"chips"}, el("button", {textContent:"तैयार कहानी से शुरू करो", onclick:ready})),
+    h3("मेरे वीडियो"), films, h3("मेरी कहानियाँ"), list, el("div", {className:"chips"}, el("button", {textContent:"तैयार कहानी से शुरू करो", onclick:ready})),
     h3("इस वीडियो से"), b("इस पल की फ़ोटो", "थंबनेल के लिए। पहले वीडियो वाले हिस्से में उसे सही जगह रोको।", () => new Promise(r => cv.toBlob(x => { save(x, fileName("png")); r(); }))),
     b("सिर्फ़ ऑडियो", "WAV, आवाज़ और म्यूज़िक साथ में।", async () => { AudioEngine.unlock(); if (await voices()){ if (!P.any) return say("इस वीडियो में कोई आवाज़ नहीं है।", true); save(await AudioEngine.wav(T, P), fileName("wav")); say("ऑडियो डाउनलोड हो गया।"); } }),
     b("सबटाइटल", "SRT, YouTube पर अलग से लगाने के लिए।", async () => { if (await voices()) save(new Blob(["\ufeff" + subtitles()], {type:"text/plain"}), fileName("srt")); }),
@@ -388,6 +390,100 @@ function promptPanel(){
   show();
 }
 
+/* ---------- AI से वीडियो: पॉपअप में थीम लिखो, बाकी सब अपने आप ---------- */
+const auto = {theme:"", count:"17", ...load("stickman-auto", {}), job:null, busy:false, note:"", frac:0, err:"", made:null, paint(){}};
+const autoKeep = () => keep("stickman-auto", JSON.stringify({theme:auto.theme, count:auto.count}));
+const aborted = () => new DOMException("", "AbortError");
+// एक भाग लिखवाता है। जवाब बीच में कट जाए तो वहीं से आगे माँगता है।
+async function writePart(j, signal, tell){
+  const lines = l => l.filter(x => x.type === "line").length, want = j.count / j.parts, first = {role:"user", content:Prompts.auto({...j, names:CharacterEngine.list().map(c => c.name)})};
+  let body = j.draft || "", sum = "";
+  for (let hit = 0; hit < 4; hit++){
+    const s = Prompts.split(await AI.chat(body ? [first, {role:"assistant", content:body}, {role:"user", content:Prompts.CUT}] : [first], signal, tell)), was = body.trim().split("\n").slice(-4).map(x => x.trim());
+    const add = s.body.replace(/^\s*```.*$/gm, "").trim().split("\n"); while (body && add.length && (!add[0].trim() || was.includes(add[0].trim()))) add.shift();
+    const now = lines(Story.parse(body + "\n" + add.join("\n"))), cut = !s.sum && (s.open || (s.bare && now < want * .6));
+    if (cut && add.length > 1) add.pop(); // आधी रह गई आख़िरी लाइन
+    body = (body + "\n" + add.join("\n")).trim(); sum = s.sum; if (!cut || !add.length) break;
+    j.draft = body; await Videos.save(j); // आधा आया जवाब भी तुरंत सेव
+    tell(`कहानी एक बार में पूरी नहीं आई, आगे का हिस्सा माँगा जा रहा है (अब तक ${now} लाइनें)…`);
+  }
+  if (!Story.parse(body).some(x => x.type === "line" && x.who)) throw new Error("AI का जवाब कहानी के फ़ॉर्मेट में नहीं था। फिर कोशिश करो, या सेटिंग में दूसरा मॉडल चुनो।");
+  return {body, sum};
+}
+async function autoRun(job){
+  if (gen.ctrl || !["idle", "play"].includes(mode)) return;
+  const ctrl = gen.ctrl = new AbortController(), {signal} = ctrl, tell = (t, f) => { auto.note = t; if (f !== undefined) auto.frac = f; auto.paint(); };
+  const free = async () => { while (!["idle", "play"].includes(mode)){ await new Promise(r => setTimeout(r, 400)); if (signal.aborted) throw aborted(); } };
+  Object.assign(auto, {busy:true, err:"", made:null, frac:0}); AudioEngine.unlock(); ui();
+  const n = Prompts.partsOf(auto.count), j = auto.job = job || Videos.make({auto:true, name:auto.theme.trim().split("\n")[0].slice(0, 40), theme:auto.theme, count:+auto.count, parts:n, part:0, plan:"", sum:"", tail:"", items:[], shape:set.shape});
+  // पूरी पट्टी का पहला चौथाई कहानी का, बाकी वीडियो का
+  const W = .25, done = () => W * j.part / j.parts;
+  try {
+    Videos.live = j.id; await Videos.save(j); if (j.shape && j.shape !== set.shape) apply("shape", j.shape);
+    if (j.part < j.parts) j.status = "writing";
+    if (j.parts > 1 && !j.plan){ const t = "पूरी मूवी का ढाँचा सोचा जा रहा है…"; tell(t); j.plan = (await AI.chat([{role:"user", content:Prompts.plan(j.theme, j.count, j.parts)}], signal, x => tell(x || t))).replace(/```/g, "").trim().slice(0, 9000); await Videos.save(j); }
+    while (j.part < j.parts){
+      const what = j.parts > 1 ? `कहानी का भाग ${j.part + 1} / ${j.parts} लिखा जा रहा है…` : "कहानी लिखी जा रही है…"; tell(what, done());
+      const {body, sum} = await writePart(j, signal, t => tell(t || what)); if (signal.aborted) throw aborted(); await free();
+      const m = extras(body), l = Story.parse(body); guessActions(l); j.items.push(...copy(l));
+      const s = j.story && stories.find(x => x.id === j.story);
+      if (!s){ j.name = j.part ? j.name : m.title || j.name; j.music = j.music || m.music; j.story = newStory(j.name, copy(j.items), j.music).id; }
+      else if (j.story === sid){ halt(); items.push(...l); refresh(); }
+      else { s.items.push(...l); s.at = Date.now(); saveStories(); }
+      j.sum = sum || (j.sum ? j.sum + " " : "").slice(-1200) + l.filter(x => x.type === "line").slice(-15).map(x => (x.who ? x.who + ": " : "") + x.say).join(" "); j.tail = Story.stringify(l).trim().split("\n").slice(-8).join("\n"); j.part++; j.draft = ""; await Videos.save(j); // कहानी आते ही सेव, वीडियो बनने का इंतज़ार नहीं
+    }
+    await free(); openVideoStory(j); if (!set.sound){ set.sound = true; store(); refresh(); }
+    halt(); showVideo(); tell("आवाज़ बन रही है…", W);
+    if (!MovieEngine.supported()){ $("panel").close(); return makeOld(); }
+    const stop = () => cancelMovie(); signal.addEventListener("abort", stop);
+    const r = await makeMovie({rec:j, on(s, f){ const p = s.parts.find(p => p.state === "voice" || p.state === "draw"), at = s.n > 1 && p ? `हिस्सा ${s.parts.indexOf(p) + 1} / ${s.n}: ` : ""; tell(s.joining !== undefined ? "सारे टुकड़े जुड़ रहे हैं…" : at + (p && p.state === "draw" ? `वीडियो बन रहा है${p.segs ? `, 5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : ""}` : p && p.note || "आवाज़ बन रही है…"), W + f * (1 - W)); }});
+    signal.removeEventListener("abort", stop);
+    if (r && r.blob){ auto.made = {v:j, r, url}; auto.job = null; } else if (!signal.aborted && j.status === "stopped") auto.err = $("status").textContent;
+  } catch (e){ j.status = "stopped"; await Videos.save(j); if (e.name !== "AbortError"){ console.error(e.message); auto.err = explainAI(e); } }
+  finally { Videos.live = ""; if (gen.ctrl === ctrl) gen.ctrl = null; auto.busy = false; auto.note = ""; gen.paint(); ui(); if (auto.made || auto.err || auto.box?.isConnected && $("panel").open) autoPanel(); }
+}
+// वीडियो की कहानी खोलता है; हटा दी गई हो तो हिसाब में रखी कॉपी से वापस बनाता है
+function openVideoStory(v){ const s = stories.find(x => x.id === v.story); if (s){ if (sid !== s.id) openStory(s); } else { v.story = newStory(v.name || "कहानी", copy(v.items || []), v.music).id; } }
+const progress = () => el("div", {}, el("p", {className:"writing", role:"status", textContent:auto.note}), el("progress", {max:1, value:auto.frac}), el("p", {className:"hint", textContent:"हर टुकड़ा बनते ही सेव हो जाता है। पेज बंद हो जाए तो यहीं आकर वहीं से आगे चला सकते हो।"}), el("div", {className:"chips"}, el("button", {textContent:"रोको", onclick:() => gen.ctrl?.abort()}), el("button", {textContent:"पॉपअप बंद करके बनते हुए देखो", onclick:() => $("panel").close()})));
+async function autoPanel(){
+  const box = auto.box = el("div", {className:"movie"}), r = AI.ready();
+  if (auto.busy){ auto.paint = () => { if (auto.box === box) box.replaceChildren(progress()); }; auto.paint(); return panel("वीडियो बन रहा है", [box]); }
+  auto.paint = () => {};
+  if (gen.ctrl){ box.append(el("p", {textContent:"AI अभी दूसरी कहानी लिख रहा है। वो पूरी हो जाए, फिर ये बटन दबाओ।"})); return panel("AI से वीडियो बनाओ", [box]); }
+  if (auto.made){ const m = auto.made; auto.made = null; return showMade(m.v, m.url, m.r); }
+  const left = auto.job && auto.job.status !== "done" ? auto.job : (await Videos.all()).find(v => v.auto && v.status !== "done");
+  const theme = el("textarea", {rows:6, value:auto.theme, placeholder:"जैसे:\nराजू गाँव में चाय बेचता है।\nएक दिन उसे पैसों से भरा बैग मिलता है।\nदोस्त कहता है रख लो, पर राजू मालिक को ढूँढता है।\nअंत में ईमानदारी का इनाम मिले। थोड़ी कॉमेडी भी हो।", oninput:() => { auto.theme = theme.value; go.disabled = !auto.theme.trim(); autoKeep(); }});
+  const info = el("p", {className:"hint"}), tell = () => { const n = Prompts.partsOf(auto.count); info.textContent = r ? `कहानी ${r.name} लिखेगा (${r.model})।` + (n > 1 ? ` लंबी है, इसलिए ${n + 1} बार में लिखी जाएगी।` : "") + " किरदार, आवाज़, जगह, म्यूज़िक और कैमरा अपने आप तय होंगे।" : ""; };
+  const len = el("select", {onchange:() => { auto.count = len.value; autoKeep(); tell(); }}, ...Prompts.LENGTHS.map(([v, t]) => el("option", {value:v, textContent:t, selected:v === auto.count})));
+  const go = el("button", {className:left ? "" : "main", textContent:"बनाओ", disabled:!auto.theme.trim(), onclick:() => { autoRun(); autoPanel(); }}); tell();
+  if (left) box.append(el("div", {className:"ai on"}, el("p", {}, el("b", {textContent:left.name}), el("br"), Videos.note(left)), el("div", {className:"chips"}, el("button", {className:"main", textContent:"वहीं से आगे चलाओ", disabled:!r && left.part < left.parts, onclick:() => { autoRun(left); autoPanel(); }}), el("button", {textContent:"छोड़ दो", onclick:async () => { await Videos.del(left); auto.job = null; auto.err = ""; autoPanel(); }}))));
+  box.append(el("p", {className:"bad", role:"alert", textContent:auto.err})); auto.err = "";
+  if (r) box.append(el("label", {className:"f"}, "कहानी की थीम 5 से 7 लाइन में लिखो", theme), el("div", {className:"two"}, el("label", {className:"f"}, "लंबाई", len), el("div", {className:"f"}, "आकार", seg("shape", [["wide", "YouTube"], ["tall", "Reels"], ["square", "चौकोर"]]))), info, el("div", {className:"chips"}, go));
+  else box.append(el("p", {textContent:"कहानी AI लिखेगा, इसलिए पहले किसी AI की key जोड़ो। Gemini की key मुफ़्त बनती है।"}), el("div", {className:"chips"}, el("button", {className:"main", textContent:"सेटिंग में AI जोड़ो", onclick:() => { $("panel").close(); tab("ai"); }})));
+  panel("AI से वीडियो बनाओ", [box]); if (r && !left && !auto.theme) theme.focus();
+}
+const txtOf = v => save(new Blob([Story.stringify(v.items || [])], {type:"text/plain"}), (v.name || "story").replace(/[^\p{L}\p{M}\p{N} _-]/gu, "").trim() + ".txt");
+function showMade(v, src, r){
+  const film = el("video", {src, controls:true, playsInline:true, className:"made"}); film.setAttribute("aria-label", "तैयार वीडियो");
+  panel(v.name || "वीडियो तैयार है", [film, el("p", {className:"hint", textContent:`${clock(v.dur)}, ${Videos.mb(v.size)}।` + (r ? " वीडियो डाउनलोड भी हो गया है।" : "") + " ये फ़ाइलें वाले हिस्से में \"मेरे वीडियो\" में भी रहेगा।"}),
+    el("div", {className:"chips"}, el("a", {className:"btn main", href:src, download:(v.name || "video").replace(/[^\p{L}\p{M}\p{N} _-]/gu, "").trim() + ".mp4", textContent:"डाउनलोड करो"}), el("button", {textContent:"कहानी में बदलाव करो", onclick:() => { openVideoStory(v); $("panel").close(); view("rows"); tab("story"); }}), el("button", {textContent:"कहानी की TXT", onclick:() => txtOf(v)}), v.auto ? el("button", {textContent:"एक और बनाओ", onclick:autoPanel}) : "")]);
+  film.play().catch(() => {}); $("panel").addEventListener("close", () => film.pause(), {once:true});
+}
+async function videoList(box){
+  const list = el("ul", {className:"stories"}), all = await Videos.all(); if (!all.length) return box.replaceChildren(el("p", {className:"hint", textContent:"अभी कोई वीडियो नहीं बना। बनते ही यहाँ दिखेगा, और अधूरा रह जाए तो यहीं से आगे चलेगा।"}));
+  for (const v of all){
+    const ok = v.status === "done", busy = v.id === Videos.live;
+    const o = el("button", {className:"open", disabled:busy, onclick:async () => {
+      if (ok){ o.lastChild.textContent = "खुल रहा है…"; const b = await Videos.open(v).catch(() => null); if (!b){ toast("इस वीडियो के टुकड़े ब्राउज़र में नहीं मिले। \"वीडियो बनाओ\" से फिर बनाओ।"); return videoList(box); } o.lastChild.textContent = Videos.note(v); return showMade(v, URL.createObjectURL(b)); }
+      if (v.auto){ if (!AI.ready() && v.part < v.parts) return autoPanel(); autoRun(v); return autoPanel(); }
+      openVideoStory(v); await Videos.save(v); make();
+    }}, el("b", {textContent:v.name || "वीडियो"}), el("span", {textContent:Videos.note(v)}));
+    let sure = false; const d = el("button", {className:"ic", title:"हटाओ", disabled:busy, onclick:async () => { if (!sure){ sure = true; d.replaceChildren("पक्का?"); d.classList.remove("ic"); return; } await Videos.del(v); if (auto.job?.id === v.id) auto.job = null; videoList(box); }}, icon("del")); d.setAttribute("aria-label", (v.name || "वीडियो") + " हटाओ");
+    list.append(el("li", {}, o, el("button", {textContent:ok ? "देखो" : "आगे चलाओ", disabled:busy, onclick:() => o.click()}), el("button", {textContent:"TXT", title:"कहानी की टेक्स्ट फ़ाइल", onclick:() => txtOf(v)}), d));
+  }
+  box.replaceChildren(list, el("p", {className:"hint", textContent:`ये सब इसी ब्राउज़र में रखे हैं${all.some(v => v.size) ? `, कुल ${Videos.mb(all.reduce((n, v) => n + (v.size || 0), 0))}` : ""}। वीडियो हटाने से उसकी कहानी नहीं हटती।`}));
+}
+
 /* ---------- ऑडियो से कहानी ---------- */
 const heard = {file:null, script:true, people:2, size:null, text:""};
 const speaksText = b => b.type === "line" && !b.mute && /[\p{L}\p{N}]/u.test(b.say);
@@ -476,9 +572,9 @@ function charactersChanged(rename){
 function boot(){
   $("app").hidden = false;
   for (const [k, t] of TABS){ const b = el("button", {onclick:() => tab(k)}, icon(k === "ai" ? "ai2" : k), el("span", {textContent:t})); b.dataset.t = k; $("rail").append(b); }
-  for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"], ["b-audio", "mic", "ऑडियो से बनाओ"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
+  for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["ai-make", "ai", "AI से वीडियो बनाओ"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"], ["b-audio", "mic", "ऑडियो से बनाओ"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
   $("full").replaceChildren(icon("full"), el("span", {textContent:"पूरी स्क्रीन"}));
-  $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("b-ready").onclick = ready; $("b-audio").onclick = audioPanel;
+  $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("ai-make").onclick = autoPanel; $("b-ready").onclick = ready; $("b-audio").onclick = audioPanel;
   $("story").oninput = e => { // टेक्स्ट में रिकॉर्डिंग और फ़ोटो नहीं दिखतीं, इसलिए वही लाइन मिलने पर उन्हें वापस जोड़ते हैं
     const was = items.slice(); items = Story.parse(e.target.value);
     for (const it of items){ const m = it.type === "line" ? was.find(o => o.rec && o.who === it.who && o.say === it.say) : it.type === "scene" ? was.find(o => o.bg && o.type === "scene" && o.scene === it.scene) : null; if (m){ if (m.rec) it.rec = m.rec; if (m.bg) it.bg = m.bg; } }

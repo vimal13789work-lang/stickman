@@ -143,8 +143,17 @@ const AudioEngine = (() => {
   const pick = (a, t) => { const x = t * FPS, i = Math.floor(x), p = a[Math.min(a.length - 1, i)] || 0, q = a[Math.min(a.length - 1, i + 1)] || 0; return p + (q - p) * (x - i); };
   const level = (c, t) => { const v = pick(c.env, t); return v < .12 ? 0 : v; };
   const power = (c, t) => pick(c.slow, t);
-  async function make(s, note, i = 0){
-    if (clip(s)) return clip(s);
+  /* लंबी मूवी में बनी हुई आवाज़ें सेव रहती हैं। Piper हर बार ज़रा अलग बोलता है, इसलिए रुककर आगे चलने पर
+     वही आवाज़ चाहिए, वरना पहले बने टुकड़ों का समय नहीं मिलेगा। */
+  const disk = s => "clip:" + keyOf(s);
+  async function stash(s, pcm, rate){ const d = new Int16Array(pcm.length); for (let i = 0; i < d.length; i++) d[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767; await Assets.put(disk(s), new Blob([new Float64Array([rate]), d])); }
+  async function unstash(s){
+    const b = await Assets.get(disk(s)); if (!b || b.size < 12) return null; const a = await b.arrayBuffer(), rate = new Float64Array(a, 0, 1)[0], d = new Int16Array(a, 8), pcm = Float32Array.from(d, x => x / 32767), buffer = new AudioBuffer({length:pcm.length, sampleRate:rate, numberOfChannels:1});
+    buffer.copyToChannel(pcm, 0); const c = {buffer, dur:buffer.duration, ...envelope(pcm, rate)}; clips.set(keyOf(s), c); return c;
+  }
+  const drop = async specs => { for (const s of specs) if (!s.rec) await Assets.del(disk(s)); };
+  async function make(s, note, i = 0, keepIt = false){
+    if (clip(s)){ if (keepIt && !s.rec && !await Assets.get(disk(s))){ const b = clip(s).buffer; await stash(s, b.getChannelData(0), b.sampleRate); } return clip(s); }
     if (s.rec){
       const b = await Assets.read(s.rec); if (!b) throw new Error("एक लाइन की अपनी रिकॉर्डिंग नहीं मिली। उसे फिर से रिकॉर्ड करो या हटाओ।");
       const buffer = await decode(b), c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
@@ -157,21 +166,22 @@ const AudioEngine = (() => {
     const r = Math.round(rate * s.pitch), buffer = new AudioBuffer({length:pcm.length, sampleRate:r, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0);
     const c = {buffer, dur:buffer.duration, ...envelope(pcm, r)};
-    clips.set(keyOf(s), c);
+    clips.set(keyOf(s), c); if (keepIt) await stash(s, pcm, r);
     return c;
   }
 
   const decode = async blob => { try { return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch { throw new Error("ये ऑडियो फ़ाइल नहीं खुली। MP3, WAV या M4A फ़ाइल चुनो।"); } };
 
   // बहुत सारी लाइनें; on(कितनी बनीं, कुल, नोट)
-  async function makeAll(specs, on, signal){
+  async function makeAll(specs, on, signal, keepIt = false){
+    if (keepIt) for (const s of specs) if (!s.rec){ if (clip(s)) await make(s, null, 0, true); else await unstash(s); }
     const todo = [...new Map(specs.filter(s => !clip(s)).map(s => [keyOf(s), s])).values()], total = todo.length; let done = 0, next = 0;
     if (!total) return;
     const stop = () => cancel(); signal && signal.addEventListener("abort", stop);
     try {
       await fetchFiles(todo, t => on(0, total, t));
       const lanes = total < 12 ? 1 : Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
-      await Promise.all(Array.from({length:lanes}, async (_, i) => { while (next < total && !(signal && signal.aborted)){ const s = todo[next++]; await make(s, () => {}, i); on(++done, total, `आवाज़ बन रही है: ${done} / ${total}`); } }));
+      await Promise.all(Array.from({length:lanes}, async (_, i) => { while (next < total && !(signal && signal.aborted)){ const s = todo[next++]; await make(s, () => {}, i, keepIt); on(++done, total, `आवाज़ बन रही है: ${done} / ${total}`); } }));
     } finally { signal && signal.removeEventListener("abort", stop); }
   }
   const forget = specs => { for (const s of specs) clips.delete(keyOf(s)); };
@@ -295,5 +305,5 @@ const AudioEngine = (() => {
     return new Blob([v], {type:"audio/wav"});
   }
   function preview(buffer){ const a = context(); stop(); const n = a.createBufferSource(); n.buffer = buffer; n.connect(a.destination); n.start(); live.push(n); }
-  return {VOICES, MUSIC, makeAll, forget, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  return {VOICES, MUSIC, makeAll, forget, drop, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
 })();
