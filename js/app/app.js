@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", spin:"auto", bigwords:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, aithings:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, autofix:true, aithings:true, aiwords:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
@@ -14,8 +14,8 @@ if (!(old.v >= 5)){ set.autocam = "auto"; set.fps = "30"; } set.v = 6; // कै
 
 /* ---------- हालत ---------- */
 // flat = वही कहानी, पर जो खुद नहीं चुना वो ऑटोमेटिक भरा हुआ; eff = सेटिंग, जिसमें "auto" की जगह असली मान
-let flat = [], eff = {...set};
-const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : ""), {seed:storyNow()?.mix || 0, brain:storyNow()?.brain}); eff = Auto.settings(set, items); Story.tie(flat); dressAll(); };
+let flat = [], eff = {...set}, check = {left:[], fixed:0}; // check: बची गड़बड़ियाँ, और कितनी ऐप ने खुद ठीक कीं
+const storyMusic = () => stories?.find(s => s.id === sid)?.music || "", nowFlat = () => { flat = Auto.fill(items, set, storyMusic() || (!set.automusic ? "own" : ""), {seed:storyNow()?.mix || 0, brain:storyNow()?.brain}); eff = Auto.settings(set, items); const auto = set.autofill !== false && set.autofix !== false; try { check = Checker.heal(flat, items, ...SHAPES[set.shape], {fix:auto}); flat = check.list; } catch (e){ console.warn(e); check = {left:[], fixed:0}; } Story.tie(flat); dressAll(); };
 const dressAll = () => Object.assign(Wardrobe.style, {build:set.body, eyes:set.eyes, hands:set.hands, brows:set.brows, stroke:set.ink, shade:set.shade});
 let items, active = -1, T, P = null, now = 0, stopAt = null, mode = "idle"; // idle | voice | play | rec | ending
 let run = null, rec = null, url = null, job = 0, mic = null;
@@ -90,12 +90,12 @@ function build(quiet){
   const json = JSON.stringify(items); remember(json);
   const s = stories.find(x => x.id === sid); if (s && JSON.stringify(s.items) !== json){ s.items = copy(items); s.at = Date.now(); delete s.seed; saveStories(); }
   lanes(); warn(); ui(); stats();
-  if (!quiet) warmSoon();
+  if (!quiet){ warmSoon(); Words.soon(); }
   if (!quiet && mode === "idle") say(T.total ? "" : "पहली लाइन लिखो या कोई किरदार चुनो।");
   draw();
 }
 function saveStories(){ if (!keep("stickman-stories", JSON.stringify(stories))) toast("ब्राउज़र ने सेव नहीं करने दिया। पेज बंद करने से पहले कहानी एक्सपोर्ट कर लो।"); keep("stickman-current", sid); }
-function stats(){ const w = items.filter(b => b.type === "line").map(b => b.say).join(" ").split(/\s+/).filter(Boolean).length; $("stats").textContent = w ? `${T.beats.length} लाइनें, ${w} शब्द, ${T.names.length} किरदार, वीडियो ${set.sound && T.beats.some(b => b.say && !b.clip) ? "लगभग " : ""}${clock(T.total)}` : ""; }
+function stats(){ const w = items.filter(b => b.type === "line").map(b => b.say).join(" ").split(/\s+/).filter(Boolean).length; $("stats").textContent = w ? `${T.beats.length} लाइनें, ${w} शब्द, ${T.names.length} किरदार, वीडियो ${set.sound && T.beats.some(b => b.say && !b.clip) ? "लगभग " : ""}${clock(T.total)}${check.fixed ? `, ${check.fixed} गड़बड़ियाँ ऐप ने खुद ठीक कीं` : ""}` : ""; }
 function step(from, to){
   if (!from.length || mode === "rec" || mode === "voice") return;
   halt(); to.push(lastJSON); lastJSON = from.pop(); items = JSON.parse(lastJSON); active = -1; refresh();

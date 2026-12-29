@@ -319,3 +319,4 @@ dialog:has(.rigbox){width:min(900px,96vw);max-width:none}.foot{position:sticky;b
 @media(max-width:860px){.bar #who{width:36px;padding:0}.bar #who span{display:none}}
 .legal{color:var(--soft);font-size:14px;margin-right:14px;align-self:center}.legals{margin-top:10px}
 .zoom{display:flex;gap:6px;justify-content:center;margin:8px 0 0}.zoom button{min-width:46px;min-height:42px;font-weight:700}.zoom button:first-child,.zoom button:nth-child(3){font-size:24px;line-height:1}.rigbox .line{margin:8px 0}
+.flaw{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 0;padding:6px 10px;border-left:4px solid var(--red);border-radius:6px;background:var(--wash);color:var(--red);font-size:15px}.flaw span{flex:1;min-width:160px}.flaw button{color:var(--ink);min-height:36px}

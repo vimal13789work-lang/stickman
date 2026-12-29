@@ -235,6 +235,7 @@ const Story = (() => {
   let taught = {}; try { taught = JSON.parse(localStorage.getItem("stickman-words")) || {}; } catch {}
   const tidyWord = w => nfc(w).trim().toLowerCase();
   function teach(word, k, v){ taught[tidyWord(word)] = [k, v]; try { localStorage.setItem("stickman-words", JSON.stringify(taught)); } catch {} }
+  function unteach(word){ delete taught[tidyWord(word)]; try { localStorage.setItem("stickman-words", JSON.stringify(taught)); } catch {} }
   const relearn = () => { try { taught = JSON.parse(localStorage.getItem("stickman-words")) || {}; } catch {} };
   const known = w => taught[tidyWord(w)] || null;
 
@@ -446,6 +447,6 @@ const Story = (() => {
   const COLORS = [["#d9362b", /^लाल/, "लाल"], ["#2f6fd6", /^नील/, "नीला"], ["#3f9d4a", /^हर[ाीे]/, "हरा"], ["#f2c230", /^पील/, "पीला"], ["#f4f5f7", /^सफ़?़?ेद/, "सफ़ेद"], ["#2b2f3a", /^काल/, "काला"], ["#ea7fae", /^गुलाबी/, "गुलाबी"], ["#ee8a2a", /^(?:नारंगी|केसरिया)/, "नारंगी"], ["#7f49b5", /^(?:बैंगनी|जामुनी)/, "बैंगनी"], ["#8a5a2f", /^भूर/, "भूरा"], ["#d9a520", /^(?:सुनहर|सोने)/, "सुनहरा"], ["#aab3c0", /^(?:चाँदी|सिल्वर|स्लेटी)/, "स्लेटी"]].map(([h, x, n]) => [h, new RegExp(nfc(x.source)), n]);
   // n लोग कहाँ खड़े होंगे (चीज़ें खाली जगह में रखने के लिए)
   const homes = (n, W, H) => { const u = Math.min(W / 1280, 1), gap = Math.min(W / (n + .4), 420 * Math.max(u, .75)); return {size:(H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1), at:Array.from({length:n}, (_, i) => W / 2 + (i - (n - 1) / 2) * gap)}; };
-  const api = {COLORS, homes, STATES, relearn, tie, placeOf, AGES, xAt, segAt, glide, codec, heal, TONE, MEAN, mean, teach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
+  const api = {COLORS, homes, STATES, relearn, tie, placeOf, AGES, xAt, segAt, glide, codec, heal, TONE, MEAN, mean, teach, unteach, LINE, PLACE, ACTIONS, SCENES, MOVES, LEAD, nfc, label, parse, stringify, names, timeline};
   return api;
 })();
