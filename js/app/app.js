@@ -3,7 +3,7 @@
 const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
-const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
+const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", spin:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
   title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:6};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
@@ -28,7 +28,7 @@ const spell = text => { let t = Story.nfc(text); for (const [a, b] of says) if (
 const voiceOf = b => {
   if (b.rec) return {rec:b.rec, ...(b.mask ? {mask:b.mask} : {})};
   const tone = Story.TONE[b.tone] || {}, age = b.who && Story.placeOf(b)?.age?.[b.who]; let c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:eff.narrator, pitch:1}; if (age) c = CharacterEngine.dressed(c, "", age);
-  return {voice:c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+eff.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:spell(b.say.trim())};
+  return {voice:c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+eff.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:spell(b.say.trim()), ...(b.take > 1 ? {take:b.take} : {})};
 };
 const speaks = b => b.type === "line" && !b.mute && !!(b.rec || /[\p{L}\p{N}]/u.test(b.say));
 const spoken = () => flat.filter(speaks);

@@ -41,19 +41,9 @@ const Wardrobe = (() => {
   const BASE = {build:"auto", stroke:"auto", face:"round", eyes:"auto", brows:"auto", nose:"none", ears:"none", cheeks:"none", tilak:"none", jewel:"none", hands:"auto", pattern:"none", bottom:"auto", bottomColor:"#3a4356", posture:"normal", belly:"none", aid:"none", gait:"auto", state:"none"};
   // पूरी फ़िल्म का ढंग: दिखावट वाली सेटिंग यहाँ आती है
   const style = {build:"cartoon", eyes:"big", hands:"fingers", brows:"thin", stroke:"normal", shade:true};
-  const GAIT = {proud:"swagger", brave:"swagger", lazy:"slow", sad:"slow", happy:"bouncy", funny:"bouncy", naughty:"bouncy", shy:"shy", coward:"shy", nervous:"shy", romantic:"sway"};
+
   const pick = (look, k) => look[k] && look[k] !== "auto" ? look[k] : style[k];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hx = a => "#" + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join(""), blend = (a, b, k) => { const x = rgb(a), y = rgb(b); return hx(x.map((v, i) => v + (y[i] - v) * k)); };
-
-  // खड़े होने और चलने का अपना ढंग
-  function carry(v, look, face){
-    const g = look.gait && look.gait !== "auto" ? look.gait : GAIT[look.trait] || "normal", w = v.slice(), ph = face.moving ? (face.dist || 0) * .0446 : null;
-    if (look.posture === "stoop"){ w[8] += .24; w[10] += .1; } if (look.posture === "proud"){ w[8] -= .08; w[10] -= .06; }
-    if (ph !== null && !face.ride){ const s = S(ph);
-      if (g === "swagger"){ w[0] -= .28; w[2] += .28; w[8] += s * .07 - .08; } if (g === "sway"){ w[8] += s * .13; w[2] += .25; w[3] += .5; w[10] -= s * .1; } if (g === "slow"){ w[8] += .1; w[10] += .16; for (const i of [0, 2, 4, 6]) w[i] *= .75; } if (g === "bouncy") w[9] += Math.abs(s) * 9; if (g === "shy"){ w[0] = .3; w[1] = .9; w[2] = .4; w[3] = .95; w[10] += .12; } }
-    if (look.aid === "wheelchair" && !w[11] && !w[12]){ w[4] = 1.4; w[5] = -1.35; w[6] = 1.5; w[7] = -1.45; w[9] = 0; w[8] = Math.max(-.1, Math.min(.12, w[8])); if (face.moving){ const s = S((face.dist || 0) * .05); w[0] = .2 + s * .5; w[1] = .6; w[2] = .3 + s * .5; w[3] = .6; } }
-    return w;
-  }
 
   /* ---- एक किरदार बनाने के औज़ार ---- */
   function kit(c, look, face, INK, lw0){
@@ -209,5 +199,5 @@ const Wardrobe = (() => {
     if (kind === "thali"){ c.fillStyle = "#d9a02e"; c.beginPath(); c.ellipse(4, 0, 22, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#ffb52e"; c.beginPath(); c.moveTo(0, -4); c.quadraticCurveTo(-2, -13, 4, -20 + S(t * 9)); c.quadraticCurveTo(9, -12, 7, -4); c.fill(); c.fillStyle = "#d9364a"; for (const q of [-9, 17]){ c.beginPath(); c.arc(q, -3, 3, 0, 7); c.fill(); } } if (kind === "briefcase"){ c.fillStyle = "#6b4226"; c.beginPath(); c.roundRect(-16, 6, 32, 22, 3); c.fill(); c.stroke(); c.strokeRect(-5, 1, 10, 5); }
     c.restore(); return true;
   }
-  return {OPTIONS, HAIR, SHOES, OUTFITS, OUT, PROPS, BASE, style, carry, kit, hold, blend};
+  return {OPTIONS, HAIR, SHOES, OUTFITS, OUT, PROPS, BASE, style, kit, hold, blend};
 })();

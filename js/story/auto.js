@@ -51,6 +51,7 @@ const Auto = (() => {
     }
     // खुले में अकेला चलता किरदार: सड़क साथ साथ सरके
     for (let a = 0; a < out.length; a++){ const p = out[a]; if (p.type !== "scene" || !OUT(p.scene) || p.bg) continue; let b = a + 1; while (b < out.length && out[b].type !== "scene") b++; const l = out.slice(a + 1, b), who = new Set(l.flatMap(i => i.type === "line" ? [i.who] : i.names || []).filter(Boolean)); if (who.size === 1) for (const i of l) if (i.type === "line" && !i.cam && ["walk", "run", "cycle", "drive"].includes(i.action)) i.cam = "track"; }
+    if (set.autocam !== "none") CameraEngine.choose(out, set.spin, hash, seed);
     return out.map(clean);
   }
   // पूरी कहानी के हिसाब से: सुनाने वाले की आवाज़, बोलने की रफ़्तार, लिखावट का साइज़

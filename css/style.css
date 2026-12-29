@@ -54,7 +54,7 @@ html.dark .switch input:checked{background:#5b5530}
 #app:not(.video)>.view,#app.video>.side{display:none}
 #app>.side,#app>.view{grid-area:2/2/3/4;border-right:0}
 .tab{height:100%;overflow-y:auto;padding:12px max(16px,calc((100% - 920px)/2)) 24px}
-.busy .side,.busy .rail{opacity:.5}
+.busy #app:not(.hearing) .side,.rail button:disabled{opacity:.45}
 
 #tab-story{display:flex;flex-direction:column;overflow:hidden auto;padding:12px max(0px,calc((100% - 920px)/2)) 8px;gap:8px}
 #tab-story>*{margin-inline:16px;flex-shrink:0}
@@ -248,8 +248,8 @@ label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items
   /* नीचे पाँच टैब, बीच वाला वीडियो */
   .rail{padding:4px 8px calc(4px + env(safe-area-inset-bottom));gap:2px;background:var(--paper);border-top:1px solid var(--line)}.rail button{color:var(--soft);font-size:12px;min-height:54px;border-radius:14px;gap:2px}.rail button:hover{background:transparent;color:var(--ink)}
   .rail [aria-pressed=true],.rail [aria-pressed=true]:hover{background:transparent;color:var(--ink)}.rail [aria-pressed=true] .i{background:var(--mark);color:#15181f;border-radius:14px;width:46px;height:27px;padding:3px 0}.rail .i{width:46px;height:27px;padding:3px 0}
-  .rail [data-t=sound],.rail [data-t=tools],.rail [data-t=files],.rail [data-t=ai]{display:none}#moretab{display:inline-flex}.rail [data-t=video]{order:0}
-  .rail [data-t=story]{order:1}.rail [data-t=cast]{order:2}.rail [data-t=video]{order:3}.rail [data-t=look]{order:4}#moretab{order:5}
+  .rail [data-t=tools],.rail [data-t=files],.rail [data-t=ai]{display:none}#moretab{display:inline-flex}.rail [data-t=video]{order:0}
+  .rail [data-t=story]{order:1}.rail [data-t=cast]{order:2}.rail [data-t=video]{order:3}.rail [data-t=sound]{order:4}.rail [data-t=look]{order:5}#moretab{order:6}
   /* कहानी */
   #tab-story{padding:8px 0 0;gap:6px}#tab-story>*{margin-inline:12px}#tab-story .head{min-height:36px;gap:6px}#tab-story .head h2{display:none}#tab-story .mode{margin-right:auto}.seg button{padding:2px 10px}#startnew{display:inline-flex}
   .starts,.add,#stats{display:none!important}#tab-story.blank .starts{display:grid!important}
@@ -290,3 +290,10 @@ button.live{background:var(--red);border-color:var(--red);color:#fff}html.dark b
 #guide{position:fixed;inset:0;z-index:50}#guide>i{position:absolute;border-radius:12px;box-shadow:0 0 0 200vmax rgba(12,14,20,.66),0 0 0 3px var(--mark);transition:all .25s;pointer-events:none}#guide .card1{position:absolute;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));background:var(--paper);border-radius:16px;padding:14px 16px;font-size:17px}#guide .line{margin:8px 0 0}#guide .chips{margin:0}
 @media(prefers-reduced-motion:reduce){#guide>i{transition:none}}
 @media(max-width:860px){#tab-story .head .ic{width:34px;min-height:34px}#tab-story .head .seg button{padding:2px 7px;font-size:14px}#tab-story .head{gap:2px!important}#dictate{display:none}#tab-cast .head{flex-wrap:wrap}#tab-cast .head .chips{margin:0;gap:6px}#tab-cast .head .chips button{padding:4px 10px;font-size:14px}}
+
+/* ऑडियो टैब */
+.audio .which{color:var(--soft);margin:4px 0 8px}.audio .which b{color:var(--ink)}.tally{display:flex;align-items:baseline;gap:14px}.tally b{font:700 26px/1.2 var(--head)}.tally span{color:var(--soft);font-size:16px}
+.audio progress{width:100%;height:10px;accent-color:#1f9a5b;margin:8px 0}.audio .seg{margin:4px 0 6px}
+.audio .clips li{gap:8px;align-items:center}.audio .clips .av{width:38px;height:38px;flex:none}.audio .clips li>span:not(.av){flex:1;min-width:0}.audio .clips strong,.audio .clips em,.audio .clips small{display:block;font-style:normal;white-space:normal}.audio .clips strong{font-size:14px}.audio .clips li>.nar{flex:none}
+.audio .clips li.now{background:var(--mark-soft)}.audio .clips li.now small{color:var(--ink);font-weight:700}.audio .clips .ic{width:36px;color:var(--soft)}.audio .clips .ic:first-of-type{color:var(--ink)}
+@media(max-width:860px){.audio .clips li{gap:5px}.audio .clips li>b{font-size:12px}.audio .clips .av{width:32px;height:32px}.audio .clips .ic{width:34px;min-height:40px}}

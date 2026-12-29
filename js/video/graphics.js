@@ -2,7 +2,7 @@
 /* ग्राफ़िक इंजन: जगह, मौसम, कैमरा, किरदार और लिखे हुए डायलॉग मिलाकर किसी भी पल का चित्र बनाता है। */
 const GraphicsEngine = (() => {
   const S = Math.sin, C = Math.cos, TAU = Math.PI * 2;
-  const {poses:{idle, stand, seat, talk, walk, action, mix, ease}, INK, textColor} = CharacterEngine;
+  const {INK, textColor} = CharacterEngine, {idle, stand, seat, talk, walk, action, mix, ease} = MovementEngine;
   const FONTS = {hand:'Kalam,"Nirmala UI","Noto Sans Devanagari",sans-serif', plain:'Mukta,"Nirmala UI","Noto Sans Devanagari",sans-serif', heavy:'"Baloo 2","Nirmala UI","Noto Sans Devanagari",sans-serif'};
   const rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy", cook:"happy", cycle:"happy", tired:"sad", ache:"sad", shiver:"scared", hide:"scared", shout:"angry", push:"angry", thumbs:"happy", comfort:"happy", smile:"happy", pray:"sleep", tease:"wink", dizzy:"surprise", sneeze:"sleep", cough:"sad", facepalm:"sad", proud:"happy", guitar:"happy", flute:"sleep", stretch:"sleep", beckon:"happy", lookdown:"sad", swim:"happy", limp:"sad", give:"happy", photo:"wink", roar:"angry", attack:"angry", firebreath:"angry", swordfight:"angry", arrow:"angry", hurt:"cry", transform:"surprise", bless:"happy", magic:"happy", wag:"happy"};
@@ -260,17 +260,19 @@ const GraphicsEngine = (() => {
     const other = (n, k, at) => Object.keys(n.from).filter(o => o !== k && Story.xAt(n, o, at) > -100 && Story.xAt(n, o, at) < W + 100).sort((m, o) => Math.abs(Story.xAt(n, m, at) - Story.xAt(n, k, at)) - Math.abs(Story.xAt(n, o, at) - Story.xAt(n, k, at)))[0];
 
     /* कैमरा: z = कितना पास, (fx, fy) = किस पर। पिछली लाइन की जगह से नई जगह तक अपने आप सरकता है। */
+    const pivot = (n, at) => { const l = Object.keys(n.from).map(k => Story.xAt(n, k, at)).filter(x => x > -100 && x < W + 100); return l.length ? (Math.min(...l) + Math.max(...l)) / 2 : W / 2; };
     const aim = (n, at) => {
       if (n.card || n.track) return {z:1, fx:W / 2, fy:H / 2};
-      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? Story.xAt(n, who, at) : W / 2, a = n.action, mate = who && other(n, who, at);
+      const spun = CameraEngine.SPIN[n.item.cam], own = spun < 90 ? "" : n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? Story.xAt(n, who, at) : W / 2, a = n.action, mate = who && other(n, who, at);
       let z = 1, two = own === "two", over = own === "over";
-      if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, tilt:1.25, shake:1.06, follow:1.5}[own] || 1;
+      if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, half:1.12, orbit:1.12, tilt:1.25, shake:1.06, follow:1.5}[own] || 1;
       else if (!who || set.autocam === "none") z = 1;
       else if (set.autocam === "soft") z = 1.2; else if (set.autocam === "close") z = 1.75;
       else { // अपने आप: बोलने वाले पर पास, बीच बीच में दोनों साथ, कंधे के ऊपर से, या पूरा सीन; बड़े एक्शन पर थोड़ा दूर
         const k = T.beats.indexOf(n), big = MOVES[a] || a === "shake" || BIG[a] || n.item.also || n.item.then || n.give || n.mount[who]; let run = 0; for (let p = k; p >= 0 && !T.beats[p].first; p--) if (T.beats[p].who) run++;
-        if (n.first || run % 5 === 0) z = 1; else if (big) z = MOVES[a] ? 1.2 : 1.25; else if (mate && run % 5 === 2) two = true; else if (mate && run % 5 === 4 && n.talk > 1.2) over = true; else z = 1.7;
+        if (n.first || run % 5 === 0) z = 1; else if (big) z = MOVES[a] ? 1.2 : 1.25; else if (mate && run % 5 === 2) two = true; else if (mate && !spun && run % 5 === 4 && n.talk > 1.2) over = true; else z = 1.7;
       }
+      if (spun > 90) return {z, fx:pivot(n, at), fy:H * .53};
       if (own === "pan") return {z, fx:W * (.38 + .24 * at / n.dur), fy:H / 2};
       if (two && mate){ const m = Story.xAt(n, mate, at); return {z:Math.max(1, Math.min(1.55, W / (Math.abs(m - x) + 380 * n.size))), fx:(x + m) / 2, fy:g - 150 * n.size}; }
       if (over && mate){ const sd = Math.sign(Story.xAt(n, mate, at) - x) || 1; return {z:1.8, fx:x + sd * W * .09, fy:g - 185 * n.size, over:mate, sd}; }
@@ -286,24 +288,26 @@ const GraphicsEngine = (() => {
     // कोई अंदर आए, बाहर जाए या दरवाज़ा खटखटाए तो दरवाज़ा खुलता है
     let door = 0; for (const k in b.segs) for (const g1 of b.segs[k]) if (["enter", "exit", "knock"].includes(g1.a)){ const u = q - g1.t - (g1.a === "knock" ? 1.1 : 0); door = Math.max(door, ease(u / .4) * ease((g1.len + .7 - u) / .5)); }
 
+    // घूमता कैमरा: पास हो तो बोलने वाले के चारों ओर, दूर हो तो सबके बीच में
+    const spin = CameraEngine.SPIN[it.cam] && !b.track && !b.scr0 && !b.place.bg && !b.place.split && (color3 || !OLD.has(b.place.scene)) ? CameraEngine.angle(it.cam, q / b.dur, b.index) : 0, axis = spin ? (now.z > 1.3 && b.who ? X(b.who) : pivot(b, q)) : 0, spot = (x, d) => CameraEngine.spot(x, d * 60, spin, axis, W);
     // पूरी दुनिया एक कैमरे से; only = सिर्फ़ यही किरदार (स्प्लिट स्क्रीन में)
     const world = (place, cam, only) => {
-      const since = t - b.s0, own = place.bg && photo(c, place, W, H, Q, since, cam), env = {...opt, door, scroll:only ? 0 : scroll}; let back = !own && (color3 || !OLD.has(place.scene)) ? ScenesEngine.draw(c, place, W, H, g, t, cam, env) : null;
+      const since = t - b.s0, own = place.bg && photo(c, place, W, H, Q, since, cam), env = {...opt, door, scroll:only ? 0 : scroll, spin}; let back = !own && (color3 || !OLD.has(place.scene)) ? ScenesEngine.draw(c, place, W, H, g, t, cam, env) : null;
       if (back && place.till && !only){ const u = ease(((t - b.s0) / Math.max(1, b.s1 - b.s0) - .15) / .7); if (u > 0){ if (!spare || spare.width !== Math.round(W * Q) || spare.height !== Math.round(H * Q)) spare = ScenesEngine.newCanvas(W * Q, H * Q); const sc = ScenesEngine.ctxOf(spare); sc.setTransform(Q, 0, 0, Q, 0, 0); const b2 = ScenesEngine.draw(sc, {...place, light:place.till, till:""}, W, H, g, t, cam, env); c.save(); c.globalAlpha = u; c.drawImage(spare, 0, 0, W, H); c.restore(); if (u > .5) back = b2; } }
       if (set.wash && !place.memory && b.who){ const m = it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[b.action], col = WASH[m]; if (col){ c.save(); c.fillStyle = `rgba(${col},${.13 * io})`; c.fillRect(0, 0, W, H); c.restore(); } }
       c.save(); ScenesEngine.shift(c, cam, cam.z, cam.fx, cam.fy);
       if (!own && !back){ backdrop(c, place, W, H, g, t); light(c, place.light, W, H, place.scene, t); }
       const tone = back ? back.tone : ScenesEngine.same, dim = back ? back.dim : ["night", "dark"].includes(place.light);
-      if (place.crowd) ScenesEngine.crowd(c, place.crowd, W, g, t, Q, tone);
+      if (place.crowd){ const f = cc => ScenesEngine.crowd(cc, place.crowd, W, g, t, Q, tone); spin ? ScenesEngine.around(c, W, H, CameraEngine.sweep(spin, W), f) : f(c); }
       const sun = set.shadow === false ? null : back ? back.sun : dim ? null : [.2, .2, .12], wet = back && back.wet;
-      const cast = T.names.filter(k => on(k) && (!only || only.includes(k))), list = [...cast.map(k => [dep(b, k), 1, k]), ...(place.props || []).map(p => [p.d / 10 - .01, 0, p])].sort((m, n) => m[0] - n[0] || m[1] - n[1]);
-      for (const [d, kind, k] of list) kind ? (k !== now.over || only) && person(k, d, cast, dim, sun, wet, cam) : ScenesEngine.prop(c, k.k, k.x / 100 * W - (scroll || 0), gy(d), b.size * zs(d) * 1.05, t, tone, dim, sun);
+      const cast = T.names.filter(k => on(k) && (!only || only.includes(k))), list = [...cast.map(k => [dep(b, k), 1, k]), ...(place.props || []).map(p => [p.d / 10 - .01, 0, p])].map(m => spin ? [m[0] + (spot(m[1] ? X(m[2]) : m[2].x / 100 * W, m[0]).z - m[0] * 60) / 260, m[1], m[2], m[0]] : [...m, m[0]]).sort((m, n) => m[0] - n[0] || m[1] - n[1]);
+      for (const [, kind, k, d] of list) if (!kind && spin){ const v = spot(k.x / 100 * W, d); ScenesEngine.prop(c, k.k, v.x, gy(d) + v.dy, b.size * zs(d) * 1.05 * v.s, t, tone, dim, sun); } else kind ? (k !== now.over || only) && person(k, d, cast, dim, sun, wet, cam) : ScenesEngine.prop(c, k.k, k.x / 100 * W - (scroll || 0), gy(d), b.size * zs(d) * 1.05, t, tone, dim, sun);
       if (b.give && (!only || only.includes(b.give.from))){ const u = (q - b.give.t) / .5; if (u > 0 && u < 1){ const x0 = X(b.give.from), x1 = X(b.give.to), sd = Math.sign(x1 - x0) || 1, v = ease(u); c.save(); c.translate(x0 + sd * 62 * b.size + (x1 - x0 - sd * 124 * b.size) * v, g - 118 * b.size - S(v * Math.PI) * 40); c.scale(b.size, b.size); c.strokeStyle = INK; CharacterEngine.prop(c, b.give.kind, 0, 0, "#d9574a", t); c.restore(); } }
       if (!(back && back.room) && !(place.scene === "cave" && !own)) weather(c, place.weather, W, H, t);
       return back;
     };
     const person = (k, d, cast, dim, sun, wet, cam) => {
-      const i = T.names.indexOf(k), x = X(k) - (scroll && k !== b.who && !b.track ? 0 : scroll && k !== b.who ? scroll : 0), me = b.who === k, size = b.size * zs(d), y = gy(d), got = b.give && q > b.give.t ? (b.give.to === k ? (q > b.give.t + .5 ? b.give.kind : "") : b.give.from === k && b.give.kind !== "gift" ? "none" : "") : ""; let look = lookOf(b, k); const hand = got || b.held[k]; if (hand && look.beast === "none") look = {...look, held:hand};
+      const i = T.names.indexOf(k), x = X(k) - (scroll && k !== b.who && !b.track ? 0 : scroll && k !== b.who ? scroll : 0), me = b.who === k, size = b.size * zs(d), y = gy(d), got = b.give && q > b.give.t ? (b.give.to === k ? (q > b.give.t + .5 ? b.give.kind : "") : b.give.from === k && b.give.kind !== "gift" ? "none" : "") : ""; const V = spin ? spot(x, d) : null, vx = V ? V.x : x, vs = V ? size * V.s : size, vy = V ? y + V.dy : y; let look = lookOf(b, k); const hand = got || b.held[k]; if (hand && look.beast === "none") look = {...look, held:hand};
       const seg = Story.segAt(b, k, q), a = seg ? seg.a : "", qs = seg ? q - seg.t : 0, mount = b.mount[k], more = seg && b.segs[k][b.segs[k].indexOf(seg) + 1];
       const speaking = me && sq >= 0 && sq < b.talk, moving = seg && MOVES[a] && qs < seg.len && (seg.tread || seg.from !== seg.to), far = seg ? seg.tread ? seg.tread * qs / slow : Math.abs(x - seg.from) : 0;
       const others = cast.filter(n => n !== k).sort((m, n) => Math.abs(X(m) - x) - Math.abs(X(n) - x)), target = !me && b.who && cast.includes(b.who) ? b.who : others[0], eye = me && others.length > 1 ? others[Math.floor(t / 2.4) % others.length] : target;
@@ -328,13 +332,13 @@ const GraphicsEngine = (() => {
         if (qs < span){ prop = a === "give" && b.give && b.give.from === k ? (q < b.give.t ? b.give.kind : null) : PROP[a] || null; ride = mount ? null : RIDE[a] || null; }
       }
       if (a === "vanish"){ c.save(); c.globalAlpha = Math.max(0, 1 - ease((q - Math.max(.5, b.talk)) / .7)); }
-      if (dim) ScenesEngine.halo(c, x, y - 118 * size, 215 * size, .5, "255,248,228"); // रात में किरदार के पीछे हल्की रोशनी, ताकि काली लाइनें साफ़ दिखें
-      let lift = 0; if (mount){ const sp = Creatures.SPEC[mount], step = moving ? S(far * .06) * 4 : 0; lift = (sp.H ? sp.H + sp.D * .55 : Creatures.tall(mount) * .5) * size + step; Creatures.draw(c, {x, ground:y, z:size, dir, look:{...CharacterEngine.BASE, beast:mount}, face:{open:0, t, q:qs, act:moving ? "walk" : "", moving, dist:moving ? far / size : 0, blink:(t + i) % 3.9 < .12}}); }
-      const at = CharacterEngine.draw(c, {x, ground:y - lift, z:size * (mount ? .82 : 1), dir, pose:P, look, name:set.names ? k : "", font, face:{mood, open, lips, act:seg && qs < span ? a : "", q:qs / slow, moving, dist:far / size, sun:mount ? null : sun, mirror:wet, blink:(t + i * 1.3) % 3.4 < .12, stool:ride || mount ? 0 : sw, t, turn, shift:off, look:gaze, prop, ride}});
+      if (dim) ScenesEngine.halo(c, vx, vy - 118 * vs, 215 * vs, .5, "255,248,228"); // रात में किरदार के पीछे हल्की रोशनी, ताकि काली लाइनें साफ़ दिखें
+      let lift = 0; if (mount){ const sp = Creatures.SPEC[mount], step = moving ? S(far * .06) * 4 : 0; lift = (sp.H ? sp.H + sp.D * .55 : Creatures.tall(mount) * .5) * vs + step; Creatures.draw(c, {x:vx, ground:vy, z:vs, dir, look:{...CharacterEngine.BASE, beast:mount}, face:{open:0, t, q:qs, act:moving ? "walk" : "", turn:V ? V.turn : 0, moving, dist:moving ? far / size : 0, blink:(t + i) % 3.9 < .12}}); }
+      const at = CharacterEngine.draw(c, {x:vx, ground:vy - lift, z:vs * (mount ? .82 : 1), dir, pose:P, look, name:set.names ? k : "", font, face:{mood, open, lips, act:seg && qs < span ? a : "", q:qs / slow, moving, dist:far / size, sun:mount ? null : sun, mirror:wet, blink:(t + i * 1.3) % 3.4 < .12, stool:ride || mount ? 0 : sw, t, turn:turn || (V ? V.turn : 0), shift:off, look:gaze, prop, ride}});
       if (a === "vanish") c.restore();
       if (seg && seg.auto && qs < 1.1) mark(c, "ex", at, qs, -dir);
-      if (me){ head = at; side = dir; } hits.push({k, x:cam.cx + (at.x - cam.fx) * cam.z, y:cam.cy + (at.y - cam.fy) * cam.z, r:at.r * cam.z, foot:cam.cy + (y - cam.fy) * cam.z});
-      if (b.morph && b.morph.k === k && Math.abs(q - b.morph.t) < .5){ c.save(); const u = 1 - Math.abs(q - b.morph.t) / .5; ScenesEngine.halo(c, x, y - 120 * size, 260 * size, u, "255,255,235"); c.restore(); }
+      if (me){ head = at; side = dir; } hits.push({k, x:cam.cx + (at.x - cam.fx) * cam.z, y:cam.cy + (at.y - cam.fy) * cam.z, r:at.r * cam.z, foot:cam.cy + (vy - cam.fy) * cam.z});
+      if (b.morph && b.morph.k === k && Math.abs(q - b.morph.t) < .5){ c.save(); const u = 1 - Math.abs(q - b.morph.t) / .5; ScenesEngine.halo(c, vx, vy - 120 * vs, 260 * vs, u, "255,255,235"); c.restore(); }
     };
 
     const split = b.place.split && Object.keys(b.from).filter(on), cam = {z, fx, fy, cx:W / 2 + dx, cy:H / 2 + dy, tilt};
@@ -345,7 +349,7 @@ const GraphicsEngine = (() => {
       const back = world(b.place, cam);
       const mk = it.mark || (set.automark && MARK[b.action]); if (mk && head) mark(c, mk, head, q, -side);
       const glow = it.fx || {transform:"sparkle", magic:"sparkle", bless:"sparkle", vanish:"smoke"}[b.action]; if (glow) effect(c, glow, q, b.dur, W, H, head);
-      if (back){ c.save(); c.setTransform(Q, 0, 0, Q, 0, 0); ScenesEngine.front(c, back, W, H, cam, opt); c.restore(); }
+      if (back){ c.save(); c.setTransform(Q, 0, 0, Q, 0, 0); ScenesEngine.front(c, back, W, H, cam, {...opt, spin}); c.restore(); }
     }
     const color = b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK;
     const done = set.karaoke && b.talk && q < b.t0 + b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;

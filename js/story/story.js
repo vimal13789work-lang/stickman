@@ -151,16 +151,16 @@ const Story = (() => {
     ["plain","सादा", /सादा|खाली|plain/i],
   ];
   // मान = चलने की रफ़्तार
-  const MOVES = {walk:230, near:230, far:230, enter:230, exit:230, run:520, sneak:110, hug:230, cycle:330, drive:430, crawl:70, limp:110, swim:150};
+  const {MOVES, HIT, xAt, segAt, glide} = MovementEngine;
   // हर लाइन और जगह की बाकी सेटिंग। टेक्स्ट में ऐसे लिखी जाती हैं: [भाव: खुश] [रुको: 1]
   const LINE = {
     mood: ["भाव", [["happy","खुश"],["sad","उदास"],["angry","गुस्सा"],["surprise","हैरान"],["scared","डरा हुआ"],["shy","शरमाया"],["love","प्यार"],["sleep","नींद"],["wink","आँख मारना"],["laugh","हँसता हुआ"],["cry","रोता हुआ"]]],
     tone: ["लहजा", [["shout","चिल्लाकर"],["whisper","फुसफुसाकर"],["slow","धीरे धीरे"],["fast","जल्दी जल्दी"],["soft","प्यार से"],["angry","गुस्से से"],["cry","रोते हुए"],["laugh","हँसते हुए"],["scared","डरते हुए"],["proud","अकड़कर"]]],
-    cam:  ["कैमरा", [["in","पास"],["face","चेहरे पर"],["out","धीरे धीरे पास"],["pan","एक तरफ़ से दूसरी"],["shake","हिलता हुआ"],["tilt","तिरछा"],["still","स्थिर"],["two","दोनों साथ"],["over","कंधे के ऊपर से"],["follow","साथ चलता"],["track","लंबी सड़क"]]],
+    cam:  ["कैमरा", [["in","पास"],["face","चेहरे पर"],["out","धीरे धीरे पास"],["pan","एक तरफ़ से दूसरी"],["shake","हिलता हुआ"],["tilt","तिरछा"],["still","स्थिर"],["two","दोनों साथ"],["over","कंधे के ऊपर से"],["follow","साथ चलता"],["track","लंबी सड़क"],["sway","20 डिग्री घूमे"],["arc","60 डिग्री घूमे"],["half","180 डिग्री घूमे"],["orbit","360 डिग्री घूमे"]]],
     mark: ["निशान", [["q","सवाल"],["ex","चौंकना"],["idea","आइडिया"],["heart","दिल"],["note","संगीत"],["zzz","खर्राटे"],["anger","गुस्से का"],["sweat","पसीना"]]],
     fx:   ["असर", [["confetti","कंफ़ेटी"],["fireworks","आतिशबाज़ी"],["hearts","दिलों की बारिश"],["boom","धमाका"],["speed","रफ़्तार की लकीरें"],["flash","फ़्लैश"],["sparkle","जादुई चमक"],["smoke","धुआँ"],["blaze","आग लगना"],["quake","भूकंप"],["flood","बाढ़"]]],
     sfx:  ["साउंड", [["ding","घंटी"],["clap","तालियाँ"],["boing","उछाल"],["boom","धमाका"],["horn","हॉर्न"],["whistle","सीटी"],["roll","ड्रम रोल"],["pop","पॉप"],["knock","दस्तक"],["bird","चिड़िया"],["ring","फ़ोन की घंटी"],["thunder","बिजली"],["fail","हार की धुन"],["tada","जीत की धुन"],["whoosh","सर्र"],["heart","धड़कन"],["roar","दहाड़"],["magic","जादू"],["fire","आग"]]],
-    pause:["रुको", "num", 0, 5], rate:["रफ़्तार", "num", .5, 2], vol:["ज़ोर", "num", 0, 2],
+    pause:["रुको", "num", 0, 5], rate:["रफ़्तार", "num", .5, 2], vol:["ज़ोर", "num", 0, 2], take:["टेक", "num", 1, 6],
     slow: ["धीमी चाल", [["1","हाँ"]]],
     mount:["सवारी", [["horse","घोड़ा"],["elephant","हाथी"],["lion","शेर"],["camel","ऊँट"],["cow","गाय"],["dragon","ड्रैगन"],["off","उतर जाओ"]]],
     also: ["साथ", {read:v => pairs(v, t => { const a = find(ACTIONS, t); return a && a[0]; }).map(([who, action]) => ({who, action})), write:l => l.map(a => `${a.who} ${label(ACTIONS, a.action)}`).join(", ")}],
@@ -213,14 +213,14 @@ const Story = (() => {
     weather: [["storm", /तूफ़ान|तूफान|आँधी|आंधी|बिजली कड़क|storm/i], ["rain", /बारिश|बरसात|बूँद|बूंद|rain/i], ["snow", /बर्फ़|बर्फ|हिमपात|snow/i], ["fog", /कोहर|धुंध|धुआँ|धुआं|fog|mist/i], ["leaves", /पतझड़|पत्त/i], ["petals", /फूलों की|वसंत|बसंत/i]],
     tone: [["whisper", /फुसफुसा|दबी आवाज़|दबी ज़ुबान|whisper/i], ["shout", /चिल्ला|चीख|ज़ोर से|जोर से|ऊँची आवाज़|ललकार|shout/i], ["cry", /रोते|रोकर|रुआँस|रुआंस|सिसक|crying/i], ["laugh", /हँसते|हंसते|हँसकर|हंसकर|मज़ाक|laughing/i], ["angry", /गुस्से|ग़ुस्से|नाराज़|डाँट|डांट|angrily/i], ["scared", /डरते|डरकर|घबरा|सहम|काँपती|कांपती/i], ["proud", /अकड़|घमंड|रौब|गर्व/i], ["soft", /प्यार से|नरमी|दुलार|softly/i], ["fast", /जल्दी|तेज़ी से|हड़बड़ा|fast/i], ["slow", /धीरे|धीमी|रुक-रुक|slow/i]],
     mood: [["laugh", /हँस|हंस|ठहाक/i], ["happy", /खुश|ख़ुश|मुस्कु|मुस्कर|प्रसन्न|उत्साह|happy|excited/i], ["cry", /रोते|रोता|रोती|आँसू|आंसू/i], ["sad", /उदास|दुख|निराश|मायूस|परेशान|चिंत|sad|worried/i], ["angry", /गुस्स|ग़ुस्स|नाराज़|क्रोध|चिढ़|angry/i], ["surprise", /हैरान|चौंक|आश्चर्य|दंग|surpris|shock/i], ["scared", /डर|घबरा|सहम|भयभीत|scared|afraid/i], ["shy", /शरम|शर्म|झेंप|shy/i], ["love", /प्यार|प्रेम|love/i], ["sleep", /नींद|उनींद|थक|sleepy/i], ["wink", /आँख मार|आंख मार|शरारत|wink/i]],
-    cam: [["two", /दोनों|two/i], ["over", /कंधे|over/i], ["follow", /साथ चल|पीछे|follow/i], ["face", /चेहर|क्लोज़|क्लोज|close/i], ["out", /धीरे धीरे पास|ज़ूम|जूम|zoom/i], ["pan", /एक तरफ़|घूमता|pan/i], ["shake", /हिल|काँप|shak/i], ["tilt", /तिरछ|tilt/i], ["still", /स्थिर|दूर|पूरा|wide|still/i], ["in", /पास|near/i]],
+    cam: [["orbit", /360|३६०|गोल घूम|चारों (?:तरफ़|तरफ|ओर)|orbit/i], ["half", /180|१८०|आधा घूम/i], ["arc", /60|६०/], ["sway", /20|२०|थोड़ा घूम|हल्का घूम/], ["two", /दोनों|two/i], ["over", /कंधे|over/i], ["follow", /साथ चल|पीछे|follow/i], ["face", /चेहर|क्लोज़|क्लोज|close/i], ["out", /धीरे धीरे पास|ज़ूम|जूम|zoom/i], ["pan", /एक तरफ़|घूमता|pan/i], ["shake", /हिल|काँप|shak/i], ["tilt", /तिरछ|tilt/i], ["still", /स्थिर|दूर|पूरा|wide|still/i], ["in", /पास|near/i]],
     mark: [["q", /सवाल|प्रश्न|\?/i], ["idea", /आइडिया|विचार|बल्ब|idea/i], ["heart", /दिल|प्यार|heart/i], ["note", /संगीत|गाना|music/i], ["zzz", /खर्राट|नींद|zzz/i], ["anger", /गुस्स/i], ["sweat", /पसीन|घबरा|sweat/i], ["ex", /चौंक|हैरान|!/i]],
     fx: [["fireworks", /आतिश|पटाख|firework/i], ["hearts", /दिल|heart/i], ["boom", /धमाक|विस्फोट|boom|blast/i], ["speed", /रफ़्तार|तेज़|speed/i], ["flash", /फ़्लैश|फ्लैश|चमक|flash/i], ["sparkle", /जादू|सितारे|magic|spark/i], ["smoke", /धुआँ|धुआं|smoke/i], ["confetti", /कंफ़ेटी|कंफेटी|जश्न|confetti/i]],
     sfx: [["roar", /दहाड़|गुर्रा|roar/i], ["magic", /जादू|magic/i], ["fire", /आग|fire/i], ["ring", /फ़ोन|फोन|मोबाइल|ring/i], ["clap", /ताल|clap|applause/i], ["knock", /दस्तक|खटखट|दरवाज़|दरवाजा|knock/i], ["thunder", /बिजली|गरज|कड़क|thunder/i], ["boom", /धमाक|विस्फोट|गोली|बम|boom/i], ["horn", /हॉर्न|हार्न|गाड़ी|horn/i], ["whistle", /सीटी|whistle/i], ["roll", /ड्रम|ढोल|नगाड़|drum/i], ["bird", /चिड़िय|पक्षी|कोयल|मुर्ग|bird/i], ["tada", /जीत|शहनाई|tada|win/i], ["fail", /हार की|fail/i], ["heart", /धड़कन|heartbeat/i], ["whoosh", /सर्र|हवा|whoosh/i], ["boing", /उछाल|boing/i], ["pop", /पॉप|pop/i], ["ding", /घंट|डिंग|ding|bell/i]],
     trans: [["fade", /धीरे|फ़ेड|फेड|fade/i], ["iris", /गोल/i], ["slide", /पर्द|slide/i], ["white", /सफ़ेद|सफेद|white/i]],
   };
   for (const k in MEAN) for (const x of MEAN[k]) x[1] = new RegExp(nfc(x[1].source), "i");
-  const KEYS = Object.fromEntries(Object.entries({mood:"भाव मूड इमोशन भावना चेहरा mood emotion", tone:"लहजा आवाज़ आवाज स्वर टोन अंदाज़ अंदाज tone voice", cam:"कैमरा शॉट camera", mark:"निशान", fx:"असर इफ़ेक्ट इफेक्ट effect", sfx:"साउंड ध्वनि साउंड_इफ़ेक्ट sound sfx", pause:"रुको विराम ठहराव pause", mute:"बंद", rate:"रफ़्तार रफ्तार गति speed", vol:"ज़ोर वॉल्यूम volume", light:"रोशनी समय वक़्त वक्त पहर टाइम प्रकाश time light", weather:"मौसम weather", trans:"बदलाव ट्रांज़िशन transition", slow:"धीमी_चाल धीमा स्लो slow", mount:"सवारी ride", also:"साथ", look:"ढंग", decor:"सजावट decoration", crowd:"भीड़ crowd", music:"म्यूज़िक संगीत music", card:"कार्ड card", memory:"याद फ़्लैशबैक flashback", split:"दूसरी_तरफ़ split", props:"सामान props", pos:"खड़े", wear:"कपड़े", age:"उम्र", season:"ऋतु", hue:"रंग color", art:"चित्र style", sky:"आसमान sky", city:"शहर city", till:"समय_बीते", pet:"पालतू pet", sign:"बोर्ड sign", state:"हालत", become:"बन_जाओ become", action:"एक्शन ऐक्शन action", scene:"जगह स्थान लोकेशन सीन place location"}).flatMap(([k, v]) => v.split(" ").map(w => [nfc(w).toLowerCase().replace("_", " "), k])));
+  const KEYS = Object.fromEntries(Object.entries({mood:"भाव मूड इमोशन भावना चेहरा mood emotion", tone:"लहजा आवाज़ आवाज स्वर टोन अंदाज़ अंदाज tone voice", cam:"कैमरा शॉट camera", mark:"निशान", fx:"असर इफ़ेक्ट इफेक्ट effect", sfx:"साउंड ध्वनि साउंड_इफ़ेक्ट sound sfx", pause:"रुको विराम ठहराव pause", mute:"बंद", rate:"रफ़्तार रफ्तार गति speed", vol:"ज़ोर वॉल्यूम volume", take:"टेक take", light:"रोशनी समय वक़्त वक्त पहर टाइम प्रकाश time light", weather:"मौसम weather", trans:"बदलाव ट्रांज़िशन transition", slow:"धीमी_चाल धीमा स्लो slow", mount:"सवारी ride", also:"साथ", look:"ढंग", decor:"सजावट decoration", crowd:"भीड़ crowd", music:"म्यूज़िक संगीत music", card:"कार्ड card", memory:"याद फ़्लैशबैक flashback", split:"दूसरी_तरफ़ split", props:"सामान props", pos:"खड़े", wear:"कपड़े", age:"उम्र", season:"ऋतु", hue:"रंग color", art:"चित्र style", sky:"आसमान sky", city:"शहर city", till:"समय_बीते", pet:"पालतू pet", sign:"बोर्ड sign", state:"हालत", become:"बन_जाओ become", action:"एक्शन ऐक्शन action", scene:"जगह स्थान लोकेशन सीन place location"}).flatMap(([k, v]) => v.split(" ").map(w => [nfc(w).toLowerCase().replace("_", " "), k])));
   const mean = (k, text) => { const l = MEAN[k] && MEAN[k].find(x => x[1].test(nfc(text))); return l ? l[0] : ""; };
   // जो शब्द ऐप नहीं समझा और उपयोगकर्ता ने एक बार बता दिया, वो हमेशा के लिए याद
   let taught = {}; try { taught = JSON.parse(localStorage.getItem("stickman-words")) || {}; } catch {}
@@ -360,13 +360,8 @@ const Story = (() => {
   // पहले सीन से ऊपर लिखी "किरदार:" लाइन वाले पूरी कहानी में रहते हैं।
   /* किस लाइन की कौन सी जगह है: उम्र के हिसाब से आवाज़ बदलने में काम आता है */
   const tied = new WeakMap(), tie = items => { let p = null; for (const it of items){ if (it.type === "scene") p = it; else if (it.type === "line") tied.set(it, p); } }, placeOf = it => tied.get(it) || null;
-  const HIT = {punch:"hurt", kick:"hurt", attack:"hurt", swordfight:"hurt", arrow:"fall", push:"hurt"}, SLOW = 2.3;
+  const SLOW = 2.3;
   const DOWN = ["stand", "jump", "dance", "kick", "fall", "sleep", "fly", "spin", "yoga", "squat", "victory", "climb", "push", "pull", "dig", "sweep", "kneel", "shout", "hide", "hurt"];
-  // धीरे शुरू, बीच में बराबर रफ़्तार, धीरे रुकना
-  function glide(q, len){ const r = Math.min(.38, len / 2), v = 1 / (len - r); return q <= 0 ? 0 : q >= len ? 1 : q < r ? v * q * q / (2 * r) : q < len - r ? v * (q - r / 2) : 1 - v * (len - q) ** 2 / (2 * r); }
-  // किसी पल में किरदार कहाँ है, और कौन सा एक्शन चल रहा है
-  function xAt(b, k, q){ let x = b.from[k]; for (const s of b.segs[k] || []){ if (q < s.t) break; x = s.from + (s.to - s.from) * (MOVES[s.a] || s.push ? glide(q - s.t, s.len) : 1); } return x; }
-  function segAt(b, k, q){ let r = null; for (const s of b.segs[k] || []) if (q >= s.t) r = s; return r; }
   function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0, tail = .5}){
     const all = names(items), u = Math.min(W / 1280, 1), lo = 90, hi = W - 90, off = 160;
     const start = items.findIndex(b => b.type === "scene"), always = start > 0 ? names(items.slice(0, start).filter(b => b.type === "cast")) : [];
@@ -417,7 +412,7 @@ const Story = (() => {
       if (track){ const v = MOVES[act0] * (mount[b.who] ? 1.3 : 1), len = Math.max(2.4, talk + .2) * slow; segs[b.who] = [{a:act0, t:0, len, from:st[b.who].x, to:st[b.who].x, tread:v}]; end = len; act = len; }
       else if (b.who && act0){ end = run(b.who, [act0, ...(b.then || [])], 0); act = segs[b.who][0].len; }
       for (const o of b.also || []) if (st[o.who] && o.who !== b.who) end = Math.max(end, run(o.who, [o.action], .15));
-      const dur = Math.max(talk + LEAD, end) + .45 + (b.pause || 0), to = {}, sit1 = {};
+      const dur = Math.max(talk + LEAD, end, CameraEngine.LEAST[b.cam] - .45 || 0) + .45 + (b.pause || 0), to = {}, sit1 = {};
       who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; });
       const bt = {index, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1, segs, dep, mount, held, form, mess, give, slow, s0, scr0:scr, track, morph:b.become && b.who ? {k:b.who, to:/^(?:खुद|असली|वापस|पहले जैसा)/.test(b.become) ? "" : b.become, t:.9 * slow} : null};
       if (track) scr += segs[b.who][0].tread * segs[b.who][0].len / slow; if (bt.morph) st[b.who].form = bt.morph.to;

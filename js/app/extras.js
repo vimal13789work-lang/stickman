@@ -2,39 +2,6 @@
 /* छोटे छोटे बड़े काम: सेव की हुई आवाज़ें, मेरी जगहें, पसंदीदा, टेम्पलेट, परिवार, फ़ोटो से किरदार, AI वाला ऑटोमेटिक,
    बोलकर लिखना, लाइन सरकाना, चित्र में किरदार दबाना, गाइड और पेज के रंग। */
 
-/* ---------- लाइनों की आवाज़: पीछे पीछे तैयार और सेव ---------- */
-const warm = {t:0, on:false, sid:"", bad:0};
-function warmSoon(){ clearTimeout(warm.t); if (set.warmvoice === false || !set.sound) return; const first = warm.sid !== sid; warm.t = setTimeout(warmNow, first ? 400 : 1800); }
-async function warmNow(){
-  if (warm.on || mode !== "idle" || document.hidden || !T) return warm.on || mode === "idle" ? undefined : warmSoon(); warm.on = true; warm.sid = sid; const story = sid; let n = 0, fresh = 0;
-  try {
-    const todo = () => pending(); await AudioEngine.restore(todo().map(voiceOf)); if (sid !== story) return; const left = todo(); n = left.length;
-    if (T.beats.some(b => b.say && !b.clip && b.item && clipOf(b.item)) && mode === "idle") build(true);
-    // मॉडल पहले से आया हो तभी; बहुत लंबी कहानी में पीछे से सब नहीं बनाते, वरना फ़ोन गर्म होगा
-    if (!n || n > 60 || warm.bad > 2) return; const ok = {}; for (const v of new Set(left.filter(b => !b.rec).map(b => voiceOf(b).voice))) ok[v] = await AudioEngine.have(v);
-    for (const b of left){ if (mode !== "idle" || sid !== story || document.hidden) break; const s = voiceOf(b); if (!s.rec && !ok[s.voice]) continue; if (!flat.includes(b)) break; await AudioEngine.make(s, () => {}); fresh++; }
-    if (fresh && mode === "idle" && sid === story) build(true);
-  } catch (e){ console.warn(e); warm.bad++; } finally { warm.on = false; if (sid !== story) warmSoon(); }
-}
-// बहुत सारी फ़ाइलें एक ZIP में, बिना दबाए
-function zip(files){
-  const tab1 = zip.t ||= Uint32Array.from({length:256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; }), parts = [], ends = []; let at = 0;
-  for (const [name, a] of files){ let crc = -1; for (let i = 0; i < a.length; i++) crc = tab1[(crc ^ a[i]) & 255] ^ (crc >>> 8); crc = (crc ^ -1) >>> 0; const nm = new TextEncoder().encode(name), h = new DataView(new ArrayBuffer(30)), e = new DataView(new ArrayBuffer(46));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint32(14, crc, true); h.setUint32(18, a.length, true); h.setUint32(22, a.length, true); h.setUint16(26, nm.length, true);
-    e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x800, true); e.setUint32(16, crc, true); e.setUint32(20, a.length, true); e.setUint32(24, a.length, true); e.setUint16(28, nm.length, true); e.setUint32(42, at, true); parts.push(h, nm, a); ends.push(e, nm); at += 30 + nm.length + a.length; }
-  const size = ends.reduce((n, x) => n + (x.byteLength ?? x.length), 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, size, true); z.setUint32(16, at, true); return new Blob([...parts, ...ends, z], {type:"application/zip"});
-}
-const num = i => String(i + 1).padStart(3, "0");
-async function clipsPanel(){
-  const list = el("ol", {className:"clips"}), note = el("p", {className:"hint"}), all = el("button", {textContent:"सब डाउनलोड (ZIP)"}), make1 = el("button", {className:"main", textContent:"बाकी आवाज़ें बनाओ"});
-  const paint = () => { const l = spoken(), ready = l.filter(clipOf).length; note.textContent = l.length ? `${l.length} में से ${ready} लाइनों की आवाज़ सेव है। लाइन बदलोगे तो सिर्फ़ उसी का बदला हुआ वाक्य दोबारा बनेगा।` : "इस कहानी में अभी कोई डायलॉग नहीं है।"; all.disabled = !ready; make1.hidden = ready === l.length;
-    list.replaceChildren(...l.map((b, i) => { const c = clipOf(b), li = el("li", {className:c ? "ok" : ""}, el("b", {textContent:num(i)}), el("span", {}, el("strong", {textContent:(b.who || "कहानी") + ": "}), b.say || "अपनी रिकॉर्डिंग"), el("small", {textContent:c ? c.dur.toFixed(1) + " सेकंड" : "बाकी"}));
-      const play1 = el("button", {className:"ic", title:"सुनो", onclick:async () => { AudioEngine.unlock(); if (!c){ note.textContent = "आवाज़ बन रही है…"; try { await AudioEngine.make(voiceOf(b), t => { note.textContent = t; }); build(true); } catch (e){ note.textContent = explain(e); return; } paint(); } AudioEngine.preview(clipOf(b).buffer); }}, icon("play")); play1.setAttribute("aria-label", `लाइन ${i + 1} सुनो`); li.append(play1); return li; })); };
-  all.onclick = async () => { all.disabled = true; const files = []; let i = 0; for (const b of spoken()){ const c = clipOf(b); if (c) files.push([`${num(i)} ${(b.who || "कहानी").replace(/[^\p{L}\p{M}\p{N} -]/gu, "")}.wav`, new Uint8Array(await AudioEngine.waveOf(c).arrayBuffer())]); i++; } save(zip(files), fileName("zip")); all.disabled = false; };
-  make1.onclick = async () => { make1.disabled = true; try { await voices(); } finally { make1.disabled = false; paint(); } };
-  sub("हर लाइन की आवाज़", [note, el("div", {className:"chips"}, make1, all), list], () => redraw()); paint(); await AudioEngine.restore(spoken().map(voiceOf)); if (list.isConnected) paint();
-}
-
 /* ---------- मेरी जगहें, पसंदीदा, टेम्पलेट ---------- */
 const PLACE_KEYS = ["scene", "bg", "bg0", "vid", "zoom", "light", "weather", "look", "decor", "season", "hue", "art", "sky", "city", "till", "pet", "sign", "props", "crowd"];
 const mine = {places:() => load("stickman-places", []), kits:() => load("stickman-kits", []), favs:() => load("stickman-favs", [])}, stamp1 = k => keep(k, JSON.stringify(mine[k.slice(9)]()));
@@ -51,7 +18,7 @@ function scenePick(it, i){
   const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ seen.unobserve(e.target); shot(e.target, [{type:"scene", scene:e.target.scene}, {type:"line", who:"", say:"क", action:""}], {}, .3)(0); } }), {rootMargin:"200px"}); for (const [c, v] of todo){ c.scene = v; seen.observe(c); }
   sub("जगह चुनो", [own.length ? el("div", {}, h3("मेरी जगहें"), el("div", {className:"tiles"}, ...own.map(p => { const c = small(220, 124), {id, name, at, ...o} = p; shot(c, [{type:"scene", ...o}, {type:"line", who:"", say:"क", action:""}], {}, .3)(0); const x = el("button", {className:"star x", title:"हटाओ", textContent:"✕", onclick:() => { keep("stickman-places", JSON.stringify(mine.places().filter(q => q.id !== id))); scenePick(it, i); toast(`"${name}" हट गई।`, () => { keep("stickman-places", JSON.stringify([p, ...mine.places()])); }); }}); x.setAttribute("aria-label", name + " हटाओ"); return el("div", {className:"cell"}, tile(name, c, it.mine === name, () => use({...copy(o), mine:name})), x); }))) : "", find, grid1], () => rows());
 }
-const KIT = ["shape", "autocam", "captions", "capsize", "font", "karaoke", "capbox", "names", "theme", "bgstyle", "art", "title", "subtitle", "outro", "watermark", "logo", "bar", "introvid", "outrovid", "narrator", "speed", "automusic", "music", "musicfile", "musicvol", "body", "eyes", "hands", "brows", "ink", "shade", "shadow", "wash", "quality", "fps"];
+const KIT = ["shape", "autocam", "spin", "captions", "capsize", "font", "karaoke", "capbox", "names", "theme", "bgstyle", "art", "title", "subtitle", "outro", "watermark", "logo", "bar", "introvid", "outrovid", "narrator", "speed", "automusic", "music", "musicfile", "musicvol", "body", "eyes", "hands", "brows", "ink", "shade", "shadow", "wash", "quality", "fps"];
 function kitsBox(){
   const l = mine.kits(), put1 = x => { keep("stickman-kits", JSON.stringify(x)); redraw(); };
   return el("div", {}, h3("मेरे टेम्पलेट"), el("p", {className:"hint", textContent:"टाइटल, लोगो, इंट्रो, रंग, लिखावट और म्यूज़िक की पूरी सेटिंग एक नाम से सेव करो, फिर हर वीडियो में एक बार में लगाओ।"}), el("div", {className:"chips"}, ...l.map(k => { const b = el("button", {textContent:k.name, onclick:() => { const was = {}; for (const q of KIT) was[q] = set[q]; const put2 = o => { for (const q of KIT) if (typeof o[q] === typeof DEF[q]) set[q] = o[q]; apply("shape", set.shape); redraw(); }; put2(k.set); toast(`"${k.name}" लग गया।`, () => put2(was)); }}), x = el("button", {className:"ic", title:k.name + " हटाओ", onclick:() => { put1(mine.kits().filter(q => q.id !== k.id)); toast("हटा दिया।", () => put1(l)); }}, icon("del")); x.setAttribute("aria-label", k.name + " हटाओ"); return el("span", {className:"pair"}, b, x); }), el("button", {onclick:() => ask1("टेम्पलेट सेव करो", "नाम, जैसे: मेरा चैनल", "", name => { const s = {}; for (const q of KIT) s[q] = set[q]; put1([{id:uid(), name, at:Date.now(), set:s}, ...mine.kits().filter(q => q.name !== name)]); toast(`"${name}" सेव हो गया।`); })}, icon("plus"), "अभी वाली सेटिंग सेव करो")));

@@ -84,7 +84,7 @@ const AudioEngine = (() => {
         for (const sent of await phonemize(d.text, d.lang)){
           const ph = sent.phonemes.join("").replace(/dʒ/g, "ʤ").replace(/tʃ/g, "ʧ").replace(/-/g, "").replace(d.lang === "hi" ? /$^/ : /[ʲrxɬ]/g, x => ({ʲ:"j", r:"ɹ", x:"k", ɬ:"l"})[x]).trim(), all = [...ph].map(x => vocab[x]).filter(x => x !== undefined);
           for (let o = 0; o < all.length; o += 500){
-            const ids = all.slice(o, o + 500); if (ids.length < 2) continue; const row = Math.min(509, ids.length - 1) * 256;
+            const ids = all.slice(o, o + 500); if (ids.length < 2) continue; const row = Math.max(0, Math.min(509, ids.length - 1 + [0, 0, 26, -14, 60, -30, 110][d.take || 1])) * 256; // दूसरा टेक = बोलने का थोड़ा अलग ढंग
             const r = await s.run({[a]:new ort.Tensor("int64", BigInt64Array.from([0, ...ids, 0], BigInt), [1, ids.length + 2]), [b]:new ort.Tensor("float32", st.slice(row, row + 256), [1, 256]), [c]:new ort.Tensor("float32", Float32Array.from([Math.max(.5, Math.min(2, 1 / d.stretch))]), [1])});
             // मॉडल आगे पीछे लंबी चुप्पी छोड़ता है, उसे काटकर वाक्यों के बीच थोड़ी सी रखते हैं
             const x = r[s.outputNames[0]].data; let i = 0, j = x.length - 1; while (i < j && Math.abs(x[i]) < .012) i++; while (j > i && Math.abs(x[j]) < .012) j--;
@@ -125,7 +125,7 @@ const AudioEngine = (() => {
 
   /* ---- क्लिप ---- */
   const clips = new Map(), making = new Map();
-  const keyOf = s => s.rec ? "rec|" + s.rec + (s.mask ? "|" + s.mask : "") : [s.voice, "", s.pitch, s.speed, s.text].join("|");
+  const keyOf = s => s.rec ? "rec|" + s.rec + (s.mask ? "|" + s.mask : "") : [s.voice, "", s.pitch, s.speed, s.text, ...(s.take > 1 ? ["#" + s.take] : [])].join("|");
   const clip = s => clips.get(keyOf(s)) || null;
   function envelope(pcm, rate){
     const n = Math.ceil(pcm.length / rate * FPS), w = rate / FPS, raw = new Float32Array(n);
@@ -165,12 +165,12 @@ const AudioEngine = (() => {
   /* हर वाक्य की कच्ची आवाज़ अलग सेव रहती है: "say:" + किसकी आवाज़ + वाक्य। लाइन उन्हीं टुकड़ों को जोड़कर बनती है।
      रफ़्तार या भारीपन थोड़ा बदले तो सेव वाला टुकड़ा ही खींचकर काम आ जाता है, मॉडल दोबारा नहीं चलता। */
   const bitsOf = text => { const l = text.trim().match(/[^।.!?！？…]*(?:[।.!?！？…]+(?=\s|$)|[।.!?！？…]+|$)/g).filter(Boolean), out = []; for (const x of l){ const p = out[out.length - 1]; if (p !== undefined && (!/[।.!?！？…]$/.test(p) || !/^\s/.test(x) || !/[\p{L}\p{N}]/u.test(x))) out[out.length - 1] += x; else out.push(x); } return out.map(x => x.trim().replace(/\s+/g, " ")).filter(x => /[\p{L}\p{N}]/u.test(x)); };
-  const rawKey = (voice, bit) => `say:${voice}|${bit}`, REACH = [.72, 1.4], GAP = .2;
-  async function rawGet(voice, bit){
-    const k = rawKey(voice, bit); const b = await Assets.get(k); if (!b || b.size < 20) return null;
-    const a = await b.arrayBuffer(), [rate, stretch] = new Float64Array(a, 0, 2), r = {rate, stretch, pcm:Float32Array.from(new Int16Array(a, 16), x => x / 32767)}; touch(k, b.size); return r;
+  const known = new Map(), rawKey = (voice, bit, take) => `say:${voice}|${bit}${take > 1 ? "|#" + take : ""}`, REACH = [.72, 1.4], GAP = .2;
+  async function rawGet(voice, bit, take){
+    const k = rawKey(voice, bit, take); const b = await Assets.get(k); if (!b || b.size < 20) return null;
+    const a = await b.arrayBuffer(), [rate, stretch] = new Float64Array(a, 0, 2), r = {rate, stretch, pcm:Float32Array.from(new Int16Array(a, 16), x => x / 32767)}; known.set(k, stretch); touch(k, b.size); return r;
   }
-  async function rawPut(voice, bit, r){ const k = rawKey(voice, bit), d = Int16Array.from(r.pcm, x => Math.max(-1, Math.min(1, x)) * 32767), b = new Blob([new Float64Array([r.rate, r.stretch]), d]); await Assets.put(k, b); touch(k, b.size); }
+  async function rawPut(voice, bit, r, take){ const k = rawKey(voice, bit, take), d = Int16Array.from(r.pcm, x => Math.max(-1, Math.min(1, x)) * 32767), b = new Blob([new Float64Array([r.rate, r.stretch]), d]); await Assets.put(k, b); known.set(k, r.stretch); touch(k, b.size); api.saved1(); }
   const near = (r, need) => r && need / r.stretch > REACH[0] && need / r.stretch < REACH[1];
   // लंबाई बदलना, सुर वही: छोटे टुकड़े एक दूसरे पर चढ़ाकर
   function pull(x, k, rate){
@@ -189,16 +189,25 @@ const AudioEngine = (() => {
     index ||= (async () => { try { return JSON.parse(await (await Assets.get("clips-index")).text()); } catch { return {}; } })(); const m = await index; m[k] = [Date.now(), size || (m[k] || [])[1] || 1e5];
     clearTimeout(saver); saver = setTimeout(async () => {
       let sum = 0; const l = Object.entries(m); for (const [, v] of l) sum += v[1];
-      if (sum > CAP) for (const [q, v] of l.sort((a, b) => a[1][0] - b[1][0])){ if (sum < CAP * .8) break; sum -= v[1]; delete m[q]; await Assets.del(q); }
+      if (sum > CAP) for (const [q, v] of l.sort((a, b) => a[1][0] - b[1][0])){ if (sum < CAP * .8) break; sum -= v[1]; delete m[q]; known.delete(q); await Assets.del(q); }
       Assets.put("clips-index", new Blob([JSON.stringify(m)]));
     }, 1500);
   }
   async function unstash(s){
-    const need = s.pitch / s.speed, list = await Promise.all(bitsOf(s.text).map(b => rawGet(s.voice, b))); if (list.length && list.every(r => near(r, need))) return join(s, list);
+    const need = s.pitch / s.speed, list = await Promise.all(bitsOf(s.text).map(b => rawGet(s.voice, b, s.take))); if (list.length && list.every(r => near(r, need))) return join(s, list);
     const b = await Assets.get(disk(s)); if (!b || b.size < 12) return null; // पुराने वर्ज़न की सेव की हुई पूरी लाइन
     const a = await b.arrayBuffer(), rate = new Float64Array(a, 0, 1)[0], d = new Int16Array(a, 8), pcm = Float32Array.from(d, x => x / 32767), buffer = new AudioBuffer({length:pcm.length, sampleRate:rate, numberOfChannels:1});
     buffer.copyToChannel(pcm, 0); const c = {buffer, dur:buffer.duration, ...envelope(pcm, rate)}; clips.set(keyOf(s), c); touch(disk(s)); return c;
   }
+  /* ऑडियो टैब के लिए: ये लाइन सेव है या नहीं (पूरी फ़ाइल पढ़े बिना), अभी बन रही है या नहीं, और हटाना */
+  async function saved(s){
+    if (s.rec) return true; const need = s.pitch / s.speed, l = bitsOf(s.text); if (!l.length) return false; let all = true;
+    for (const bit of l){ const k = rawKey(s.voice, bit, s.take); if (!known.has(k)){ const b = await Assets.get(k); known.set(k, b && b.size > 20 ? new Float64Array(await b.slice(0, 16).arrayBuffer())[1] : 0); } if (!near({stretch:known.get(k) || 1e-9}, need)){ all = false; break; } }
+    if (all) return true; const k = disk(s); if (!known.has(k)) known.set(k, await Assets.get(k) ? 1 : 0); return !!known.get(k);
+  }
+  const busyWith = s => !s.rec && bitsOf(s.text).some(b => making.has(rawKey(s.voice, b, s.take)));
+  async function drop(s, others = []){ // जो वाक्य दूसरी लाइन में भी है वो बचा रहता है; पूरी लाइन ही एक जैसी हो तो दोनों हटती हैं
+    if (s.rec) return; const l = bitsOf(s.text), mine = l.filter(b => !others.some(o => !o.rec && o.voice === s.voice && (o.take || 1) === (s.take || 1) && bitsOf(o.text).includes(b))); for (const k of [...(mine.length ? mine : l).map(b => rawKey(s.voice, b, s.take)), disk(s)]){ await Assets.del(k); known.set(k, 0); } clips.delete(keyOf(s)); }
   // पहले कभी बनी हुई आवाज़ें वापस लाता है, ताकि सिर्फ़ बदली हुई लाइनें बनें
   const restore = async specs => { for (const s of specs) if (!s.rec && !clip(s)) await unstash(s); };
   async function make(s, note, i = 0){
@@ -210,10 +219,10 @@ const AudioEngine = (() => {
     }
     const id = s.voice, need = s.pitch / s.speed, list = []; let up = false;
     for (const bit of bitsOf(s.text)){
-      const k = rawKey(id, bit); let r = await rawGet(id, bit);
+      const k = rawKey(id, bit, s.take); let r = await rawGet(id, bit, s.take);
       if (!near(r, need)){ // यही वाक्य कहीं और बन रहा हो तो उसी का इंतज़ार
         if (making.has(k)) r = await making.get(k).catch(() => null);
-        if (!near(r, need)){ const p = (async () => { if (!up){ await fetchFiles([s], note); await init(i); await model(i, id, note); up = true; } const stretch = Math.max(.5, Math.min(2, need)), {pcm, rate} = await call(i, "sayK", {id, text:bit, lang:tongue(s.text), stretch}), x = {pcm, rate, stretch}; if (pcm.length) await rawPut(id, bit, x); return x; })(); making.set(k, p); try { r = await p; } finally { making.delete(k); } }
+        if (!near(r, need)){ const p = (async () => { if (!up){ await fetchFiles([s], note); await init(i); await model(i, id, note); up = true; } const stretch = Math.max(.5, Math.min(2, need)), {pcm, rate} = await call(i, "sayK", {id, text:bit, lang:tongue(s.text), stretch, take:s.take || 1}), x = {pcm, rate, stretch}; if (pcm.length) await rawPut(id, bit, x, s.take); return x; })(); making.set(k, p); api.saved1(); try { r = await p; } finally { making.delete(k); } }
       }
       if (r && r.pcm.length) list.push(r);
     }
@@ -431,6 +440,6 @@ const AudioEngine = (() => {
   // मॉडल इस ब्राउज़र में आ चुका है या नहीं; बिना पूछे डाउनलोड शुरू नहीं करते
   const have = async voice => { for (const f of [WASM, PHON, ...voiceFiles(voice)]) if (!await Assets.get(f.key)) return false; return true; };
   const waveOf = c => { const x = c.buffer.getChannelData(0), n = x.length, r = c.buffer.sampleRate, v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => [...t].forEach((q, i) => v.setUint8(o + i, q.charCodeAt(0))); str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, r, true); v.setUint32(28, r * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true); return new Blob([v], {type:"audio/wav"}); };
-  const api = {have, waveOf, bitsOf, VOICES, MASKS, SOUNDS, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  const api = {saved, busyWith, drop, keyOf, saved1(){}, have, waveOf, bitsOf, VOICES, MASKS, SOUNDS, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
   return api;
 })();

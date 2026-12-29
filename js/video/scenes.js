@@ -311,6 +311,11 @@ const ScenesEngine = (() => {
     const b = opt.blur ? Math.max(0, Math.min(1, (z - 1.32) / .1)) : 0, k = d ? .4 : 1;
     const back = cc => { shift(cc, cam, 1 + (z - 1) * k, W / 2 + (fx - W / 2) * k, H / 2 + (fy - H / 2) * k); }, mid = cc => shift(cc, cam, z, mx, fy);
     const sky = cc => { const vh = Math.min(H + PAD * 2, x.h + PAD + 64); cc.drawImage(x.far, 0, 0, x.far.width, x.far.height * vh / (H + PAD * 2), -PAD, -PAD, W + PAD * 2, vh); };
+    if (opt.spin){ // कैमरा घूम रहा है: दुनिया एक सीधी, एक उलटी, ऐसे जुड़ी हुई सरकती है, इसलिए जोड़ नहीं दिखता
+      const a = opt.spin, off = CameraEngine.sweep(a, W), one = (cv, l) => cc => { cc.drawImage(cv, PAD * cv.width / (W + PAD * 2), 0, W * cv.width / (W + PAD * 2), cv.height, 0, -PAD, W, H + PAD * 2); if (l) liveOf(x, cc, l, t, opt); };
+      if (b < 1){ if (x.far){ c.save(); back(c); around(c, W, H, -S(a / 2) * W * .1, one(x.far, "F")); /* आसमान और दूर के पहाड़ कम सरकें, ताकि दो सूरज न दिखें */ c.restore(); } c.save(); mid(c); around(c, W, H, off - (d ? S(a) * W * .035 : 0), one(x.mid, "M")); c.restore(); }
+      if (b > 0){ c.save(); c.globalAlpha = b; mid(c); around(c, W, H, off, one(soft(x, q))); c.restore(); } return x;
+    }
     /* कैमरा एक जगह टिका हो तो बड़ा किया हुआ चित्र एक बार बनाकर रख लेते हैं: हर फ़्रेम में खींचकर बड़ा करना सबसे महँगा काम है */
     const at = [z, fx, fy, cam.cx, cam.cy, cam.tilt || 0].join(), rest = z > 1 && x.at === at; x.at = at;
     const still = (name, how, what) => { if (!rest){ x[name] = null; c.save(); how(c); what(c); c.restore(); return; } let cv = x[name]; if (!cv){ cv = x[name] = newCanvas(W * q, H * q); const cc = ctxOf(cv); cc.setTransform(q, 0, 0, q, 0, 0); how(cc); what(cc); } c.drawImage(cv, 0, 0, W, H); };
@@ -321,7 +326,8 @@ const ScenesEngine = (() => {
     if (b > 0){ c.save(); c.globalAlpha = b; still("restS", mid, cc => cc.drawImage(soft(x, q), -PAD, -PAD, W + PAD * 2, H + PAD * 2)); c.restore(); }
     return x;
   }
-  function front(c, x, W, H, cam, opt){ if (!x.near || !opt.front) return; c.save(); shift(c, cam, cam.z, W / 2 + (cam.fx - W / 2) * 1.25, cam.fy); c.drawImage(x.front, -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
+  function around(c, W, H, off, f){ const o = ((off % (W * 2)) + W * 2) % (W * 2); for (let n = -1; n < 4; n++){ const x0 = n * W - o; if (x0 > W + PAD || x0 + W < -PAD) continue; c.save(); c.translate(x0, 0); if (n & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(-.6, -PAD, W + 1.2, H + PAD * 2); c.clip(); f(c); c.restore(); } }
+  function front(c, x, W, H, cam, opt){ if (!x.near || !opt.front) return; c.save(); if (opt.spin) c.globalAlpha = Math.max(0, 1 - Math.abs(S(opt.spin / 2)) * 2.4); shift(c, cam, cam.z, W / 2 + (cam.fx - W / 2) * 1.25, cam.fy); c.drawImage(x.front, -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
 
   /* भीड़: पीछे खड़े लोग। छह रूप एक बार बनते हैं, फिर चिपकते हैं। */
   const people = new Map();
@@ -332,5 +338,5 @@ const ScenesEngine = (() => {
   const WIDE = {chair:30, table:84, sofa:118, charpai:116, bed:122, tv:68, fridge:40, lamp:24, plant:26, bench:90, car:138, cycle:92, matka:34, box:46, gifts:52, board:60, well:74, tent:120, shelf:52, cart:98, rickshaw:94, cooler:40, swing:90, snowman:34, fan:28}, TALL = {tree:230, fridge:176, lamp:166, well:200, tent:168, shelf:186, swing:196, cart:200, rickshaw:140, board:158};
   function prop(c, k, x, y, s, t, tone, dim, sun){ if (!PROPS[k]) return; c.save(); c.translate(x, y); c.scale(s, s); if (sun && WIDE[k]){ const w = WIDE[k], hh = TALL[k] || 90, dx = -hh * sun[0], dy = hh * sun[1]; c.fillStyle = `rgba(20,25,45,${sun[2]})`; c.beginPath(); c.moveTo(-w, -2); c.lineTo(w, -2); c.lineTo(w * .92 + dx, dy); c.lineTo(-w * .92 + dx, dy); c.fill(); } PROPS[k][1](pen(c, tone, "#3a404c"), t, dim); c.restore(); }
   const same = a => a;
-  return {draw, front, crowd, prop, halo, blob, PROP_LIST, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
+  return {draw, front, crowd, prop, halo, blob, PROP_LIST, around, IN, PAD, shift, HOUSE, PETS:["dog", "cat", "cow", "goat", "hen", "monkey", "peacock", "horse", "elephant", "rabbit"], newCanvas, ctxOf, same};
 })();
