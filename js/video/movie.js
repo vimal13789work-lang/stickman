@@ -192,7 +192,7 @@ const MovieEngine = (() => {
         const next = parts[i + 1] && parts[i + 1].items.find(b => b.type === "scene"), begins = parts[i + 1] && parts[i + 1].items[0] === next;
         Object.assign(T, {cont:i > 0, after:begins ? next : null, more:i < n - 1, bar:[bar, bar + share], song});
         const P = await AudioEngine.prepare(T, set);
-        await Promise.all([CharacterEngine.photosReady(T.cast), Assets.ready(set.logo), ...p.items.map(b => Assets.ready(b.bg))]);
+        await Promise.all([CharacterEngine.photosReady(T.cast), Assets.ready(set.logo), SceneEngine.ready(p.items, set), ...p.items.map(b => Assets.ready(b.bg))]);
         p.state = "draw"; p.note = ""; show();
         const r = await encode({T, P, set, conf, loud, signal, key:p.key, onFrame:(f, cv, segs) => { p.frac = .5 + f * .5; p.segs = segs; o.on({parts, n, frame:cv}); }}); if (!r) return null;
         const cues = T.beats.filter(b => b.say).map(b => [b.t0 + Story.LEAD, b.t0 + Story.LEAD + b.talk, b.who, b.say]);

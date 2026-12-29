@@ -4,3 +4,6 @@
 
 /voices/*
   Access-Control-Allow-Origin: *
+
+/scenery/*
+  Access-Control-Allow-Origin: *

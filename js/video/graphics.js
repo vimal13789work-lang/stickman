@@ -306,7 +306,7 @@ const GraphicsEngine = (() => {
     const world = (place, cam, only) => {
       const since = t - b.s0, own = place.bg && photo(c, place, W, H, Q, since, cam), env = {...opt, door, scroll:only ? 0 : scroll, spin, gentle}; let back = !own && (color3 || !OLD.has(place.scene)) ? ScenesEngine.draw(c, place, W, H, g, t, cam, env) : null;
       if (back && place.till && !only){ const u = ease(((t - b.s0) / Math.max(1, b.s1 - b.s0) - .15) / .7); if (u > 0){ if (!spare || spare.width !== Math.round(W * Q) || spare.height !== Math.round(H * Q)) spare = ScenesEngine.newCanvas(W * Q, H * Q); const sc = ScenesEngine.ctxOf(spare); sc.setTransform(Q, 0, 0, Q, 0, 0); const b2 = ScenesEngine.draw(sc, {...place, light:place.till, till:""}, W, H, g, t, cam, env); c.save(); c.globalAlpha = u; c.drawImage(spare, 0, 0, W, H); c.restore(); if (u > .5) back = b2; } }
-      if (set.wash && !place.memory && b.who){ const m = it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[b.action], col = WASH[m]; if (col){ c.save(); c.fillStyle = `rgba(${col},${.13 * io})`; c.fillRect(0, 0, W, H); c.restore(); } }
+      if (set.wash && !place.memory && b.who){ const m = it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[b.action], col = WASH[m]; if (col){ c.save(); c.fillStyle = `rgba(${col},${(SceneEngine.wants(place, set.art) ? .04 : .13) * io})`; c.fillRect(0, 0, W, H); c.restore(); } }
       c.save(); ScenesEngine.shift(c, cam, cam.z, cam.fx, cam.fy);
       if (!own && !back){ backdrop(c, place, W, H, g, t); light(c, place.light, W, H, place.scene, t); }
       const tone = back ? back.tone : ScenesEngine.same, dim = back ? back.dim : ["night", "dark"].includes(place.light);

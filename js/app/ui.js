@@ -73,9 +73,11 @@ function faceURL(look){
 const avatar = name => name ? el("img", {className:"av", src:faceURL(faceOf(name)), alt:""}) : el("span", {className:"av nar"}, icon("lines"));
 // कहानी का एक छोटा सा टुकड़ा असली इंजन से बनाकर दिखाता है
 function shot(cv, text, over = {}, at = null){
-  const base = Auto.settings({...DEF, shape:"wide", autocam:"none", names:false, captions:"none", ...over}, []), [W, H] = SHAPES[base.shape], q = cv.width / W; base.quality = q; cv.height = Math.round(H * q);
+  const base = Auto.settings({...DEF, art:set.art, shape:"wide", autocam:"none", names:false, captions:"none", ...over}, []), [W, H] = SHAPES[base.shape], q = cv.width / W; base.quality = q; cv.height = Math.round(H * q);
   const tl = Story.timeline(typeof text === "string" ? Story.parse(text) : text, {W, H, cast:CharacterEngine.resolve, clipOf:null}), b = tl.beats[tl.beats.length - 1], c = cv.getContext("2d");
-  return t => GraphicsEngine.render(c, tl, b.t0 + (at !== null ? at : .15 + t % Math.max(.6, b.dur - .4)), base);
+  let last = null; const paint = t => { last = t; GraphicsEngine.render(c, tl, b.t0 + (at !== null ? at : .15 + t % Math.max(.6, b.dur - .4)), base); };
+  SceneEngine.ready(tl.beats.map(x => x.place), base, true).then(n => { if (n && last !== null) paint(last); }); // असली जैसा चित्र आते ही दोबारा
+  return paint;
 }
 const tile = (label, pic, on, click) => { const b = el("button", {className:"tile", onclick:click}, pic, el("span", {textContent:label})); b.setAttribute("aria-pressed", !!on); return b; };
 
@@ -141,7 +143,7 @@ function bits(it){ // बंद लाइन पर दिखने वाली
   for (const a of it.then || []) out.push("फिर " + Story.label(Story.ACTIONS, a)); for (const o of it.also || []) out.push(`${o.who} ${Story.label(Story.ACTIONS, o.action)}`);
   for (const k of ["mood", "tone", "cam", "mark", "fx", "sfx", "mount"]) if (it[k]) out.push(labelOf(S, it, k)); if (it.slow) out.push("धीमी चाल");
   if (it.big && it.big !== "none") out.push("पूरी स्क्रीन: " + it.big); if (it.become) out.push("बन जाए: " + it.become); if (it.sign) out.push("बोर्ड: " + it.sign);
-  for (const k of ["weather", "light", "look", "decor", "trans", "season", "city", "sky", "hue", "art", "till", "pet"]) if (it[k]) out.push(labelOf(P, it, k)); if (it.music) out.push("म्यूज़िक: " + labelOf(P, it, "music")); if (it.card) out.push(`कार्ड: ${it.card}`); if (it.crowd) out.push(`भीड़ ${it.crowd}`); if (it.memory) out.push("फ़्लैशबैक"); if (it.split) out.push("दूसरी तरफ़ " + Story.label(Story.SCENES, it.split)); if (it.props) out.push(Array.isArray(it.props) ? `सामान ${it.props.length}` : "सामान नहीं"); if (it.wear || it.age) out.push("अलग रूप");
+  for (const k of ["weather", "light", "look", "decor", "trans", "season", "city", "sky", "hue", "art", "view", "till", "pet"]) if (it[k]) out.push(labelOf(P, it, k)); if (it.music) out.push("म्यूज़िक: " + labelOf(P, it, "music")); if (it.card) out.push(`कार्ड: ${it.card}`); if (it.crowd) out.push(`भीड़ ${it.crowd}`); if (it.memory) out.push("फ़्लैशबैक"); if (it.split) out.push("दूसरी तरफ़ " + Story.label(Story.SCENES, it.split)); if (it.props) out.push(Array.isArray(it.props) ? `सामान ${it.props.length}` : "सामान नहीं"); if (it.wear || it.age) out.push("अलग रूप");
   if (it.pause) out.push(`${it.pause} सेकंड रुको`); if (it.rate) out.push(`रफ़्तार ${it.rate}`); if (it.vol !== undefined) out.push(`वॉल्यूम ${it.vol}`); if (it.rec) out.push("अपनी आवाज़"); if (it.mute) out.push("बंद है"); if (it.bg) out.push("अपनी फ़ोटो");
   return out;
 }
@@ -309,7 +311,7 @@ function lookTab(){
     h3("डायलॉग कहाँ दिखे"), opt("captions", [["bottom", "नीचे"], ["top", "ऊपर"], ["bubble", "बुलबुले में"], ["none", "मत दिखाओ"]], v => pic(S, {captions:v, capsize:"1.3"})), el("div", {className:"line"}, "साइज़", seg("capsize", [["auto", "ऑटोमेटिक"], ["0.8", "छोटा"], ["1", "सामान्य"], ["1.3", "बड़ा"]])), el("div", {className:"line"}, "लिखाई", seg("font", [["hand", "हाथ की"], ["plain", "सादी"], ["heavy", "मोटी"]])), onoff("karaoke", "बोलते समय शब्द रंगते जाएँ"), onoff("capbox", "लिखाई के पीछे डिब्बा"), onoff("names", "किरदारों के नाम"),
     el("div", {className:"line"}, "खास शब्द पूरी स्क्रीन पर", seg("bigwords", [["auto", "ऑटोमेटिक"], ["none", "नहीं"]])),
     h3("बैकग्राउंड"), opt("bgstyle", [["color", "रंगीन"], ["line", "पेंसिल जैसा"]], v => pic("सीन: गाँव\n" + S, {bgstyle:v})), set.bgstyle === "line" ? "" : el("div", {}, onoff("depth", "गहराई: दूर की चीज़ें धीरे सरकें"), onoff("blur", "पास जाने पर बैकग्राउंड धुंधला"), onoff("life", "पीछे चलते लोग, गाड़ियाँ और पक्षी"), onoff("front", "सामने घास और पौधे")),
-    h3("चित्र का ढंग"), opt("art", [["", "साफ़ कार्टून"], ["water", "पानी वाले रंग"], ["paper", "कागज़ की कटिंग"], ["comic", "कॉमिक"]], v => pic("सीन: गाँव\n" + S, {art:v})), onoff("wash", "भाव के साथ पीछे का रंग हल्का बदले"),
+    h3("चित्र का ढंग"), opt("art", [["real", "असली जैसा"], ["", "साफ़ कार्टून"], ["water", "पानी वाले रंग"], ["paper", "कागज़ की कटिंग"], ["comic", "कॉमिक"]], v => pic("सीन: गाँव\n" + S, {art:v})), onoff("wash", "भाव के साथ पीछे का रंग हल्का बदले"),
     h3("कागज़"), opt("theme", [["white", "सफ़ेद बोर्ड"], ["black", "ब्लैकबोर्ड"], ["copy", "कॉपी का पन्ना"], ["old", "पुरानी फ़िल्म"], ["bw", "ब्लैक एंड व्हाइट"]], v => pic("सीन: पार्क\n" + S, {theme:v})),
     h3("शुरुआत और अंत"), text("title", "शुरू में बड़ा टाइटल", "खाली छोड़ो तो नहीं दिखेगा"), text("subtitle", "टाइटल के नीचे", "जैसे: एक मज़ेदार कहानी"), text("outro", "आख़िर में लिखा आए", "जैसे: लाइक और सब्सक्राइब करो"),
     el("p", {className:"hint", textContent:"अपना इंट्रो या आउट्रो वीडियो हर वीडियो में अपने आप जुड़ेगा (एक मिनट तक)।"}), el("div", {className:"chips"}, ...[["introvid", "इंट्रो वीडियो"], ["outrovid", "आउट्रो वीडियो"]].flatMap(([k, t]) => [el("button", {textContent:set[k] ? `${t} बदलो` : `${t} चुनो`, onclick:() => setFile(k, "video")}), set[k] ? el("button", {textContent:`${t} हटाओ`, onclick:() => { apply(k, ""); redraw(); }}) : null].filter(Boolean))),

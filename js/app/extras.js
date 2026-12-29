@@ -3,7 +3,7 @@
    बोलकर लिखना, लाइन सरकाना, चित्र में किरदार दबाना, गाइड और पेज के रंग। */
 
 /* ---------- मेरी जगहें, पसंदीदा, टेम्पलेट ---------- */
-const PLACE_KEYS = ["scene", "bg", "bg0", "vid", "zoom", "light", "weather", "look", "decor", "season", "hue", "art", "sky", "city", "till", "pet", "sign", "props", "crowd"];
+const PLACE_KEYS = ["scene", "bg", "bg0", "vid", "zoom", "light", "weather", "look", "decor", "season", "hue", "art", "view", "sky", "city", "till", "pet", "sign", "props", "crowd"];
 const mine = {places:() => load("stickman-places", []), kits:() => load("stickman-kits", []), favs:() => load("stickman-favs", [])}, stamp1 = k => keep(k, JSON.stringify(mine[k.slice(9)]()));
 const isFav = id => mine.favs().includes(id), flipFav = id => { const l = mine.favs(); keep("stickman-favs", JSON.stringify(l.includes(id) ? l.filter(x => x !== id) : [id, ...l])); };
 const star = (id, after) => { const b = el("button", {className:"star", title:"पसंदीदा", onclick:e => { e.stopPropagation(); flipFav(id); b.setAttribute("aria-pressed", isFav(id)); after && after(); }, textContent:"★"}); b.setAttribute("aria-label", "पसंदीदा"); b.setAttribute("aria-pressed", isFav(id)); return b; };
@@ -98,8 +98,8 @@ const SKINS = [["yellow", "पीला", "#ffd23f"], ["mint", "पुदीन�
 const skinBox = () => el("div", {}, h3("पेज का रंग"), el("div", {className:"chips skins"}, ...SKINS.map(([v, t, c]) => { const b = el("button", {onclick:() => { apply("skin", v); redraw(); }}, el("i", {className:"dot", style:`background:${c}`}), t); b.setAttribute("aria-pressed", set.skin === v); return b; })), onoff("dark", "गहरा रंग (रात के लिए)"));
 
 /* ---------- सीन और लाइन के नए विकल्प ---------- */
-const moreScene = [["season", "ऋतु", "जैसी है"], ["city", "शहर", "कोई भी"], ["sky", "आसमान में", "कुछ नहीं"], ["hue", "रंग का मूड", "सामान्य"], ["art", "चित्र का ढंग", "दिखावट वाला"], ["till", "समय बीते", "नहीं"], ["pet", "पालतू", "अपने आप"]];
-const placePicks = () => Object.fromEntries(moreScene.map(([k, t]) => [k, (it, i) => picker(t, Story.PLACE[k][1], it[k], v => { if (k === "pet"){ const c = small(150, 130); return Live(c, s => CharacterEngine.portrait(c, {...CharacterEngine.BASE, beast:v}, {t:s})); } return scenePic({scene:["city", "sky", "season"].includes(k) && ScenesEngine.IN.has(it.scene) ? k === "season" ? "park" : "road" : it.scene, look:it.look, [k]:v, ...(k === "till" ? {light:v, till:""} : {}), ...(["meteor", "aurora"].includes(v) ? {light:"night"} : {})}); }, v => { put(it, k, v); build(); }, i, "कुछ नहीं")]));
+const moreScene = [["season", "ऋतु", "जैसी है"], ["city", "शहर", "कोई भी"], ["sky", "आसमान में", "कुछ नहीं"], ["hue", "रंग का मूड", "सामान्य"], ["art", "चित्र का ढंग", "दिखावट वाला"], ["view", "नज़ारा", "अपने आप"], ["till", "समय बीते", "नहीं"], ["pet", "पालतू", "अपने आप"]];
+const placePicks = () => Object.fromEntries(moreScene.map(([k, t]) => [k, (it, i) => picker(t, Story.PLACE[k][1], it[k], v => { if (k === "pet"){ const c = small(150, 130); return Live(c, s => CharacterEngine.portrait(c, {...CharacterEngine.BASE, beast:v}, {t:s})); } return scenePic({scene:["city", "sky", "season"].includes(k) && ScenesEngine.IN.has(it.scene) ? k === "season" ? "park" : "road" : it.scene, look:it.look, [k]:v, ...(k === "till" ? {light:v, till:""} : {}), ...(["meteor", "aurora"].includes(v) ? {light:"night"} : {})}); }, v => { put(it, k, v); build(); }, i, k === "view" ? "अपने आप बदले" : "कुछ नहीं")]));
 function becomePick(it, i){ const names = [...new Set([...CharacterEngine.gallery().flatMap(g => g[1].map(l => l.name)), ...CharacterEngine.list().map(c => c.name)])].filter(n => n !== it.who); picker("क्या बन जाए", [["खुद", "वापस खुद"], ...names.map(n => [n, n])], it.become, v => v === "खुद" ? el("span", {className:"none"}) : el("img", {src:faceURL(CharacterEngine.get(v) || CharacterEngine.guess(v)), alt:"", loading:"lazy"}), v => { put(it, "become", v); build(); }, i, "नहीं बदलता"); }
 
 /* ---------- पूरी स्क्रीन वाला शब्द ---------- */

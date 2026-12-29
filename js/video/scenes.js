@@ -81,13 +81,13 @@ const ScenesEngine = (() => {
   const HUE = {warm:a => blend(a, [255, 186, 110], .2), cold:a => blend(a, [92, 142, 214], .22), retro:a => blend(a, [198, 160, 108], .36), dream:a => blend(a, [238, 182, 240], .26), dark:a => blend(a, [24, 44, 58], .4), candy:a => { const m = (a[0] + a[1] + a[2]) / 3; return blend(a.map(x => m + (x - m) * 1.5), [255, 190, 220], .1); }};
   const LEAF = {autumn:["#d98a3a", "#c9622e", "#e0b23e"], spring:["#f0a8c4", "#8fd07c", "#f5bcd2"], summer:["#9cb85c", "#a8bd62", "#8fae52"]};
   let grain = null; const noise = () => { if (grain) return grain; grain = newCanvas(160, 160); const c = ctxOf(grain), d = c.createImageData(160, 160); for (let i = 0; i < 25600; i++){ const v = rnd(i * .37 + 5) > .5 ? 255 : 0; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = rnd(i * .73) * 26; } c.putImageData(d, 0, 0); return grain; };
-  function make(place, W, H, g, q, opt){
+  function make(place, W, H, g, q, opt, shot = null){ // shot = सीन इंजन का असली जैसा चित्र, हो तो
     const art = place.art || opt.art || "", season = place.season || "", env0 = {door:0};
     const scene = place.scene, L = place.light || (scene === "night" ? "night" : ""), room = IN.has(scene), look = place.look || "", dim = L === "night" || L === "dark", lit = dim || L === "evening", h = g - H * .035, snow = place.weather === "snow" && !room, wet = ["rain", "storm"].includes(place.weather) && !room, dull = !dim && (!room || IN.has(scene)) && ["rain", "storm", "fog"].includes(place.weather);
     const T = (room ? ROOM : TINT)[L] || (dull ? [.86, .89, .94] : null);
     const tone = a => { if (look === "old") a = blend(a, [150, 138, 120], .42); if (look === "rural") a = blend(a, [205, 160, 105], .26); if (HUE[place.hue]) a = HUE[place.hue](a); if (place.city === "jaipur") a = blend(a, [236, 150, 128], .16); if (look === "rich"){ const m = (a[0] + a[1] + a[2]) / 3; a = a.map(x => m + (x - m) * 1.28); a = blend(a, [250, 214, 130], .06); } return T ? a.map((x, i) => x * T[i]) : a; };
     const cw = (W + PAD * 2) * q, ch = (H + PAD * 2) * q, layer = () => { const cv = newCanvas(cw, ch), c = ctxOf(cv); c.setTransform(q, 0, 0, q, PAD * q, PAD * q); return pen(c, tone, undefined, art, true); };
-    const M = layer(), N = layer(), F = room || ["cave", "undersea"].includes(scene) ? null : layer(), live = [], out = {W, H, live, room, dim, L, lit, tone, h, near:false};
+    const M = layer(), N = layer(), F = room && !shot || ["cave", "undersea"].includes(scene) ? null : layer(), live = [], out = {W, H, live, room, dim, L, lit, tone, h, near:false};
     const u = Math.min(1, W / 1280), sky = (SKY[L] || SKY[""]).map(s => HUE[place.hue] ? rgb(HUE[place.hue](hex(s))) : s).map(s => dull && s[0] === "#" ? rgb(blend(hex(s), place.weather === "storm" ? [104, 114, 136] : [172, 184, 200], .72)) : s);
     const add = (l, f) => live.push([l, f]), X = f => W * f;
     const glow = (p, x, y, r, o = .6) => { if (lit) halo(p.c, x, y, r, dim ? o : o * .5); };
@@ -245,14 +245,14 @@ const ScenesEngine = (() => {
     function at(p, x, y, s, f){ p.c.save(); p.c.translate(x, y); p.c.scale(s, s); f(); p.c.restore(); }
     // हिलने वाला सामान (पौधा, आग) live में, बाकी एक बार में
     function PROPAT(k, x, s, y = h + 6){ if (LIVELY.has(k)) add("M", (p, t) => at(p, x, y, s, () => PROPS[k][1](p, t, dim))); else if (k !== "fire") at(M, x, y, s, () => PROPS[k][1](M, 0, dim)); }
-    (D[scene] || D.plain)();
-    if (F && !room && scene !== "space"){ extras(); } if (["park", "village", "farm", "river", "lake", "jungle", "night", "temple", "hills", "waterfall", "playground"].includes(scene)) flies(); pets();
+    if (shot) SceneEngine.paint(shot, place, {F, M, W, H, g, add, L, lit, dim, newCanvas, ctxOf, halo, q}); else (D[scene] || D.plain)();
+    if (F && !room && scene !== "space"){ extras(); } if (["park", "village", "farm", "river", "lake", "jungle", "night", "temple", "hills", "waterfall", "playground"].includes(scene)) flies(); if (!shot || place.pet) pets();
     if (place.sign && !["thana", "bank", "dhaba", "station", "market", "metro", "cafe", "kirana", "chemist", "salon", "petrol", "zoo", "highway"].includes(scene)){ if (room) board(X(.5), 20, Math.min(360, W * .5), place.sign); else { M.l("#8a5a2f", 8, X(.17), h + 5, X(.17), h - 150); board(X(.17), h - 196, Math.min(230, W * .24), place.sign, "#8a5a2f", "#fff3c4"); } }
 
     /* रूप: अमीर, गाँव जैसा, पुराना */
-    if (look === "old"){ const c = M.c; c.strokeStyle = "rgba(60,50,45,.5)"; c.lineWidth = 2.5; for (let i = 0; i < 5; i++){ let x = rnd(i + 4) * W, y = h * (.2 + rnd(i + 7) * .5); c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 5; j++){ x += (rnd(i * 9 + j) - .5) * 40; y += 12 + rnd(i * 5 + j) * 18; c.lineTo(x, y); } if (room) c.stroke(); } if (room) for (const [x, d] of [[0, 1], [W, -1]]){ c.strokeStyle = "rgba(245,245,250,.8)"; c.lineWidth = 1.8; c.beginPath(); for (const a of [.1, .5, .95, 1.4]){ c.moveTo(x, 0); c.lineTo(x + d * C(a) * 130, S(a) * 130); } for (const r of [40, 74, 108]) for (const a of [.1, .5, .95]){ c.moveTo(x + d * C(a) * r, S(a) * r); c.quadraticCurveTo(x + d * C(a + .2) * r * .84, S(a + .2) * r * .84, x + d * C(a + .43) * r, S(a + .43) * r); } c.stroke(); } PROPAT("box", X(.94), .8); }
-    if (look === "rich"){ if (room){ const x = X(.5); M.l("#c79a3d", 4, x, -PAD, x, 34).q("#e6bf62", 6, x - 74, 52, x, 108, x + 74, 52).l("#e6bf62", 5, x, 34, x, 80); for (const k of [-74, -38, 0, 38, 74]){ const y = 52 + 28 * (1 - (k / 74) ** 2) - 14; M.o(x + k, y, 7, "#fff3b0", 2); } halo(M.c, x, 70, 170, .6); M.l("#e6bf62", 9, -PAD, 8, W + PAD, 8); } for (const f of [.025, .975]) PROPAT("plant", X(f), 1.1); }
-    if (look === "rural" && scene !== "home"){ PROPAT("matka", X(.95), .8); PROPAT("matka", X(.985), .62); if (!room) PROPAT("charpai", X(.16), .7); }
+    if (look === "old" && !shot){ const c = M.c; c.strokeStyle = "rgba(60,50,45,.5)"; c.lineWidth = 2.5; for (let i = 0; i < 5; i++){ let x = rnd(i + 4) * W, y = h * (.2 + rnd(i + 7) * .5); c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 5; j++){ x += (rnd(i * 9 + j) - .5) * 40; y += 12 + rnd(i * 5 + j) * 18; c.lineTo(x, y); } if (room) c.stroke(); } if (room) for (const [x, d] of [[0, 1], [W, -1]]){ c.strokeStyle = "rgba(245,245,250,.8)"; c.lineWidth = 1.8; c.beginPath(); for (const a of [.1, .5, .95, 1.4]){ c.moveTo(x, 0); c.lineTo(x + d * C(a) * 130, S(a) * 130); } for (const r of [40, 74, 108]) for (const a of [.1, .5, .95]){ c.moveTo(x + d * C(a) * r, S(a) * r); c.quadraticCurveTo(x + d * C(a + .2) * r * .84, S(a + .2) * r * .84, x + d * C(a + .43) * r, S(a + .43) * r); } c.stroke(); } PROPAT("box", X(.94), .8); }
+    if (look === "rich" && !shot){ if (room){ const x = X(.5); M.l("#c79a3d", 4, x, -PAD, x, 34).q("#e6bf62", 6, x - 74, 52, x, 108, x + 74, 52).l("#e6bf62", 5, x, 34, x, 80); for (const k of [-74, -38, 0, 38, 74]){ const y = 52 + 28 * (1 - (k / 74) ** 2) - 14; M.o(x + k, y, 7, "#fff3b0", 2); } halo(M.c, x, 70, 170, .6); M.l("#e6bf62", 9, -PAD, 8, W + PAD, 8); } for (const f of [.025, .975]) PROPAT("plant", X(f), 1.1); }
+    if (look === "rural" && scene !== "home" && !shot){ PROPAT("matka", X(.95), .8); PROPAT("matka", X(.985), .62); if (!room) PROPAT("charpai", X(.16), .7); }
 
     /* त्योहार की सजावट */
     const string = (l, y, sag, n, f) => add(l, (p, t) => { for (let k = 0; k < 3; k++){ const x0 = W * k / 3, x1 = W * (k + 1) / 3; p.q("", 2.5, x0, y, (x0 + x1) / 2, y + sag * 2, x1, y); for (let i = 0; i <= n; i++){ const u2 = i / n; f(p, x0 + (x1 - x0) * u2, y + 4 * sag * u2 * (1 - u2), k * n + i, t); } } });
@@ -264,12 +264,12 @@ const ScenesEngine = (() => {
     if (place.decor === "xmas"){ const x = X(.9); M.r(x - 11, h - 34, 22, 38, "#8a5a2f"); for (const [y, w] of [[34, 84], [92, 66], [146, 48]]) M.p("#3f8f5a", [x - w, h - y, x + w, h - y, x, h - y - 92]); M.path("#ffd23f", c => { for (let i = 0; i < 10; i++){ const a = i * Math.PI / 5, r = i % 2 ? 8 : 19; c.lineTo(x + S(a) * r, h - 240 - C(a) * r); } c.closePath(); }, 2); add("M", (p, t) => { for (let i = 0; i < 12; i++){ const y = h - 46 - i * 15, w = 60 - i * 4.4; p.c.fillStyle = S(t * 4 + i * 2) > 0 ? FESTIVE[i % 5] : "#ffffff"; p.c.beginPath(); p.c.arc(x + S(i * 2.3) * w * .8, y, 6, 0, 7); p.c.fill(); } }); PROPAT("gifts", X(.8), .7); string("M", 6, 36, 9, (p, x2, y, i, t) => { p.c.fillStyle = S(t * 4 + i * 1.7) > 0 ? "#ff5c4d" : "#ffe27a"; p.c.beginPath(); p.c.arc(x2, y + 6, 6, 0, 7); p.c.fill(); }); }
 
     // खाली रह गई पास वाली परत को हर फ़्रेम नहीं चिपकाना
-    out.near = ["park", "home", "village", "jungle", "river", "hills"].includes(scene) && !(scene === "home" && look === "rural");
+    out.near = !shot && ["park", "home", "village", "jungle", "river", "hills"].includes(scene) && !(scene === "home" && look === "rural");
     /* पानी और गीली ज़मीन में परछाईं: एक ही बार उल्टा चित्र छापते हैं, इसलिए वीडियो धीमा नहीं होता */
     const flip = (y0, y1, o) => { const a = newCanvas(cw, ch), ac = ctxOf(a); if (F) ac.drawImage(F.c.canvas, 0, 0); ac.drawImage(M.c.canvas, 0, 0); const c = M.c; c.save(); c.beginPath(); c.rect(-PAD, y0, W + PAD * 2, y1 - y0); c.clip(); c.globalAlpha = o; c.translate(0, y0 * 2); c.scale(1, -1); c.drawImage(a, -PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); a.width = 0; };
     if (mirrorY) flip(mirrorY[0], mirrorY[1], .26); if (wet) flip(h, H, .15);
     /* कागज़ जैसी बनावट और चित्र का ढंग, एक बार में छप जाता है */
-    for (const p of [F, M]) if (p){ const c = p.c; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = art === "water" || art === "paper" ? 1 : .32; c.fillStyle = c.createPattern(noise(), "repeat"); c.fillRect(0, 0, cw, ch); c.globalAlpha = 1;
+    if (!shot) for (const p of [F, M]) if (p){ const c = p.c; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = art === "water" || art === "paper" ? 1 : .32; c.fillStyle = c.createPattern(noise(), "repeat"); c.fillRect(0, 0, cw, ch); c.globalAlpha = 1;
       if (art === "water") for (let i = 0; i < 46; i++){ const x = rnd(i + 2) * cw, y = rnd(i + 72) * ch, z = (60 + rnd(i) * 170) * q, g2 = c.createRadialGradient(x, y, z * .3, x, y, z), k = i % 2 ? "255,255,255" : "70,90,130"; g2.addColorStop(0, `rgba(${k},.03)`); g2.addColorStop(.85, `rgba(${k},.065)`); g2.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g2; c.fillRect(x - z, y - z, z * 2, z * 2); }
       if (art === "comic"){ c.fillStyle = "rgba(30,30,60,.1)"; const d = 9 * q; for (let y = 0, k = 0; y < ch; y += d, k++) for (let x = (k % 2) * d / 2; x < cw; x += d){ c.beginPath(); c.arc(x, y, d * .2 * (.5 + y / ch), 0, 7); c.fill(); } } c.restore(); }
     out.sun = room ? [.1, .15, .1] : dim ? [.18, .2, .1] : dull ? [0, .12, .07] : {morning:[-.62, .3, .17], noon:[.04, .1, .2], evening:[.66, .32, .17]}[L] || [.26, .24, .16]; out.wet = wet || mirrorY && ["pool"].includes(scene); out.art = art;
@@ -286,9 +286,10 @@ const ScenesEngine = (() => {
   /* ---- रखे हुए चित्र: जो बहुत दिन से काम नहीं आया वो पहले हटता है ---- */
   const kept = new Map(); let held = 0; const ROOMY = 26e6;
   function get(place, W, H, g, q, opt){
-    const key = [place.scene, place.look || "", place.light || "", place.decor || "", place.season || "", place.hue || "", place.art || opt.art || "", place.city || "", place.sky || "", place.sign || "", place.pet || "", place.house ?? "", ["rain", "storm", "snow", "fog"].includes(place.weather) ? place.weather : "", W, H, q, opt.life ? 1 : 0].join("|");
+    const real = SceneEngine.wants(place, opt.art), small = W * q <= 400, shot = real ? SceneEngine.want(place, small) : null; if ((place.art || opt.art) === "real" && !shot) place = {...place, art:"cartoon"};
+    const key = [place.scene, place.look || "", place.light || "", place.decor || "", place.season || "", place.hue || "", place.art || opt.art || "", place.city || "", place.sky || "", place.sign || "", place.pet || "", place.house ?? "", ["rain", "storm", "snow", "fog"].includes(place.weather) ? place.weather : "", W, H, q, opt.life ? 1 : 0, shot ? shot.files.join() + (shot.small ? "s" : "") : ""].join("|");
     let x = kept.get(key); if (x){ kept.delete(key); kept.set(key, x); return x; }
-    x = make(place, W, H, g, q, opt); x.size = x.mid.width * x.mid.height * (x.far ? 3 : 2); held += x.size; kept.set(key, x);
+    x = make(place, W, H, g, q, opt, shot); if (shot) x.signs = shot.name === "street"; x.size = x.mid.width * x.mid.height * (x.far ? 3 : 2); held += x.size; kept.set(key, x);
     for (const [k, v] of kept){ if (held <= ROOMY || kept.size < 2) break; kept.delete(k); held -= v.size; }
     return x;
   }
@@ -308,7 +309,7 @@ const ScenesEngine = (() => {
   function draw(c, place, W, H, g, t, cam, opt){
     const q = opt.q, x = get(place, W, H, g, q, opt), {z, fx, fy} = cam, d = opt.depth ? 1 : 0, mx = W / 2 + (fx - W / 2) * (d ? .9 : 1);
     if (opt.scroll){ // किरदार बीच में रहता है, दुनिया पीछे सरकती है
-      const lay = (cv, k, l, vh) => { const off = ((opt.scroll * k) % W + W) % W; const odd = Math.floor(opt.scroll * k / W), plain = CameraEngine.SIGNS.has(place.scene) || place.sign; for (let n = 0; n < 2; n++){ c.save(); shift(c, cam, z, W / 2, fy); c.translate(n * W - off, 0); if (!plain && (odd + n) & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(0, -PAD, W + 1, H + PAD * 2); c.clip(); c.drawImage(cv, PAD * q, 0, W * q, cv.height, 0, -PAD, W, H + PAD * 2); liveOf(x, c, l, t, opt); c.restore(); } };
+      const lay = (cv, k, l, vh) => { const off = ((opt.scroll * k) % W + W) % W; const odd = Math.floor(opt.scroll * k / W), plain = CameraEngine.SIGNS.has(place.scene) || place.sign || x.signs; for (let n = 0; n < 2; n++){ c.save(); shift(c, cam, z, W / 2, fy); c.translate(n * W - off, 0); if (!plain && (odd + n) & 1){ c.translate(W, 0); c.scale(-1, 1); } c.beginPath(); c.rect(0, -PAD, W + 1, H + PAD * 2); c.clip(); c.drawImage(cv, PAD * q, 0, W * q, cv.height, 0, -PAD, W, H + PAD * 2); liveOf(x, c, l, t, opt); c.restore(); } };
       if (x.far) lay(x.far, .3, "F"); lay(x.mid, 1, "M"); return x;
     }
     const b = opt.blur ? Math.max(0, Math.min(1, (z - 1.32) / .1)) : 0, k = d ? .4 : 1;
