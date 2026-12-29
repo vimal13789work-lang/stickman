@@ -93,6 +93,6 @@ const SceneEngine = (() => {
     if (lit) for (const s of (LAMPS[name]?.[v] || []).map(spotOf)){ const x = x0 + s.x * iw, y = y0 + s.y * ih, r = s.r * H * .11; if (x < -r || x > W + r) continue; halo(M.c, x, y, r * 1.6, dim ? .5 : .3, "255,196,110"); halo(M.c, x, y, r * .55, dim ? .85 : .5, "255,232,180"); if (amp) add("M", p => { halo(p.c, x, y, r * 1.1, dim ? .55 : .3, "255,205,125"); halo(p.c, x, y, r * .35, dim ? .8 : .45, "255,240,205"); }); }
   }
   /* पेड़ कहाँ नहीं उग सकता: छत, प्लेटफ़ॉर्म, पुल, पानी का किनारा */
-  const PAVED = new Set(["roof", "balcony", "station", "pool", "bridge", "ghat", "highway", "petrol", "bus", "beach", "temple", "space", "cave", "volcano"]), LETTERS = new Set(["street", "metro", "airport", "court", "station", "dhaba", "highway", "petrol", "busstop", "zoo"]), soil = scene => !PAVED.has(scene), scenic = scene => MAP[scene]?.[0] === scene && MAP[scene][1]?.length === 1;
+  const PAVED = new Set(["roof", "balcony", "station", "pool", "bridge", "ghat", "highway", "petrol", "bus", "beach", "temple", "space", "cave", "volcano"]), LETTERS = new Set(["street", "metro", "airport", "court", "station", "dhaba", "highway", "petrol", "busstop", "zoo"]), NOTREE = new Set(["roof", "balcony", "station", "pool", "bridge", "space", "cave", "volcano"]), soil = (scene, climb) => !(climb ? NOTREE : PAVED).has(scene), scenic = scene => MAP[scene]?.[0] === scene && MAP[scene][1]?.length === 1;
   return {MAP, VIEWS, LETTERS, soil, scenic, wet, water, treeSpot, free, has, wants, viewsOf, pick, want, ready, warm, paint};
 })();
