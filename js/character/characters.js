@@ -407,7 +407,11 @@ const CharacterEngine = (() => {
     c.restore();
   }
   // बड़ी चीज़ें जो किरदार के साथ आती हैं; (0, 0) = पैरों की जगह, +x = सामने
+  /* असली जैसे सीन में साथ वाली बड़ी चीज़ भी असली जैसी: [चित्र, कहाँ]; "" = कार्टून वाली मत बनाओ */
+  const RIDES = {ladder:["climbkit", 30], crate:["box", 144], rope:["box", 229], bush:["bush", 40], desk:["table", 100], door:["doors", 120], stove:"", water:"", car:["motor~3", 10], football:["football", 0]};
+  function seatOn(c, y, t){ if (!RealCast.style.real) return false; const id = RealCast.style.inside ? "chairs~4" : "rocks", d = RealCast.dims(id), k = -y / d.h; if (k <= 0) return true; c.save(); c.scale(Math.max(.55, k) * (id === "rocks" ? .8 : 1), k); RealCast.thing(c, id, null, 0, t, false); c.restore(); return true; }
   function ride(c, kind, col, t, ink){
+    if (RealCast.style.real && kind in RIDES){ const R = RIDES[kind]; if (!R) return; c.save(); if (kind === "football"){ const u = t % 1.1 / 1.1; c.translate(52 + S(u * Math.PI) * 34, -S(u * Math.PI) * 120 - 16); c.rotate(t * 6); c.translate(0, 16); } else c.translate(R[1], 0); RealCast.thing(c, R[0], {w:138}, t * 2, t, false); c.restore(); return; }
     const P = (...a) => { c.beginPath(); for (let i = 0; i < a.length; i += 2) i ? c.lineTo(a[i], a[i + 1]) : c.moveTo(a[i], a[i + 1]); c.stroke(); }, box = (a, b, w, h, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(a, b, w, h, 5); c.fill(); c.stroke(); };
     c.lineWidth = 4; c.strokeStyle = ink;
     const wheel = (x, r) => { c.fillStyle = "#fff"; c.beginPath(); c.arc(x, -r, r, 0, 7); c.fill(); c.stroke(); c.lineWidth = 1.8; for (let i = 0; i < 4; i++){ const a = t * 9 + i * Math.PI / 4; P(x - C(a) * r, -r - S(a) * r, x + C(a) * r, -r + S(a) * r); } c.lineWidth = 4; };
@@ -431,7 +435,7 @@ const CharacterEngine = (() => {
   function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}){
     if (look.beast !== "none") return Creatures.draw(c, {x, ground, z, dir, face, look, name, font});
     { const r = RealCast.person(look); if (r) look = r; }
-    if ((look.puppet || look.real) && Puppet.get(look)) return Puppet.draw(c, {x, ground, z, dir, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor});
+    if ((look.puppet || look.real) && Puppet.get(look)) return Puppet.draw(c, {x, ground, z, dir, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor, seatOn});
     if (look.shoes === "none") look = shod(look);
     const INK = look.ink; v = MovementEngine.carry(v, look, face);
     const K = Wardrobe.kit(c, look, face, INK, WEIGHT[look.body]);
@@ -459,7 +463,7 @@ const CharacterEngine = (() => {
     c.lineCap = c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = lw;
     if ((face.sun || face.mirror) && !face.ride && Math.abs(rot) < .5) K.cast([[hip, sh], [root, ...arm(0)], [root, ...arm(2)], ...(look.legs === "normal" ? [[hip, add(l1[0]), add(l1[1])], [hip, add(l2[0]), add(l2[1])]] : [])], hd, face.sun && [face.sun[0] * dir, face.sun[1], face.sun[2]], face.mirror);
     if (look.aid !== "none" && !rot && !lift) K.aid(hip, root);
-    if (face.stool > .5){ c.lineWidth = 4; const y = hip[1] + 5; line([-24, y], [22, y]); line([-18, y], [-22, 0]); line([16, y], [20, 0]); c.lineWidth = lw; }
+    if (face.stool > .5 && !face.noseat && !seatOn(c, hip[1] + 5, face.t || 0)){ c.lineWidth = 4; const y = hip[1] + 5; line([-24, y], [22, y]); line([-18, y], [-22, 0]); line([16, y], [20, 0]); c.lineWidth = lw; }
     const T = face.t, glow = (col, r, k) => { const g = c.createRadialGradient(hip[0], hip[1] - 40, 10, hip[0], hip[1] - 40, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(255,255,255,0)"); c.globalAlpha = k; c.fillStyle = g; c.fillRect(hip[0] - r, hip[1] - 40 - r, r * 2, r * 2); c.globalAlpha = 1; };
     if (look.aura === "glow") glow("rgba(255,214,90,.75)", 170 + S(T * 2) * 8, .9);
     if (look.aura === "dark") for (let i = 0; i < 12; i++){ const u = (T * .4 + i / 12) % 1; c.globalAlpha = (1 - u) * .4; c.fillStyle = "#3b3050"; c.beginPath(); c.arc(hip[0] + S(i * 2.4 + T) * 46, -u * 230, 18 + u * 20, 0, 7); c.fill(); c.globalAlpha = 1; }

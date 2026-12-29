@@ -195,9 +195,9 @@ const Story = (() => {
     state:  ["हालत", {read:v => Object.fromEntries(pairs(v, t => (STATES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(STATES, w)}`).join(", ")}],
     split:  ["दूसरी तरफ़", {read:v => (find(SCENES, v) || [""])[0], write:v => label(SCENES, v)}],
     // "ट्रेन 30 -4 दाएँ चले 1.5गुना मेज़ पर": नाम, बाएँ से %, आगे-पीछे, फिर चाल, साइज़ और मेज़
-    props:  ["सामान", {read:v => { if (/^\s*(?:कुछ नहीं|none)\s*$/.test(v)) return "none"; return v.split(/[,،]/).map(x => { let s = x.trim(), go, big, on, flip, tint; const cut = (re, f) => { const m = s.match(re); if (m){ f(m); s = s.replace(re, " ").replace(/\s+/g, " ").trim(); } }; cut(/मेज़ पर$/, () => { on = 1; }); cut(/([\d.]+)\s*गुना/, m => { big = Math.max(.4, Math.min(3, +m[1] || 1)); }); cut(/(दाएँ|बाएँ) चले/, m => { go = m[1] === "दाएँ" ? "right" : "left"; }); cut(/बाएँ मुँह/, () => { go = "none"; flip = 1; }); cut(/रंग (\S+)/, m => { tint = (COLORS.find(c => c[1].test(m[1])) || [])[0]; }); cut(/रुक[ाीे]$/, () => { go = "none"; });
-      const m = s.match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/), name = (m ? m[1] : s).trim(), p = ScenesEngine.PROP_LIST.find(q => nfc(q[1]) === name) || (o => o && [o.id])(Objects.find(name)[0]); return p && {k:p[0], x:m ? pct(m[2]) : 50, d:m && m[3] ? depth(m[3]) : 0, ...(go ? {go} : {}), ...(flip ? {flip} : {}), ...(big && big !== 1 ? {big} : {}), ...(on ? {on} : {}), ...(tint ? {tint} : {})}; }).filter(Boolean); },
-      write:l => l.filter(p => ScenesEngine.PROP_LIST.some(q => q[0] === p.k)).map(p => `${ScenesEngine.PROP_LIST.find(q => q[0] === p.k)[1]} ${p.x}${p.d ? " " + p.d : ""}${p.go === "right" ? " दाएँ चले" : p.go === "left" ? " बाएँ चले" : p.go === "none" ? p.flip ? " बाएँ मुँह" : " रुका" : ""}${p.big && p.big !== 1 ? ` ${p.big}गुना` : ""}${p.tint && COLORS.find(c => c[0] === p.tint) ? " रंग " + COLORS.find(c => c[0] === p.tint)[2] : ""}${p.on ? " मेज़ पर" : ""}`).join(", ")}],
+    props:  ["सामान", {read:v => { if (/^\s*(?:कुछ नहीं|none)\s*$/.test(v)) return "none"; return v.split(/[,،]/).map(x => { let s = x.trim(), go, big, on, flip, tint, toon; const cut = (re, f) => { const m = s.match(re); if (m){ f(m); s = s.replace(re, " ").replace(/\s+/g, " ").trim(); } }; cut(/^कार्टून(?= )/, () => { toon = 1; }); cut(/मेज़ पर$/, () => { on = 1; }); cut(/([\d.]+)\s*गुना/, m => { big = Math.max(.4, Math.min(3, +m[1] || 1)); }); cut(/(दाएँ|बाएँ) चले/, m => { go = m[1] === "दाएँ" ? "right" : "left"; }); cut(/बाएँ मुँह/, () => { go = "none"; flip = 1; }); cut(/रंग (\S+)/, m => { tint = (COLORS.find(c => c[1].test(m[1])) || [])[0]; }); cut(/रुक[ाीे]$/, () => { go = "none"; });
+      const m = s.match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/), name = (m ? m[1] : s).trim(), p = ScenesEngine.PROP_LIST.find(q => nfc(q[1]) === name) || (o => o && [o.id])(Objects.find(name)[0]); return p && {k:p[0], x:m ? pct(m[2]) : 50, d:m && m[3] ? depth(m[3]) : 0, ...(go ? {go} : {}), ...(flip ? {flip} : {}), ...(big && big !== 1 ? {big} : {}), ...(on ? {on} : {}), ...(tint ? {tint} : {}), ...(toon ? {toon} : {})}; }).filter(Boolean); },
+      write:l => l.filter(p => ScenesEngine.PROP_LIST.some(q => q[0] === p.k)).map(p => `${p.toon ? "कार्टून " : ""}${ScenesEngine.PROP_LIST.find(q => q[0] === p.k)[1]} ${p.x}${p.d ? " " + p.d : ""}${p.go === "right" ? " दाएँ चले" : p.go === "left" ? " बाएँ चले" : p.go === "none" ? p.flip ? " बाएँ मुँह" : " रुका" : ""}${p.big && p.big !== 1 ? ` ${p.big}गुना` : ""}${p.tint && COLORS.find(c => c[0] === p.tint) ? " रंग " + COLORS.find(c => c[0] === p.tint)[2] : ""}${p.on ? " मेज़ पर" : ""}`).join(", ")}],
     pos:    ["खड़े", {read:v => Object.fromEntries(v.split(/[,،]/).map(x => x.trim().match(/^(.+?)\s+(-?\d+)(?:\s+(-?\d+))?$/)).filter(Boolean).map(m => [m[1], {x:pct(m[2]), d:m[3] ? depth(m[3]) : 0}])), write:o => Object.entries(o).map(([k, p]) => `${k} ${p.x}${p.d ? " " + p.d : ""}`).join(", ")}],
     wear:   ["कपड़े", {read:v => Object.fromEntries(pairs(v, t => (CharacterEngine.OPTIONS.outfit.find(o => nfc(o[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(CharacterEngine.OPTIONS.outfit, w)}`).join(", ")}],
     age:    ["उम्र", {read:v => Object.fromEntries(pairs(v, t => (AGES.find(a => nfc(a[1]) === t) || [])[0])), write:o => Object.entries(o).map(([k, w]) => `${k} ${label(AGES, w)}`).join(", ")}],
@@ -376,18 +376,20 @@ const Story = (() => {
   function timeline(items, {W, H, cast, clipOf, speed = 1, intro = 0, outro = 0, tail = .5}){
     const all = names(items), u = Math.min(W / 1280, 1), lo = 90, hi = W - 90, off = 160;
     const start = items.findIndex(b => b.type === "scene"), always = start > 0 ? names(items.slice(0, start).filter(b => b.type === "cast")) : [];
-    let t = intro, place = {scene:"plain"}, fresh = true, who = [], st = {}, size = 1, home, s0 = intro, scr = 0; const beats = [];
+    let t = intro, place = {scene:"plain"}, fresh = true, who = [], st = {}, size = 1, home, s0 = intro, scr = 0, boat = null, slots = []; const beats = [];
     // पानी पर कौन: "row" = नाव में, "swim" = तैर रहा है। सीन में जिसका पहला काम ही यही हो, वो शुरू से पानी में है
     const SEA = {row:"row", swim:"swim"}, afloat = (here, k) => { for (const b of here) if (b.type === "line" && !b.mute){ const l = [...(b.who === k ? [b.action, ...(b.then || [])] : []), ...(b.also || []).filter(o => o.who === k).map(o => o.action)].filter(Boolean); if (l.length || b.who === k) return SEA[l[0]] || ""; } return ""; };
     const enter = from => {
       let to = items.findIndex((b, i) => i > from && b.type === "scene"); if (to < 0) to = items.length;
-      const here = items.slice(from < 0 ? 0 : from, to), pos = from >= 0 && items[from].pos || {}; who = [...new Set([...names(here), ...always])];
+      const here = items.slice(from < 0 ? 0 : from, to), pos = from >= 0 && items[from].pos || {}; who = [...new Set([...names(here), ...(from >= 0 && items[from].with || []).filter(k => all.includes(k)), ...always])];
       const n = who.length, gap = Math.min(W / (n + .4), 420 * Math.max(u, .75));
-      size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); home = i => pos[who[i]] ? pos[who[i]].x / 100 * W : W / 2 + (i - (n - 1) / 2) * gap; st = {};
+      const sc = from >= 0 ? items[from] : {}; slots = who.filter(k => (sc.crew || []).includes(k) || here.some(b => b.type === "line" && !b.mute && (b.who === k && [b.action, ...(b.then || [])].includes("row") || (b.also || []).some(o => o.who === k && o.action === "row")))); size = (H > W ? 1.05 : 1.25) * (n > 3 ? .8 : 1) * (n > 5 ? .8 : 1); home = i => pos[who[i]] ? pos[who[i]].x / 100 * W : W / 2 + (i - (n - 1) / 2) * gap; st = {};
       who.forEach((k, i) => {
         const first = here.find(b => b.type === "line" && b.who === k && !b.mute), right = home(i) >= W / 2 && n > 1;
-        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:"", form:"", mess:"", sea:afloat(here, k)};
+        st[k] = {x: first && first.action === "enter" ? (right ? W + off : -off) : home(i), d: pos[k] ? pos[k].d / 10 : n > 3 ? (i % 2 ? -.55 : .3) : 0, sit:false, mount:"", held:"", form:"", mess:"", sea:sc.aboard && slots.includes(k) ? "ride" : afloat(here, k), up:!!sc.goals?.[k]?.up};
+        if (st[k].up) st[k].x = sc.goals[k].x / 100 * W;
       });
+      boat = slots.length ? {x:sc.boatX != null ? sc.boatX / 100 * W : home(who.indexOf(slots[0]))} : null; for (const k of slots) if (["row", "ride"].includes(st[k].sea)) st[k].x = boat.x;
     };
     // बोलने वाला किससे बात कर रहा है: जिसका नाम लिया, नहीं तो जिसने अभी बोला, नहीं तो जो आगे बोलेगा
     const seen = k => st[k] && st[k].x > 0 && st[k].x < W, talkTo = (index, k, say) => {
@@ -399,17 +401,19 @@ const Story = (() => {
     const nearest = k => who.filter(o => o !== k && st[o].x > 0 && st[o].x < W).sort((p, q) => Math.abs(st[p].x - st[k].x) - Math.abs(st[q].x - st[k].x))[0];
     let at = 0, sceneAt = -1; const lastSay = k => { for (let i = at + 1; i < items.length && items[i].type !== "scene"; i++) if (items[i].type === "line" && items[i].who === k) return false; return true; };
     // एक एक्शन से किरदार की नई जगह
-    const go = (k, a, mate) => {
-      const me = st[k], i = who.indexOf(k), near = mate && seen(mate) ? mate : nearest(k), side = near ? Math.sign(st[near].x - me.x) || 1 : (me.x > W / 2 ? -1 : 1), minGap = 150 * size, step = 260 * Math.max(u, .7), x0 = me.x;
+    const go = (k, a, mate, b0) => {
+      const me = st[k], i = who.indexOf(k), goal = b0?.goals?.[k], wet = SEA[a] || a === "board", near = mate && seen(mate) ? mate : nearest(k), side = near ? Math.sign(st[near].x - me.x) || 1 : (me.x > W / 2 ? -1 : 1), minGap = 150 * size, step = 260 * Math.max(u, .7), x0 = me.x;
+      if (a === "goto"){ me.x = goal.x / 100 * W; me.sit = me.up = false; me.sea = ""; return near; }
+      if (a === "board"){ me.x = boat.x; me.sit = me.up = false; me.sea = "ride"; return near; }
       if (a === "hug" && near) me.x = st[near].x - side * 52 * size;
       else if (a === "near" && near) me.x = st[near].x - side * minGap;
       else if (a === "far") me.x -= side * step;
       else if (a === "exit") me.x = me.x < W / 2 ? -off : W + off;
       else if (a === "enter") me.x = home(i);
       else if (["walk", "run", "sneak", "cycle", "drive", "crawl", "limp", "swim", "bike", "row", "skate"].includes(a)){ // जिधर खाली जगह हो उधर; एक बार जिधर चला, बेवजह वापस नहीं आता
-        const room = d => { let r = d > 0 ? hi - me.x : me.x - lo; for (const o of who) if (o !== k && seen(o) && Math.sign(st[o].x - me.x) === d) r = Math.min(r, Math.abs(st[o].x - me.x) - minGap); return Math.max(0, r); }, R = room(1), L = room(-1), d = a === "run" && near ? -side : me.went && room(me.went) > 60 ? me.went : R === L ? -side : R > L ? 1 : -1, far = Math.min(step, room(d)); const jam = who.some(o => o !== k && seen(o) && Math.sign(st[o].x - me.x) === d); if (a === "run" && (far < 150 || jam) && near && lastSay(k)){ me.x = d > 0 ? W + off : -off; me.gone = true; } else if (far > 40){ me.x += d * far; me.went = d; } }
+        const room = d => { const pad = wet ? 60 * (slots.length || 1) * size * .7 : 0; let r = d > 0 ? hi - pad - me.x : me.x - lo - pad; if (!wet) for (const o of who) if (o !== k && seen(o) && Math.sign(st[o].x - me.x) === d) r = Math.min(r, Math.abs(st[o].x - me.x) - minGap); return Math.max(0, r); }, R = room(1), L = room(-1), d = a === "row" && !me.went && R !== L ? (R > L ? 1 : -1) : a === "run" && near ? -side : me.went && room(me.went) > 60 ? me.went : R === L ? -side : R > L ? 1 : -1, far = Math.min(step, room(d)); const jam = who.some(o => o !== k && seen(o) && Math.sign(st[o].x - me.x) === d); if (a === "run" && (far < 150 || jam) && near && lastSay(k)){ me.x = d > 0 ? W + off : -off; me.gone = true; } else if (far > 40){ me.x += d * far; me.went = d; } }
       if (SEA[a]) me.sea = SEA[a]; else if (MOVES[a] || a === "climb") me.sea = "";
-      if (me.gone) delete me.gone; else if (a && a !== "exit" && MOVES[a]) me.x = Math.max(lo, Math.min(hi, me.x)); if (a && MOVES[a] && !["hug", "exit"].includes(a) && me.x > 0 && me.x < W) apart(k, x0);
+      if (me.gone) delete me.gone; else if (a && a !== "exit" && MOVES[a]) me.x = Math.max(lo, Math.min(hi, me.x)); if (a && MOVES[a] && !["hug", "exit"].includes(a) && !wet && me.x > 0 && me.x < W) apart(k, x0); if (a === "climb" && goal) me.up = true; else if (MOVES[a]) me.up = false;
       if (a === "sit") me.sit = true; else if (DOWN.includes(a) || MOVES[a]) me.sit = false;
       return near;
     };
@@ -422,12 +426,12 @@ const Story = (() => {
       if (b.type !== "line" || !(b.who || b.say) || b.mute) return;
       const clip = b.say && clipOf ? clipOf(b) : null, slow = b.slow ? SLOW : 1;
       const talk = !b.say ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1) * (TONE[b.tone]?.rate || 1)));
-      const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "bike", "skate", "row", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}, sea0 = {}, sea1 = {}; let end = 0, give = null, act = 0;
+      const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "bike", "skate", "row", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}, sea0 = {}, sea1 = {}, up0 = {}, up1 = {}, boat0 = boat?.x; let end = 0, give = null, act = 0;
       if (b.who && b.mount) st[b.who].mount = b.mount === "off" ? "" : b.mount;
-      who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; form[k] = st[k].form; mess[k] = st[k].mess; held[k] = st[k].held; sea0[k] = st[k].sea; });
+      who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; form[k] = st[k].form; mess[k] = st[k].mess; held[k] = st[k].held; sea0[k] = st[k].sea; up0[k] = st[k].up; });
       const mate = b.who ? talkTo(index, b.who, b.say) : "", LOCO = ["run", "walk", "far", "sneak", "limp", "exit"], later = b.say && LOCO.includes(act0) && !(b.then || []).length ? Math.max(0, talk + LEAD - .05) : 0; // पहले बात पूरी, फिर चलना
-      const run = (k, l, t0) => { let at = t0; segs[k] = l.map((a, n) => {
-        const x = st[k].x, near = go(k, a, k === b.who ? mate : b.who), dist = Math.abs(st[k].x - x), len = (MOVES[a] ? Math.max(.6, dist / (st[k].mount ? 360 : MOVES[a])) : n < l.length - 1 ? 1.5 : 2) * slow, s = {a, t:at, len, from:x, to:st[k].x, near}; at += len;
+      const run = (k, l, t0) => { let at = t0; l = l.flatMap(a => a === "row" && boat && !st[k].sea ? ["board", a] : b.goals?.[k]?.act === a && b.goals[k].x != null ? ["goto", a] : [a]); segs[k] = l.map((a, n) => {
+        const x = st[k].x, near = go(k, a, k === b.who ? mate : b.who, b), dist = Math.abs(st[k].x - x), len = (MOVES[a] ? Math.max(.6, dist / (st[k].mount ? 360 : MOVES[a])) : n < l.length - 1 ? 1.5 : 2) * slow, s = {a, t:at, len, from:x, to:st[k].x, near}; at += len;
         if (a === "hug") at += 1;
         if (a === "give" && near){ give = {from:k, to:near, t:s.t + .7 * slow, kind:""}; }
         // मार पड़ने पर सामने वाला पीछे हटता है
@@ -435,11 +439,14 @@ const Story = (() => {
         return s; }); return at - t0; };
       if (track){ for (const [k, a] of [[b.who, act0], ...(b.also || []).map(o => [o.who, o.action])]) if (st[k] && a) st[k].sea = SEA[a] || ""; const v = MOVES[act0] * (mount[b.who] ? 1.3 : 1), len = Math.max(2.4, talk + .2) * slow; segs[b.who] = [{a:act0, t:0, len, from:st[b.who].x, to:st[b.who].x, tread:v}]; end = len; act = len; for (const o of b.also || []) if (st[o.who] && o.who !== b.who && MOVES[o.action]) segs[o.who] = [{a:o.action, t:0, len, from:st[o.who].x, to:st[o.who].x, tread:v}]; }
       else if (b.who && !seen(b.who) && act0 !== "enter"){ end = run(b.who, ["enter", ...(act0 && act0 !== "exit" ? [act0] : [])], 0); act = segs[b.who][0].len; } // पर्दे से बाहर गया किरदार बोले तो पहले अंदर आए
-      else if (b.who && act0){ end = run(b.who, [act0, ...(b.then || [])], later) + later; act = segs[b.who][0].len; }
+      else if (b.who && act0){ { const t0 = b.goals?.[b.who] ? .2 : later; end = run(b.who, [act0, ...(b.then || [])], t0) + t0; } act = segs[b.who][0].len; }
       for (const o of b.also || []) if (st[o.who] && o.who !== b.who && !segs[o.who]?.[0].tread) end = Math.max(end, run(o.who, [o.action], LOCO.includes(o.action) ? later + .15 : .15) + (LOCO.includes(o.action) ? later + .15 : 0));
+      let sail = null; if (boat){ // नाव एक ही है: जो चलाए उसी के साथ बाकी बैठे लोग भी जाएँ
+        const cap = slots.find(k => segs[k]?.some(s => s.a === "row")), s = cap && segs[cap].find(s => s.a === "row"); if (s){ boat.x = st[cap].x; for (const k of slots) if (k !== cap && st[k].sea === "ride"){ const mine = segs[k]; if (!mine || !mine.some(x => x.a === "board")) segs[k] = [{a:"ride", t:s.t, len:s.len, from:st[k].x, to:boat.x, tread:s.tread}]; else { mine[0].to = s.from; mine.push({a:"ride", t:Math.max(s.t, mine[0].t + mine[0].len), len:s.len, from:s.from, to:boat.x}); end = Math.max(end, mine[1].t + mine[1].len); } st[k].x = boat.x; } }
+        sail = {from:boat0, to:boat.x, seg:s || null, crew:slots}; }
       const dur = Math.max(talk + LEAD, end, CameraEngine.LEAST[b.cam] - .45 || 0) + .45 + (b.pause || 0), to = {}, sit1 = {};
-      who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; sea1[k] = st[k].sea; });
-      const bt = {index, sceneAt:sceneAt, mate, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1, sea0, sea1, segs, dep, mount, held, form, mess, give, slow, s0, scr0:scr, track, morph:b.become && b.who ? {k:b.who, to:/^(?:खुद|असली|वापस|पहले जैसा)/.test(b.become) ? "" : b.become, t:.9 * slow} : null};
+      who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; sea1[k] = st[k].sea; up1[k] = st[k].up; });
+      const bt = {index, sceneAt:sceneAt, mate, who:b.who, say:b.say, action:act0, item:b, place, first:fresh, size, clip, t0:t, dur, talk, act, from, to, sit0, sit1, sea0, sea1, up0, up1, sail, segs, dep, mount, held, form, mess, give, slow, s0, scr0:scr, track, morph:b.become && b.who ? {k:b.who, to:/^(?:खुद|असली|वापस|पहले जैसा)/.test(b.become) ? "" : b.become, t:.9 * slow} : null};
       if (track) scr += segs[b.who][0].tread * segs[b.who][0].len / slow; if (bt.morph) st[b.who].form = bt.morph.to;
       beats.push(bt); if (give){ const c = cast(give.from, all.indexOf(give.from)); give.kind = st[give.from].held && st[give.from].held !== "none" ? st[give.from].held : !st[give.from].held && c.held !== "none" && c.beast === "none" ? c.held : "gift"; if (give.kind !== "gift") st[give.from].held = "none"; st[give.to].held = give.kind; }
       t += dur; fresh = false; for (const k in segs) if (segs[k].some(s => s.a === "vanish")) st[k].x = -off;

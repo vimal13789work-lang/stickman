@@ -101,7 +101,7 @@ const Puppet = (() => {
   const setLive = (img, p) => { const e = {rig:rig(img, p)}; e.wait = Promise.resolve(e.rig); kept.set(idOf(p), e); return e.rig; }; // बनाते समय की झलक
 
   /* ---- चित्र ---- */
-  function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor}){
+  function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor, seatOn}){
     const R = get(look), P = look.real ? RealCast.P : look.puppet, {q, k, parts, ang, len} = R, side = P.view === "side", size = z * SIZE[look.size], ink = look.ink || "#15181f"; v = MovementEngine.carry(v, look, face); const free = !(face.stool > .5) && !face.ride && !v[11];
     if (P.head === false || P.swing && P.swing !== 1){ v = v.slice(); if (P.head === false) v[10] = 0; if (free && P.swing && P.swing !== 1) for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) v[i] = i === 9 ? v[i] * P.swing : Math.max(-3, Math.min(3, v[i] * P.swing)); }
     const puff = P.breath && !v[11] ? S((face.t || 0) * 2.1) * .016 : 0;
@@ -112,7 +112,7 @@ const Puppet = (() => {
     c.save(); c.translate(x, ground); c.scale(size, size); const rot = v[11] || 0, lift = v[12] || 0; c.fillStyle = "rgba(20,25,35,.13)"; c.beginPath(); c.ellipse(0, 3, (Math.abs(rot) > .8 ? 90 : 48) - Math.min(22, (v[9] + lift) * .2), 7, 0, 0, 7); c.fill();
     const turn = face.turn ? (C(face.turn) < 0 ? -1 : 1) * Math.max(.12, Math.abs(C(face.turn))) : 1; c.translate(0, -lift); c.scale(dir * turn, 1); if (rot) c.rotate(rot); c.lineCap = c.lineJoin = "round"; c.strokeStyle = ink; c.imageSmoothingQuality = "high";
     if ((face.sun || face.mirror) && !face.ride && Math.abs(rot) < .5){ const K = Wardrobe.kit(c, {...look, body:"normal"}, face, ink, 15); K.cast([[hip, neck], ...(fixed ? [] : [A1, A2]), ...(still ? [] : [l1.map(add), l2.map(add)])], hd, face.sun && [face.sun[0] * dir, face.sun[1], face.sun[2]], face.mirror); }
-    if (face.stool > .5){ c.lineWidth = 4; const y = hip[1] + 8; c.beginPath(); c.moveTo(-26, y); c.lineTo(26, y); c.moveTo(-18, y); c.lineTo(-22, 0); c.moveTo(18, y); c.lineTo(22, 0); c.stroke(); }
+    if (face.stool > .5 && !face.noseat && !seatOn?.(c, hip[1] + 8, face.t || 0)){ c.lineWidth = 4; const y = hip[1] + 8; c.beginPath(); c.moveTo(-26, y); c.lineTo(26, y); c.moveTo(-18, y); c.lineTo(-22, 0); c.moveTo(18, y); c.lineTo(22, 0); c.stroke(); }
     // एक टुकड़ा: फ़ोटो वाला जोड़ "from" अब "to" पर, और a जितना घूमा हुआ
     let rim = false; const put = (n, from, to, a, sx = 1, sy = 1) => { const t = rim ? parts[n]?.edge : parts[n]; if (!t) return; c.save(); c.translate(to[0], to[1]); c.rotate(a); c.scale(k * sx, k * sy); c.drawImage(t.cv, t.x - q[from][0], t.y - q[from][1]); c.restore(); };
     const limb = (up, dn, a, b, d, [s, e], i) => { put(dn, b, e, ang(b, d) - v[i] - v[i + 1]); put(up, a, s, ang(a, b) - v[i]); };

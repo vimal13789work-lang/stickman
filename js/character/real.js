@@ -73,14 +73,17 @@ const RealCast = (() => {
     P.hx = hd[0] * u; P.hy = (hd[1] + by) * u - (sp.fly && !m.lift ? 60 : 0); P.hr = M.h * 1.1 * px * u; P.up = sp.crest === "fan" ? 24 : 6;
   }
   /* ---- गाड़ियाँ और बड़ी चीज़ें: एक चित्र, और पहिए या पंखे अलग से घूमते हैं ---- */
-  const THINGS = RealData.things || {}, BIG = /^(motor|motorbus|truck|tractor|rescue|wagon|rail|bike)(~|$)/;
+  const THINGS = RealData.things || {},
+  /* असली चित्र जिसका अपना नहीं, पर मिलता जुलता है। real(id) = किस चित्र से बने, "" = इसका सिर्फ़ कार्टून है */
+    SAME = {tree:"trees", trees2:"trees", "trees2~2":"trees", "trees2~3":"trees", "trees2~4":"trees", trees3:"trees", "trees3~3":"trees~4", "trees3~4":"trees~3", cupboard:"shelf", car:"motor", garden:"flowers", "garden~2":"flowers", "flowers~2":"flowers", "flowers~4":"flowers", "shrubs~3":"shrubs~2", "shrubs~4":"bushes", "basket~2":"basket", fruit:"basket", "tables~4":"tables", "cake~2":"cake", "party~4":"gifts", "workdesk~3":"tables~2", "trees~2":"trees"}, real = id => Object.hasOwn(THINGS, id) ? id : SAME[id] || "", M = 139, // M = एक मीटर हमारी नाप में
+    dims = id => { const m = THINGS[real(id)]; return m?.px ? {w:m.w / m.px * M / 2, h:m.oy / m.px * M} : null; }, BIG = /^(motor|motorbus|truck|tractor|rescue|wagon|rail|bike)(~|$)/;
   function cutThing(id, b){ const m = THINGS[id]; return {m, parts:Object.fromEntries(Object.entries(m.parts).map(([n, a]) => [n, crop(b, a)]))}; }
   function thing(c, id, o, roll, t, dim){
-    if (style.cast === "stick" || !Object.hasOwn(THINGS, id)) return false; const R = things.get(id); if (!R){ sheet("t/" + id.replace("~", "-")).catch(() => {}); return false; } const {m, parts} = R, u = o.w * 2 / m.w * (BIG.test(id) ? 1.4 : 1); // असली नाप के पास: गाड़ी आदमी से छोटी न लगे
+    if (style.real) id = real(id); if (!Object.hasOwn(THINGS, id) || (THINGS[id].px ? !style.real : style.cast === "stick" && !style.real)) return false; const R = things.get(id); if (!R){ sheet("t/" + id.replace("~", "-")).catch(() => {}); return !!style.real; } const {m, parts} = R, u = m.px ? M / m.px : (o?.w || 138) * 2 / m.w * (BIG.test(id) ? 1.4 : 1); // असली नाप के पास: गाड़ी आदमी से छोटी न लगे
     c.save(); c.imageSmoothingQuality = "high"; c.scale(u, u); if (dim) c.filter = "brightness(.62) saturate(.8)";
     c.drawImage(parts.body, -m.ox, -m.oy); for (const w of m.wheels || []){ c.save(); c.translate(w[0] - m.ox, w[1] - m.oy); if (w[3]) c.scale(w[3], 1); c.rotate(roll * 7); c.drawImage(parts[w[4] || "wheel"], -parts[w[4] || "wheel"].width / 2, -parts[w[4] || "wheel"].height / 2); c.restore(); }
     for (const r of m.rotors || []){ c.save(); c.translate(r[0] - m.ox, r[1] - m.oy); r[3] ? c.rotate(t * 38) : c.scale(S(t * 31) * .9 + .1, 1); c.globalAlpha *= .8; const q = parts[r[2]]; c.drawImage(q, -q.width / 2, -q.height / 2); c.restore(); } c.restore(); return true; }
-  const readyThing = id => Object.hasOwn(THINGS, id) && style.cast !== "stick" ? sheet("t/" + id.replace("~", "-")).catch(() => {}) : null;
+  const readyThing = id0 => { const id = real(id0); return Object.hasOwn(THINGS, id) && (THINGS[id].px || style.cast !== "stick") ? sheet("t/" + id.replace("~", "-")).catch(() => {}) : null; };
   const readyBeast = id => Object.hasOwn(BEASTS, id) && style.cast !== "stick" ? sheet("a/" + id).catch(() => {}) : null;
   const ready = look => { if (!look) return null; if (look.beast && look.beast !== "none") return beastOn(look) ? readyBeast(look.beast) : null; const p = person(look); return p ? sheet(p.real).catch(() => {}) : null; };
   /* ---- भीड़: आठ लोग एक बार खड़े बनते हैं, फिर उन्हीं की कॉपियाँ लगती हैं ---- */
@@ -89,7 +92,7 @@ const RealCast = (() => {
     if (style.cast === "stick") return false; const l = CROWD.filter(id => has(id) && rigs.has(id)); if (l.length < 4){ readyCrowd(); return false; }
     const pic = id => { const k = id + q + dark; if (!crowds.has(k)){ if (crowds.size > 40) crowds.clear(); const cv = document.createElement("canvas"); cv.width = 150 * q; cv.height = 270 * q; CharacterEngine.portrait(cv, {...CharacterEngine.BASE, real:id}, {t:id.length}); const b = document.createElement("canvas"); b.width = cv.width; b.height = cv.height; const x = b.getContext("2d"); if (dark) x.filter = "brightness(.45) saturate(.6)"; x.drawImage(cv, 0, 0); crowds.set(k, b); } return crowds.get(k); }, rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
     for (let i = 0; i < n; i++){ const back = !(i % 2), s = back ? 1.14 : 1.28, x = W * (i + .5 + (rnd(i) - .5) * .5) / n, y = g - (back ? 26 : 12), dir = rnd(i + 9) > .5 ? 1 : -1; c.save(); c.translate(x, y - Math.abs(S(t * (1.4 + rnd(i)) + i * 2)) * 2.5); c.scale(dir * s, s); c.drawImage(pic(l[Math.floor(rnd(i + 30) * l.length)]), -75, -256.5, 150, 270); c.restore(); } return true; }
-  const loaded = id => !Object.hasOwn(THINGS, id) || things.has(id) ? 1 : 0; // चित्र आ गया? (तब तक बना बैकग्राउंड दोबारा बनेगा)
+  const loaded = id0 => { const id = real(id0); return !Object.hasOwn(THINGS, id) || things.has(id) ? 1 : 0; }; // चित्र आ गया? (तब तक बना बैकग्राउंड दोबारा बनेगा)
   const uses = l => l.beast && l.beast !== "none" ? beastOn(l) : !!person(l);
-  return {uses, loaded, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
+  return {uses, real, dims, loaded, crowd, readyCrowd, P, NAMES, PEOPLE, BEASTS, style, has, rig, head, ready, readyBeast, thing, readyThing, THINGS, person, beastOn, beast};
 })();
