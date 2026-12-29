@@ -205,3 +205,18 @@ label.pickrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items
 #rowsbox{flex-shrink:1;min-height:360px}#warn{max-height:24vh;overflow-y:auto}
 /* फ़ोन पर पूरी कहानी एक साथ सरकती है; न समझे शब्द ऊपर, और जोड़ने वाले बटन नीचे टिके रहते हैं */
 @media(max-width:860px){#warn,#stats{order:1}#rowsbox,#textbox{order:2}#rowsbox{flex:none;min-height:0}#rows{flex:none;overflow:visible}#rowsbox>.hint{display:none}#warn{max-height:none}.add{position:sticky;bottom:-8px;margin-inline:0!important;padding:8px 16px;background:var(--paper);border-top:1px solid var(--line);z-index:3}.add button{font-size:14px;line-height:1.2;min-height:44px}}
+
+/* टूल, सीन सजाना, लाइन में लगे वीडियो */
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:9px}
+.job{flex-direction:column;align-items:flex-start;gap:0;text-align:left;padding:10px 14px;min-height:64px;line-height:1.35;background:var(--wash);border-color:transparent}.job span{font-size:14px;font-weight:400;color:var(--soft)}
+.deco{width:100%;max-height:58vh;object-fit:contain;display:block;border-radius:12px;margin-top:10px;touch-action:none;cursor:grab;background:#15181f}
+.who1{display:inline-flex;align-items:center;gap:8px;font-weight:500}.who1 .av{width:34px;height:34px}
+.found{display:grid;gap:6px;margin:12px 0!important}.found li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;background:var(--wash)}.found li span{color:var(--soft);font-size:14px}.found b{font-weight:500}.found .done{opacity:.6}
+.now{font:600 19px/1.35 var(--head);margin-top:10px}
+.yt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.yt button{margin-bottom:10px}
+.rights li{padding:6px 10px 6px 30px;position:relative}.rights li::before{position:absolute;left:8px;font-weight:700}.rights.ok li::before{content:"✓";color:#227046}.rights.see li::before{content:"!";color:var(--red)}html.dark .rights.ok li::before{color:#7fd0a0}
+.ideas{display:grid;gap:6px}.idea{justify-content:flex-start;text-align:left;line-height:1.4;padding:8px 12px}
+.todo{list-style:decimal!important;padding-left:24px!important;margin:8px 0!important;font-size:15px}.todo li{margin:7px 0}.todo code{background:var(--paper);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere;user-select:all}.todo a{color:var(--focus)}.cloud .bad:empty{display:none}
+.pull{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:rgba(21,24,31,.28);touch-action:none}.clip:hover .pull{background:rgba(21,24,31,.6)}
+.tile b{font-weight:600}
+@media(max-width:860px){.rail button{font-size:11px;padding:5px 0}.rail .i{width:20px;height:20px}.keyrow{flex-wrap:wrap}.keyrow input,.keyrow select{flex:1 1 140px;min-width:0}}

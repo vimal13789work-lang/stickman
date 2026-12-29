@@ -30,12 +30,14 @@ const CharacterEngine = (() => {
     sad:{mood:"sad", rate:.88, stand:[[-.12, .1], [.12, .1], .1, .2]}, shy:{mood:"shy", rate:.95, stand:[[.35, .9], [.4, .95], .05, .16]}, coward:{mood:"scared", rate:1.1, stand:[[.6, 1.8], [.7, 1.8], .06, .06], shake:1}, nervous:{mood:"scared", rate:1.14, stand:[[.45, 1.2], [.5, 1.25], .03, .06], shake:.6},
     brave:{rate:1, stand:[[-.8, 1.5], [.8, -1.5], -.06, -.06]}, proud:{rate:.93, stand:[[-.8, 1.5], [.8, -1.5], -.12, -.14]}, clever:{mood:"wink", rate:1.02, stand:[[.5, 1.2], [.5, 2.1], .02, .04]}, naughty:{mood:"wink", rate:1.1, sway:.07}, kind:{mood:"happy", rate:.94, stand:[[.5, 1.5], [.5, 1.55], .04, .04]}, lazy:{mood:"sleep", rate:.82, stand:[[-.05, .1], [.1, .1], .14, .16]}, romantic:{mood:"love", rate:.92},
   };
-  const F0 = "hi_IN-priyamvada-medium", M0 = "hi_IN-pratham-medium", R0 = "hi_IN-rohan-medium";
+  const F0 = "kokoro-hf_alpha", F1 = "kokoro-hf_beta", M0 = "kokoro-hm_omega", R0 = "kokoro-hm_psi";
+  // पुरानी (Piper वाली) आवाज़ें लाइसेंस की वजह से हटा दी गईं। सेव किरदारों में उनका नाम मिले, तो सबसे मिलती जुलती Kokoro आवाज़
+  const voiceNow = (id, pitch = 1) => /^kokoro-/.test(id) ? id : /priyamvada/.test(id) ? (pitch < 1 ? F1 : F0) : /rohan/.test(id) ? R0 : M0;
   // तैयार आवाज़ें: एक ही बार में बोलने वाला, पिच और असर
-  const VOICE_TYPES = [[{voice:M0, pitch:1}, "आदमी"], [{voice:R0, pitch:.86}, "भारी आवाज़ वाला आदमी"], [{voice:M0, pitch:1.18}, "पतली आवाज़ वाला आदमी"], [{voice:R0, pitch:.9}, "बूढ़ा आदमी"], [{voice:M0, pitch:1.09}, "जवान लड़का"], [{voice:F0, pitch:1}, "औरत"], [{voice:F0, pitch:.84}, "भारी आवाज़ वाली औरत"], [{voice:F0, pitch:.9}, "बूढ़ी औरत"], [{voice:F0, pitch:1.08}, "जवान लड़की"], [{voice:F0, pitch:1.16}, "छोटा लड़का"], [{voice:F0, pitch:1.26}, "छोटी लड़की"], [{voice:F0, pitch:1.38}, "बहुत छोटा बच्चा"],
-    [{voice:R0, pitch:.72, vfx:"monster"}, "राक्षस"], [{voice:R0, pitch:.8, vfx:"echo"}, "भूत"], [{voice:F0, pitch:.8, vfx:"echo"}, "चुड़ैल"], [{voice:F0, pitch:1.32, vfx:"hall"}, "परी"], [{voice:M0, pitch:1, vfx:"robot"}, "रोबोट"], [{voice:R0, pitch:.95, vfx:"radio"}, "रेडियो वाला"], [{voice:R0, pitch:.82, vfx:"hall"}, "आकाशवाणी"]];
-  const BASE = {beast:"none", back:"none", aura:"none", arms:"two", legs:"normal", size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", trait:"none", photo:"", photoSize:1, color:"#1746d1", voice:"hi_IN-pratham-medium", pitch:1};
-  const F = "hi_IN-priyamvada-medium", M = "hi_IN-pratham-medium", M2 = "hi_IN-rohan-medium";
+  const VOICE_TYPES = [[{voice:M0, pitch:1}, "आदमी"], [{voice:R0, pitch:.86}, "भारी आवाज़ वाला आदमी"], [{voice:M0, pitch:1.18}, "पतली आवाज़ वाला आदमी"], [{voice:R0, pitch:.9}, "बूढ़ा आदमी"], [{voice:M0, pitch:1.09}, "जवान लड़का"], [{voice:F0, pitch:1}, "औरत"], [{voice:F1, pitch:.84}, "भारी आवाज़ वाली औरत"], [{voice:F1, pitch:.9}, "बूढ़ी औरत"], [{voice:F0, pitch:1.08}, "जवान लड़की"], [{voice:F0, pitch:1.16}, "छोटा लड़का"], [{voice:F0, pitch:1.26}, "छोटी लड़की"], [{voice:F0, pitch:1.38}, "बहुत छोटा बच्चा"],
+    [{voice:R0, pitch:.72, vfx:"monster"}, "राक्षस"], [{voice:R0, pitch:.8, vfx:"echo"}, "भूत"], [{voice:F1, pitch:.8, vfx:"echo"}, "चुड़ैल"], [{voice:F0, pitch:1.32, vfx:"hall"}, "परी"], [{voice:M0, pitch:1, vfx:"robot"}, "रोबोट"], [{voice:R0, pitch:.95, vfx:"radio"}, "रेडियो वाला"], [{voice:R0, pitch:.82, vfx:"hall"}, "आकाशवाणी"]];
+  const BASE = {beast:"none", back:"none", aura:"none", arms:"two", legs:"normal", size:"normal", body:"normal", hair:"none", hairColor:INK, hat:"none", glasses:"none", beard:"none", outfit:"none", head:"round", skin:"#ffffff", ink:INK, shoes:"none", held:"none", vfx:"none", trait:"none", photo:"", photoSize:1, color:"#1746d1", voice:M0, pitch:1};
+  const F = F0, M = M0, M2 = R0;
   const PRESETS = [
     {name:"राजू", color:"#1746d1", voice:M},
     {name:"मोहित", hair:"spikes", outfit:"shirt", color:"#b3401f", voice:M2},
@@ -151,7 +153,7 @@ const CharacterEngine = (() => {
     if (!/^data:image\/(webp|png|jpeg);base64,/.test(o.photo)) o.photo = "";
     o.photoSize = Math.max(.6, Math.min(2, +o.photoSize || 1));
     if (!/^#[0-9a-f]{6}$/i.test(o.color)) o.color = BASE.color;
-    o.pitch = Math.max(.65, Math.min(1.5, +o.pitch || 1));
+    o.pitch = Math.max(.65, Math.min(1.5, +o.pitch || 1)); o.voice = voiceNow(String(o.voice), o.pitch);
     return o;
   };
   for (const [k, n] of Creatures.list) OPTIONS.beast.push([k, n]);
@@ -168,7 +170,7 @@ const CharacterEngine = (() => {
     const e = {img:new Image(), ok:false}; photos.set(src, e); e.wait = e.img.decode ? (e.img.src = src, e.img.decode().then(() => { e.ok = true; Assets.onready(); }, () => {})) : Promise.resolve(); return null;
   }
   const photosReady = looks => Promise.all(looks.filter(l => l.photo).map(l => { photoOf(l.photo); return photos.get(l.photo).wait; }));
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY + "-v", "2"); return true; } catch { return false; } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY + "-v", "2"); window.onKept?.(KEY); return true; } catch { return false; } };
   save();
   const get = name => lib.find(c => same(c.name, name));
   // कहानी में ऐसा नाम हो जो लाइब्रेरी में नहीं है, तो उसे भी अपना एक रूप मिलता है।
@@ -188,11 +190,12 @@ const CharacterEngine = (() => {
     ["girl", /^(?:सीता|गीता|रीता|नीता|मीता|अनीता|सुनीता|कविता|सविता|ममता|नेहा|पूजा|प्रिया|रिया|दिया|सिया|काजल|कोमल|पायल|सोनल|अंजलि|अंजली|आरती|ज्योति|स्वाति|श्रुति|कीर्ति|दीप्ति|राधा|मीरा|सारा|तारा|आशा|उषा|निशा|दिशा|ईशा|रेखा|लता|शीला|सुधा|विद्या|काव्या|अनन्या|श्रेया|आराध्या|पिंकी|रिंकी|चिंकी|सोनी|मोनी|रोशनी|चाँदनी|शालिनी|नंदिनी|रागिनी|गुड़िया|मुन्नी|लक्ष्मी|सरस्वती|पार्वती|दुर्गा|गौरी|जूली|सोनिया|तान्या|फ़ातिमा|आयशा|ज़ोया|सना)$/i], ["girl", /(?:िका|ीता|िता|िया|ीना|मीना|ेखा|ाली|ानी|ुमी|्मी)$/]].map(([k, x]) => [k, new RegExp(Story.nfc(x.source), "i")]);
   const typeOf = name => { const n = Story.nfc(name).trim(), r = ROLES.find(x => x[1].test(n)); if (r) return r[0]; let s = 0; for (const c of n) s += c.codePointAt(0); return s % 2 ? "boy" : "man"; };
   function put(c){
-    c = complete(c); delete c.auto;
+    c = complete(c); delete c.auto; c.at = Date.now();
     const i = lib.findIndex(x => x.id === c.id);
     if (i < 0) lib.push(c); else lib[i] = c;
     return save();
   }
+  function replaceAll(list){ if (list?.length){ lib = list.map(complete); save(); } }
   function remove(id){ const i = lib.findIndex(c => c.id === id); if (i < 0) return () => {}; const [c] = lib.splice(i, 1); save(); return () => { lib.splice(i, 0, c); save(); }; }
   const nameError = (name, id) => {
     if (!name) return "नाम लिखो।";
@@ -292,6 +295,7 @@ const CharacterEngine = (() => {
       case "namaste":return pose([.55, 1.75], [.5, 1.8], [-.1, 0], [.1, 0], .14 * ease(t * 2), 0, .12);
       case "point":  return pose([-.28, .15], [1.5, .06 + S(t * 6) * .05], [-.2, 0], [.24, 0], .06);
       case "think":  return pose([.55, 1.1], [.45, 2.25], [-.12, 0], [.12, 0], 0, 0, .12 + S(t * 2) * .04);
+      case "hurt":   { const k = ease(t * 6) * (1 - ease((t - 1.1) / .6)); return pose([-.3 - k * 1.1, .15 + k * .5], [.3 + k * 1.3, .15 + k * .5], [-.16 - k * .3, 0], [.16 + k * .25, -k * .3], -.42 * k, 0, -.35 * k); }
       case "clap":   { const c = Math.abs(S(t * 9)) * .4; return pose([1.05 + c, .75], [1.05 - c, .75], [-.16, 0], [.16, 0]); }
       case "dance":  return pose([-1.9 + S(t * 7) * .6, -.7], [1.9 + S(t * 7) * .6, .7], [-.28 + S(t * 7) * .2, -.2], [.28 + S(t * 7) * .2, -.2], S(t * 7) * .14, Math.abs(S(t * 7)) * 12);
       case "laugh":  return pose([.5, 1.35], [.6, 1.35], [-.18, 0], [.18, 0], -.1 + S(t * 16) * .03, Math.abs(S(t * 13)) * 3, -.16);
@@ -606,11 +610,11 @@ const CharacterEngine = (() => {
     if (look.head === "cyclops"){ c.fillStyle = "#fff"; c.beginPath(); c.arc(12, -7, 13, 0, 7); c.fill(); c.lineWidth = 3; c.stroke(); c.fillStyle = "#227046"; c.beginPath(); c.arc(14, -6, face.blink ? 1 : 6, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(14.5, -6, face.blink ? 1 : 3, 0, 7); c.fill(); if (m === "angry"){ c.lineWidth = 5; line([-2, -24], [26, -18]); } c.lineWidth = 3.5; }
     if (eyeless){} else if (look.glasses === "dark"){ c.fillRect(-3, -13, 15, 12); c.fillRect(15, -13, 13, 12); line([-3, -11], [28, -11]); line([0, -10], [-28, -8]); }
     else if (m === "love") for (const ex of [4, 20]){ c.fillStyle = "#d6336c"; c.beginPath(); c.moveTo(ex, 2); c.bezierCurveTo(ex - 13, -8, ex - 5, -17, ex, -10); c.bezierCurveTo(ex + 5, -17, ex + 13, -8, ex, 2); c.fill(); c.fillStyle = INK; }
-    else if (m === "surprise" || m === "scared") for (const ex of [4, 21]){ c.fillStyle = "#fff"; c.lineWidth = 2.5; c.beginPath(); c.arc(ex, -7, 7.5, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(ex, -7, 2.4, 0, 7); c.fill(); }
+    else if (m === "surprise" || m === "scared") for (const ex of [4, 21]){ c.fillStyle = "#fff"; c.lineWidth = 2.5; c.beginPath(); c.arc(ex, -7, 7.5, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(ex + (face.look ? face.look[0] * 3 : 0), -7 + (face.look ? face.look[1] * 3 : 0), 2.4, 0, 7); c.fill(); }
     else if (m === "wink"){ line([1, -6], [9, -4]); c.beginPath(); c.ellipse(20, -6, 3.2, 4.2, 0, 0, 7); c.fill(); }
     else if (m === "laugh" || m === "cry" || m === "sleep" || m === "shy"){
       for (const ex of [5, 19]){ c.beginPath(); m === "laugh" || m === "shy" ? c.arc(ex, -3, 5, Math.PI, 0) : c.arc(ex, -7, 5, 0, Math.PI); c.stroke(); }
-    } else for (const ex of [5, 19]){ c.beginPath(); c.ellipse(ex, -6, 3.2, face.blink ? .8 : 4.2, 0, 0, 7); c.fill(); }
+    } else for (const e0 of [5, 19]){ const ex = e0 + (face.look ? face.look[0] * 2.6 : 0); c.beginPath(); c.ellipse(ex, -6 + (face.look ? face.look[1] * 3 : 0), 3.2, face.blink ? .8 : 4.2, 0, 0, 7); c.fill(); }
     if (m === "shy"){ c.fillStyle = "rgba(214,51,108,.4)"; c.beginPath(); c.arc(-3, 7, 6, 0, 7); c.arc(26, 6, 5, 0, 7); c.fill(); c.fillStyle = INK; }
     if (m === "scared" || m === "sad"){ c.lineWidth = 3; line([-2, -15], [7, -20]); line([26, -15], [18, -20]); c.lineWidth = 3.5; }
     if (look.glasses === "patch"){ c.fillStyle = INK; c.beginPath(); c.arc(20, -6, 8, 0, 7); c.fill(); c.lineWidth = 3; line([28, -10], [-26, -20]); c.lineWidth = 3.5; }
@@ -660,6 +664,14 @@ const CharacterEngine = (() => {
     c.restore();
     return headAt;
   }
+  /* किसी सीन में कपड़े या उम्र अलग हो तो वही किरदार, बस रूप थोड़ा बदला हुआ */
+  function dressed(look, wear, age){
+    if (!wear && !age) return look; const o = {...look}; if (wear && look.beast === "none") o.outfit = wear;
+    if (age === "kid"){ o.size = "kid"; o.beard = "none"; if (o.hair === "sides") o.hair = "short"; if (o.hairColor === "#a4abb3") o.hairColor = INK; o.pitch = Math.min(1.5, look.pitch * 1.28); }
+    if (age === "young"){ if (["tiny", "kid"].includes(o.size)) o.size = "normal"; if (o.hair === "sides") o.hair = "short"; if (o.hairColor === "#a4abb3") o.hairColor = INK; if (look.size === "kid") o.pitch = Math.max(.65, look.pitch * .84); }
+    if (age === "aged"){ if (["tiny", "kid"].includes(o.size)) o.size = "normal"; o.hairColor = "#a4abb3"; if (o.glasses === "none") o.glasses = "clear"; if (["short", "spikes", "curly", "mohawk", "none"].includes(o.hair)) o.hair = "sides"; o.held = o.held === "none" ? "stick" : o.held; o.pitch = Math.max(.65, look.pitch * (look.size === "kid" ? .72 : .9)); }
+    return o;
+  }
   // लाइब्रेरी और लाइनों में दिखने वाली छोटी तस्वीर
   function portrait(cv, look, {t = 0, wave = false, bust = false, act = "", mood = null, prop = null, ride = null} = {}){
     const c = cv.getContext("2d"), W = cv.width, H = cv.height;
@@ -678,5 +690,5 @@ const CharacterEngine = (() => {
     lib = lib.map(c => { if (c.beast !== "none" || c.photo) return c; const t = taleOf(c.name), id = t && t.beast || auto[c.head]; if (!id) return c; const fur = !(t && t.beast) && c.skin === "#ffffff" && c.hair !== "none" ? (c.hairColor === INK ? "#5a5e6b" : c.hairColor) : c.skin; return complete({...BASE, id:c.id, name:c.name, voice:c.voice, pitch:c.pitch, vfx:c.vfx, trait:c.trait, color:c.color, size:"normal", beast:id, skin:fur}); });
     if (save()) localStorage.setItem(KEY + "-beasts", "1");
   } } catch {}
-  return {gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, stand, seat, talk, walk, action, mix, ease}};
+  return {replaceAll, voiceNow, dressed, prop, gallery, taleOf, TRAIT, VOICE_TYPES, typeOf, TYPES, randomOf, reload, photosReady, BASE, COLORS, sizeOf:look => SIZE[look.size] * (look.beast !== "none" ? Math.max(.5, Creatures.tall(look.beast) / 236) : 1), OPTIONS, INK, list:() => lib, get, resolve, put, remove, nameError, random, complete, textColor, portrait, draw, poses:{idle, stand, seat, talk, walk, action, mix, ease}};
 })();

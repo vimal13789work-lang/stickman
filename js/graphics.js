@@ -5,7 +5,7 @@ const GraphicsEngine = (() => {
   const {poses:{idle, stand, seat, talk, walk, action, mix, ease}, INK, textColor} = CharacterEngine;
   const FONTS = {hand:'Kalam,"Nirmala UI","Noto Sans Devanagari",sans-serif', plain:'Mukta,"Nirmala UI","Noto Sans Devanagari",sans-serif', heavy:'"Baloo 2","Nirmala UI","Noto Sans Devanagari",sans-serif'};
   const rnd = i => { const x = S(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy", cook:"happy", cycle:"happy", tired:"sad", ache:"sad", shiver:"scared", hide:"scared", shout:"angry", push:"angry", thumbs:"happy", comfort:"happy", smile:"happy", pray:"sleep", tease:"wink", dizzy:"surprise", sneeze:"sleep", cough:"sad", facepalm:"sad", proud:"happy", guitar:"happy", flute:"sleep", stretch:"sleep", beckon:"happy", lookdown:"sad", swim:"happy", limp:"sad", give:"happy", photo:"wink", roar:"angry", attack:"angry", firebreath:"angry", swordfight:"angry", arrow:"angry", bless:"happy", magic:"happy", wag:"happy"};
+  const MOOD = {laugh:"laugh", cry:"cry", angry:"angry", dance:"laugh", surprise:"surprise", scared:"scared", shy:"shy", sleep:"sleep", victory:"laugh", selfie:"happy", fall:"surprise", hug:"love", kick:"angry", punch:"angry", sing:"happy", cook:"happy", cycle:"happy", tired:"sad", ache:"sad", shiver:"scared", hide:"scared", shout:"angry", push:"angry", thumbs:"happy", comfort:"happy", smile:"happy", pray:"sleep", tease:"wink", dizzy:"surprise", sneeze:"sleep", cough:"sad", facepalm:"sad", proud:"happy", guitar:"happy", flute:"sleep", stretch:"sleep", beckon:"happy", lookdown:"sad", swim:"happy", limp:"sad", give:"happy", photo:"wink", roar:"angry", attack:"angry", firebreath:"angry", swordfight:"angry", arrow:"angry", hurt:"cry", bless:"happy", magic:"happy", wag:"happy"};
   const PROP = {phone:"phone", selfie:"phone", read:"book", drink:"cup", eat:"food", bat:"bat", sing:"mic", drum:"dhol", write:"pen", cook:"ladle", sweep:"broom", photo:"camera", flute:"flute", guitar:"guitar", dig:"shovel", throw:"ball", catch:"ball", lift:"box", give:"gift", limp:"stick", magic:"wand", swordfight:"sword", arrow:"bow"};
   const RIDE = {cycle:"cycle", drive:"car", knock:"door", cook:"stove", type:"desk", climb:"ladder", push:"crate", pull:"rope", swim:"water", hide:"bush"};
   // घर के बाहर वाली जगहें: रात में चाँद तारे और दोपहर में धूप यहीं दिखती है
@@ -89,7 +89,7 @@ const GraphicsEngine = (() => {
     }
     if (kind === "snow"){ c.fillStyle = "#fff"; c.strokeStyle = "#8fb0d0"; c.lineWidth = 1.5; each(90, (i, a, b) => { const y = ((b + t * (.09 + a * .07)) % 1) * (H + 20) - 10, x = a * W + S(t + i) * 22; c.beginPath(); c.arc(x, y, 3 + a * 4, 0, 7); c.fill(); c.stroke(); }); }
     if (kind === "leaves" || kind === "petals") each(34, (i, a, b) => { const y = ((b + t * (.1 + a * .06)) % 1) * (H + 40) - 20, x = ((a + t * .03) % 1) * W + S(t * 1.4 + i) * 40; c.save(); c.translate(x, y); c.rotate(t * 1.5 + i); c.fillStyle = kind === "leaves" ? ["#c2702d", "#d9a03a", "#8a9a3a"][i % 3] : ["#e58ab0", "#f2c230", "#f0a0a0"][i % 3]; c.beginPath(); c.ellipse(0, 0, 11, 5, 0, 0, 7); c.fill(); c.restore(); });
-    if (kind === "fog") for (let i = 0; i < 6; i++){ const x = ((i * .23 + t * .02) % 1.4 - .2) * W, y = H * (.35 + (i % 3) * .16), g = c.createRadialGradient(x, y, 0, x, y, W * .34); g.addColorStop(0, "rgba(225,230,235,.75)"); g.addColorStop(1, "rgba(225,230,235,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    if (kind === "fog") { const m = ScenesEngine.blob("228,233,238"); for (let i = 0; i < 6; i++){ const x = ((i * .23 + t * .02) % 1.4 - .2) * W, y = H * (.4 + (i % 3) * .15); c.globalAlpha = .62; c.drawImage(m, x - W * .36, y - H * .24, W * .72, H * .48); } }
     c.restore();
   }
   function light(c, kind, W, H, scene, t){
@@ -174,23 +174,21 @@ const GraphicsEngine = (() => {
     }
     lines(c, rows, x, y - (rows.length - 1) * lh / 2 + fs * .33, lh, color, done, 0); c.restore();
   }
-  function card(c, W, H, title, sub, k, font){
-    c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = k; c.fillStyle = INK; c.textAlign = "center";
+  function card(c, W, H, title, sub, k, font, dark){
+    c.fillStyle = dark ? "#1b1e27" : "#fff"; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = k; c.fillStyle = dark ? "#fff3cf" : INK; c.textAlign = "center";
     let fs = W * .085 + 4, rows; do { fs -= 4; c.font = `700 ${fs}px ${font}`; rows = wrap(c, title, W * .84); } while (fs > 26 && (rows.length > 3 || rows.some(r => c.measureText(r).width > W * .9)));
     let y = H * .47 - (rows.length - 1) * fs * .65; for (const r of rows){ c.fillText(r, W / 2, y); y += fs * 1.3; }
     if (sub){ c.font = `400 ${Math.max(24, W * .028)}px ${font}`; c.fillStyle = "#56616b"; c.fillText(sub, W / 2, y + 4, W * .86); }
     c.restore();
   }
 
-  // धीरे शुरू, बीच में बराबर रफ़्तार, धीरे रुकना
-  function glide(q, len){ const r = Math.min(.38, len / 2), v = 1 / (len - r); return q <= 0 ? 0 : q >= len ? 1 : q < r ? v * q * q / (2 * r) : q < len - r ? v * (q - r / 2) : 1 - v * (len - q) ** 2 / (2 * r); }
   // एक्शन में जाते समय ज़रा सा आगे निकलकर टिकना
   const spring = x => x >= 1 ? 1 : x <= 0 ? 0 : 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
   /* पूरी कहानी में सबसे दमदार पल चुनकर थंबनेल: किरदार पास से, और ऊपर बड़ा नाम */
-  function thumb(T, set, title){
+  function thumb(T, set, title, nth = 0){
     const cv = document.createElement("canvas"); cv.width = T.W; cv.height = T.H; const c = cv.getContext("2d"), {W, H} = T; if (!T.beats.length) return cv;
     const score = b => (b.who ? 3 : 0) + (BIG[b.action] ? 3 : b.action ? 2 : 0) + (b.item.mood || b.item.tone ? 1.5 : 0) + (b.item.fx ? 1.5 : 0) + (/[!?]/.test(b.say) ? 1 : 0) + Math.min(2, Object.values(b.to).filter(x => x > 0 && x < W).length * .7) - (["exit", "sleep", "hide"].includes(b.action) ? 4 : 0);
-    const best = T.beats.reduce((a, b) => score(b) > score(a) + .01 ? b : a), t = best.t0 + Math.min(1.05, best.dur * .55), item = best.item, cam = item.cam;
+    const ranked = T.beats.filter(b => !b.card).map((b, i) => [score(b) - i * .001, b]).sort((a, b) => b[0] - a[0]).map(x => x[1]), best = ranked[Math.min(ranked.length - 1, nth * Math.max(1, Math.min(2, Math.floor(ranked.length / 4))))] || T.beats[0], t = best.t0 + Math.min(1.05, best.dur * .55), item = best.item, cam = item.cam;
     c.setTransform(1, 0, 0, 1, 0, 0); item.cam = "out"; try { frame(c, {...T, intro:0}, t, {...set, captions:"none", names:false, bar:false, watermark:"", outro:"", autocam:"none"}); } finally { if (cam === undefined) delete item.cam; else item.cam = cam; } theme(c, T, t, {...set, quality:"1"});
     if (title){ let fs = W * (H > W ? .14 : .105), rows; do { fs -= 4; c.font = `700 ${fs}px ${FONTS.heavy}`; rows = wrap(c, title, W * .9); } while (fs > 30 && (rows.length > 2 || rows.some(q => c.measureText(q).width > W * .92)));
       c.textAlign = "center"; c.lineJoin = "round"; const lh = fs * 1.16, top = H * .035 + fs; const pad = c.createLinearGradient(0, 0, 0, top + rows.length * lh); pad.addColorStop(0, "rgba(255,210,63,.95)"); pad.addColorStop(.7, "rgba(255,210,63,.75)"); pad.addColorStop(1, "rgba(255,210,63,0)"); c.fillStyle = pad; c.fillRect(0, 0, W, top + rows.length * lh);
@@ -213,84 +211,135 @@ const GraphicsEngine = (() => {
     if (set.theme === "old"){ c.strokeStyle = "rgba(60,40,20,.35)"; c.lineWidth = 1.5; const k = Math.floor(t * 12); for (let i = 0; i < 4; i++){ const x = rnd(k + i * 31) * T.W; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 4, T.H); c.stroke(); } }
     c.restore();
   }
+  // बोलने वाले की बात पर सुनने वाले का चेहरा
+  function reaction(b, trait){
+    const i = b.item, m = i.mood, a = b.action, tn = i.tone, s = b.say || "";
+    if (tn === "shout" || tn === "angry" || m === "angry" || ["angry", "shout", "roar"].includes(a)) return ["angry", "brave", "strict", "proud"].includes(trait) ? "angry" : "scared";
+    if (tn === "cry" || ["cry", "sad"].includes(m) || ["cry", "ache", "fall", "hurt"].includes(a)) return "sad";
+    if (["magic", "firebreath", "vanish", "fly"].includes(a) || ["boom", "fireworks"].includes(i.fx)) return "surprise";
+    if (tn === "laugh" || m === "laugh" || ["laugh", "dance", "victory", "tease", "sing"].includes(a) || /हा\s*हा|मज़ाक/.test(s)) return "laugh";
+    if (m === "love" || a === "hug") return "shy"; if (m === "scared" || tn === "scared" || a === "scared") return "scared";
+    if (m === "surprise" || a === "surprise" || /[!！]{2,}/.test(s)) return "surprise"; if (m === "happy" || tn === "soft" || ["namaste", "wave", "clap", "thumbs", "bless", "give", "smile"].includes(a)) return "happy"; return null;
+  }
+  /* अपनी फ़ोटो या छोटा वीडियो: एक बार सही नाप में काटकर रखते हैं, धीमा ज़ूम चलाते समय होता है */
+  const covers = new Map(), masks = new Map();
+  function photo(c, place, W, H, q, since, cam){
+    let img = null; if (place.vid){ const l = Assets.frames(place.bg); if (l && l.length){ const n = Math.floor(since * 10) % (l.length * 2 - 1 || 1); img = l[n < l.length ? n : l.length * 2 - 2 - n]; } } else img = Assets.image(place.bg); if (!img) return false;
+    const cover = (cc, w, h) => { const k = Math.max(w / img.width, h / img.height); cc.imageSmoothingQuality = "high"; cc.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k); };
+    c.save(); ScenesEngine.shift(c, cam, cam.z, cam.fx, cam.fy); if (place.zoom){ const k = 1 + Math.min(.16, since * .008); c.translate(W / 2, H * .45); c.scale(k, k); c.translate(-W / 2, -H * .45); }
+    if (place.vid) cover(c, W, H); else { const key = [place.bg, W, H, q].join("|"); let cv = covers.get(key); if (!cv){ if (covers.size > 5) covers.delete(covers.keys().next().value); cv = ScenesEngine.newCanvas(W * q, H * q); cover(ScenesEngine.ctxOf(cv), cv.width, cv.height); covers.set(key, cv); } c.drawImage(cv, 0, 0, W, H); }
+    light(c, place.light, W, H, "", 0); c.restore(); return true;
+  }
+  // फ़्लैशबैक: किनारे सफ़ेद और रंग फीका। नक्शा एक बार बनता है
+  function memory(c, W, H){ const k = W + "x" + H; let m = masks.get(k); if (!m){ m = ScenesEngine.newCanvas(W / 4, H / 4); const cc = ScenesEngine.ctxOf(m), g = cc.createRadialGradient(W / 8, H / 8, Math.min(W, H) / 12, W / 8, H / 8, Math.hypot(W, H) / 7.4); g.addColorStop(0, "rgba(250,232,196,.12)"); g.addColorStop(.6, "rgba(250,236,208,.42)"); g.addColorStop(1, "rgba(255,250,238,.96)"); cc.fillStyle = g; cc.fillRect(0, 0, W / 4, H / 4); masks.set(k, m); } c.drawImage(m, 0, 0, W, H); }
+  // कैमरा कंधे के पीछे हो, तो सुनने वाले की पीठ सामने कोने में
+  function shoulder(c, look, W, H, sd, t){
+    const k = H / 330 * (W > H ? 1 : .62), x = W / 2 + sd * W * .37, y = H * 1.03; c.save(); c.translate(x, y); c.scale(k, k); c.rotate(-sd * .04 + S(t * 1.2) * .008); c.lineWidth = 6.5; c.lineCap = c.lineJoin = "round"; c.strokeStyle = look.ink;
+    c.fillStyle = look.outfit === "none" ? "#dfe3ec" : look.color; c.beginPath(); c.moveTo(-44, 20); c.quadraticCurveTo(-42, -34, -12, -42); c.lineTo(12, -42); c.quadraticCurveTo(42, -34, 44, 20); c.fill(); c.stroke();
+    const hair = look.beast !== "none" ? (Creatures.SPEC[look.beast].c || "#888888") : look.hat !== "none" ? look.color : look.hair !== "none" ? look.hairColor : look.skin; c.fillStyle = look.skin; c.beginPath(); c.arc(0, -78, 33, 0, 7); c.fill(); c.stroke(); c.fillStyle = hair; c.beginPath(); c.arc(0, -80, 31, Math.PI * .92, Math.PI * 2.08); c.quadraticCurveTo(0, -52, -30, -72); c.fill(); if (look.hair === "long" || look.hair === "braids"){ c.beginPath(); c.roundRect(-31, -84, 62, 74, 18); c.fill(); }
+    c.restore();
+  }
   function frame(c, T, t, set){
-    const {W, H} = T, font = FONTS[set.font], g = H * (H > W ? .7 : .74);
+    const {W, H} = T, font = FONTS[set.font], g = H * (H > W ? .7 : .74), Q = +set.quality;
     if (T.intro && t < T.intro) return card(c, W, H, set.title, set.subtitle, ease(t / .4) * ease((T.intro - t) / .3), font);
     if (T.beats.length && set.outro && t > T.total - 2.6) return card(c, W, H, set.outro, "", ease((t - T.total + 2.6) / .4), font);
-    const last = T.beats[T.beats.length - 1], b = T.beats.find(q => t < q.t0 + q.dur) || last;
-    if (!b) return backdrop(c, {scene:"plain"}, W, H, g, t);
-    const q = Math.max(0, Math.min(t - b.t0, b.dur)), sq = q - Story.LEAD, MOVES = Story.MOVES, it = b.item;
-    const X = k => b.from[k] + (b.to[k] - b.from[k]) * (b.who === k && MOVES[b.action] ? glide(q, b.act) : 1);
-    const on = k => X(k) > -100 && X(k) < W + 100;
+    const last = T.beats[T.beats.length - 1], b = T.beats.find(q => t < q.t0 + q.dur) || last, color3 = set.bgstyle !== "line", opt = {q:Q, life:set.life, depth:set.depth, blur:set.blur, front:set.front};
+    const home = {z:1, fx:W / 2, fy:H / 2, cx:W / 2, cy:H / 2, tilt:0};
+    if (!b) return color3 ? void ScenesEngine.draw(c, {scene:"plain"}, W, H, g, t, home, opt) : backdrop(c, {scene:"plain"}, W, H, g, t);
+    if (b.card) return card(c, W, H, b.card, "", ease((t - b.t0) / .4) * ease((b.t0 + b.dur - t) / .35), font, true);
+    const q = Math.max(0, Math.min(t - b.t0, b.dur)), sq = q - Story.LEAD, MOVES = Story.MOVES, it = b.item, slow = b.slow;
+    const X = k => Story.xAt(b, k, q), on = k => k in b.from && X(k) > -100 && X(k) < W + 100, dep = (n, k) => n.dep[k] || 0, gy = d => g + (d < 0 ? d * .03 : d * .05) * H, zs = d => 1 + d * .16;
+    const lookOf = (n, k) => { const i = T.names.indexOf(k), w = n.place.wear?.[k], a = n.place.age?.[k]; if (!w && !a) return T.cast[i]; const m = T.dressed ||= {}, id = [k, w, a].join("|"); return m[id] ||= CharacterEngine.dressed(T.cast[i], w, a); };
+    const other = (n, k, at) => Object.keys(n.from).filter(o => o !== k && Story.xAt(n, o, at) > -100 && Story.xAt(n, o, at) < W + 100).sort((m, o) => Math.abs(Story.xAt(n, m, at) - Story.xAt(n, k, at)) - Math.abs(Story.xAt(n, o, at) - Story.xAt(n, k, at)))[0];
 
     /* कैमरा: z = कितना पास, (fx, fy) = किस पर। पिछली लाइन की जगह से नई जगह तक अपने आप सरकता है। */
     const aim = (n, at) => {
-      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? n.from[who] + (n.to[who] - n.from[who]) * (MOVES[n.action] ? glide(at, n.act) : 1) : W / 2;
-      let z = 1;
-      if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, tilt:1.25, shake:1.06}[own] || 1;
+      if (n.card) return {z:1, fx:W / 2, fy:H / 2};
+      const own = n.item.cam, mid = {z:1, fx:W / 2, fy:H / 2}, who = n.who, x = who ? Story.xAt(n, who, at) : W / 2, a = n.action, mate = who && other(n, who, at);
+      let z = 1, two = own === "two", over = own === "over";
+      if (own) z = {in:1.55, face:2.15, out:1 + .5 * at / n.dur, pan:1.3, tilt:1.25, shake:1.06, follow:1.5}[own] || 1;
       else if (!who || set.autocam === "none") z = 1;
       else if (set.autocam === "soft") z = 1.2; else if (set.autocam === "close") z = 1.75;
-      else { // अपने आप: बोलने वाले पर पास, बीच बीच में पूरा सीन, और बड़े एक्शन पर थोड़ा दूर
-        const k = T.beats.indexOf(n), wide = n.first;
-        let run = 0; for (let p = k; p >= 0 && !T.beats[p].first; p--) if (T.beats[p].who) run++;
-        z = wide || run % 4 === 0 ? 1 : MOVES[n.action] || n.action === "shake" ? 1.12 : BIG[n.action] ? 1.25 : 1.7;
+      else { // अपने आप: बोलने वाले पर पास, बीच बीच में दोनों साथ, कंधे के ऊपर से, या पूरा सीन; बड़े एक्शन पर थोड़ा दूर
+        const k = T.beats.indexOf(n), big = MOVES[a] || a === "shake" || BIG[a] || n.item.also || n.item.then || n.give || n.mount[who]; let run = 0; for (let p = k; p >= 0 && !T.beats[p].first; p--) if (T.beats[p].who) run++;
+        if (n.first || run % 5 === 0) z = 1; else if (big) z = MOVES[a] ? 1.2 : 1.25; else if (mate && run % 5 === 2) two = true; else if (mate && run % 5 === 4 && n.talk > 1.2) over = true; else z = 1.7;
       }
       if (own === "pan") return {z, fx:W * (.38 + .24 * at / n.dur), fy:H / 2};
+      if (two && mate){ const m = Story.xAt(n, mate, at); return {z:Math.max(1, Math.min(1.55, W / (Math.abs(m - x) + 380 * n.size))), fx:(x + m) / 2, fy:g - 150 * n.size}; }
+      if (over && mate){ const sd = Math.sign(Story.xAt(n, mate, at) - x) || 1; return {z:1.8, fx:x + sd * W * .09, fy:g - 185 * n.size, over:mate, sd}; }
       if (z <= 1 || !who || x < -100 || x > W + 100) return own && z > 1 ? {...mid, z} : mid;
-      const top = CharacterEngine.sizeOf(T.cast[T.names.indexOf(who)]) * n.size * 236; return {z, fx:x, fy:own === "face" ? g - top : g - top * .72};
+      const top = CharacterEngine.sizeOf(lookOf(n, who)) * n.size * zs(dep(n, who)) * 236 + (n.mount[who] ? 110 * n.size : 0), dir = own === "follow" ? Math.sign(n.to[who] - n.from[who]) : 0; return {z, fx:x + dir * W * .06, fy:own === "face" ? g - top : g - top * .72};
     };
-    const now = aim(b, q), before = !b.first && T.beats[T.beats.indexOf(b) - 1], was = before ? aim(before, before.dur) : now, k0 = ease(q / .6), io = ease(q / .45) * ease((b.dur - q) / .3);
+    const now = aim(b, q), before = !b.first && T.beats[T.beats.indexOf(b) - 1], was = before ? aim(before, before.dur) : now, k0 = now.over || was.over ? 1 : ease(q / .6), io = ease(q / .45) * ease((b.dur - q) / .3); // कंधे वाला शॉट सीधे कट से आता है
     const z = was.z + (now.z - was.z) * k0; let fx = was.fx + (now.fx - was.fx) * k0, fy = was.fy + (now.fy - was.fy) * k0;
     const tilt = it.cam === "tilt" ? .07 * io : 0, shake = it.cam === "shake" ? io : 0, dx = S(t * 61) * 9 * shake, dy = S(t * 47) * 7 * shake;
     fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, fx)); fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, fy));
-    c.save(); c.translate(W / 2 + dx, H / 2 + dy); c.rotate(tilt); c.scale(z, z); c.translate(-fx, -fy);
-    backdrop(c, b.place, W, H, g, t);
-
     let head = null, side = 1;
-    T.names.forEach((k, i) => {
-      if (!on(k)) return;
-      const x = X(k), me = b.who === k, moving = me && MOVES[b.action] && q < b.act && b.from[k] !== b.to[k], look = T.cast[i];
-      const speaking = me && sq >= 0 && sq < b.talk;
-      const target = !me && b.who && on(b.who) ? b.who : T.names.filter(n => n !== k && on(n)).sort((m, n) => Math.abs(X(m) - x) - Math.abs(X(n) - x))[0];
-      let dir = target ? (X(target) >= x ? 1 : -1) : (x > W / 2 ? -1 : 1);
-      if (moving) dir = b.to[k] > b.from[k] ? 1 : -1;
+
+    // पूरी दुनिया एक कैमरे से; only = सिर्फ़ यही किरदार (स्प्लिट स्क्रीन में)
+    const world = (place, cam, only) => {
+      const since = t - b.s0, own = place.bg && photo(c, place, W, H, Q, since, cam), back = !own && color3 ? ScenesEngine.draw(c, place, W, H, g, t, cam, opt) : null;
+      c.save(); ScenesEngine.shift(c, cam, cam.z, cam.fx, cam.fy);
+      if (!own && !color3){ backdrop(c, place, W, H, g, t); light(c, place.light, W, H, place.scene, t); }
+      const tone = back ? back.tone : ScenesEngine.same, dim = back ? back.dim : ["night", "dark"].includes(place.light);
+      if (place.crowd) ScenesEngine.crowd(c, place.crowd, W, g, t, Q, tone);
+      const cast = T.names.filter(k => on(k) && (!only || only.includes(k))), list = [...cast.map(k => [dep(b, k), 1, k]), ...(place.props || []).map(p => [p.d / 10 - .01, 0, p])].sort((m, n) => m[0] - n[0] || m[1] - n[1]);
+      for (const [d, kind, k] of list) kind ? (k !== now.over || only) && person(k, d, cast, dim) : ScenesEngine.prop(c, k.k, k.x / 100 * W, gy(d), b.size * zs(d) * 1.05, t, tone, dim);
+      if (b.give && (!only || only.includes(b.give.from))){ const u = (q - b.give.t) / .5; if (u > 0 && u < 1){ const x0 = X(b.give.from), x1 = X(b.give.to), sd = Math.sign(x1 - x0) || 1, v = ease(u); c.save(); c.translate(x0 + sd * 62 * b.size + (x1 - x0 - sd * 124 * b.size) * v, g - 118 * b.size - S(v * Math.PI) * 40); c.scale(b.size, b.size); c.strokeStyle = INK; CharacterEngine.prop(c, b.give.kind, 0, 0, "#d9574a", t); c.restore(); } }
+      if (!(back && back.room) && !(place.scene === "cave" && !own)) weather(c, place.weather, W, H, t);
+      return back;
+    };
+    const person = (k, d, cast, dim) => {
+      const i = T.names.indexOf(k), x = X(k), me = b.who === k, size = b.size * zs(d), y = gy(d), got = b.give && q > b.give.t ? (b.give.to === k ? (q > b.give.t + .5 ? b.give.kind : "") : b.give.from === k && b.give.kind !== "gift" ? "none" : "") : ""; let look = lookOf(b, k); const hand = got || b.held[k]; if (hand && look.beast === "none") look = {...look, held:hand};
+      const seg = Story.segAt(b, k, q), a = seg ? seg.a : "", qs = seg ? q - seg.t : 0, mount = b.mount[k], more = seg && b.segs[k][b.segs[k].indexOf(seg) + 1];
+      const speaking = me && sq >= 0 && sq < b.talk, moving = seg && MOVES[a] && qs < seg.len && seg.from !== seg.to;
+      const others = cast.filter(n => n !== k).sort((m, n) => Math.abs(X(m) - x) - Math.abs(X(n) - x)), target = !me && b.who && cast.includes(b.who) ? b.who : others[0], eye = me && others.length > 1 ? others[Math.floor(t / 2.4) % others.length] : target;
+      let dir = target ? (X(target) >= x ? 1 : -1) : (x > W / 2 ? -1 : 1); if (moving) dir = seg.to > seg.from ? 1 : -1;
+      const tall = n => CharacterEngine.sizeOf(lookOf(b, n)), gaze = eye ? [Math.sign((X(eye) - x) * dir) || 1, Math.max(-1, Math.min(1, (tall(k) - tall(eye)) * 2.2))] : null;
       const sw = b.sit0[k] === b.sit1[k] ? +b.sit1[k] : (b.sit1[k] ? ease(q / .45) : 1 - ease(q / .45));
-      let P = mix(stand(t, i * 2, look.trait, look.held), seat(t), sw);
-      const edge = (at, len, r) => ease(at / r) * ease((len - at) / r);
-      const legs = v => { if (sw > .5) for (const j of [4, 5, 6, 7]) v[j] = P[j]; return v; };
-      let open = 0, lips = null, mood = (me ? it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[b.action] : null) || (CharacterEngine.TRAIT[look.trait] || {}).mood || null, turn = 0, shift = 0, prop = null, ride = null;
+      let P = mix(stand(t, i * 2, look.trait, look.held), seat(t), mount ? 1 : sw);
+      const edge = (at, len, r) => ease(at / r) * ease((len - at) / r), legs = v => { if (sw > .5 || mount) for (const j of [4, 5, 6, 7]) v[j] = P[j]; return v; };
+      let open = 0, lips = null, turn = 0, off = 0, prop = null, ride = null, mood = (me ? it.mood || (it.tone && Story.TONE[it.tone].mood) || MOOD[a] : MOOD[a]) || (!me && b.who && set.react && sq > .35 && !(b.item.also || []).some(o => o.who === k) ? reaction(b, look.trait) : null) || (CharacterEngine.TRAIT[look.trait] || {}).mood || null;
       if (speaking){
-        const clip = b.clip;
-        if (clip) lips = AudioEngine.mouth(clip, b.say, sq);
+        const clip = b.clip; if (clip) lips = AudioEngine.mouth(clip, b.say, sq);
         open = clip ? AudioEngine.level(clip, sq) : Math.abs(S(t * 10.5) * S(t * 6.7 + 1)) + .1;
-        const v = talk(t, clip ? AudioEngine.power(clip, sq) : .6); for (const j of [4, 5, 6, 7]) v[j] = P[j];
-        P = mix(P, v, edge(sq, b.talk, .25));
+        const v = talk(t, clip ? AudioEngine.power(clip, sq) : .6); for (const j of [4, 5, 6, 7]) v[j] = P[j]; P = mix(P, v, edge(sq, b.talk, .25));
       } else if (!me && b.who && set.react){ P = P.slice(); P[10] += Math.max(0, S(t * 2.2 + i)) * .09; }
-      if (me && b.action){
-        const a = b.action, own = {run:1, sneak:1, cycle:1, drive:1, crawl:1, limp:1, swim:1}[a], after = a === "hug" ? b.act : 0;
-        if (moving) P = mix(P, own ? action(a, q) : walk(Math.abs(x - b.from[k]) * .0357 * 1.25 / b.size), edge(q, b.act, .15));
-        if (moving && a === "sneak"){ const w = walk(q * 5); for (const j of [4, 6]) P[j] = w[j] * .8; P[5] = w[5] - .35; P[7] = w[7] - .35; }
-        const span = (a === "jump" ? 2 : b.dur - .1), qa = q - after, ap = (!own || !moving) && qa >= 0 && q < span ? action(a, qa) : null;
-        if (ap) P = mix(P, legs(ap), Math.min(spring(qa / .34), ease((span - after - qa) / .26)));
-        if (a === "laugh" && !speaking && !b.clip) open = .5;
-        if (a === "spin") turn = q * 7;
-        if (a === "no" || a === "search") shift = S(q * (a === "no" ? 9 : 2.4)) * 7;
-        if (q < span){ prop = PROP[a] || null; ride = RIDE[a] || null; }
+      const span = seg ? (more ? more.t - seg.t : a === "jump" ? 2 * slow : b.dur - seg.t - .1) : 0;
+      if (a){
+        const gait = {run:1, sneak:1, cycle:1, drive:1, crawl:1, limp:1, swim:1}[a], after = a === "hug" ? seg.len : 0;
+        if (moving && !mount){ P = mix(P, gait ? action(a, qs / slow) : walk(Math.abs(x - seg.from) * .0357 * 1.25 / size), edge(qs, seg.len, .15)); if (a === "sneak"){ const w = walk(qs / slow * 5); for (const j of [4, 6]) P[j] = w[j] * .8; P[5] = w[5] - .35; P[7] = w[7] - .35; } }
+        const qa = qs - after, ap = (!gait || !moving) && !(mount && MOVES[a]) && qa >= 0 && qs < span ? action(a, qa / slow) : null;
+        if (ap) P = mix(P, legs(ap), Math.min(spring(qa / .34 / slow), ease((span - after - qa) / .26)));
+        if (a === "laugh" && !speaking && !b.clip) open = .5; if (a === "spin") turn = qs / slow * 7; if (a === "no" || a === "search") off = S(qs / slow * (a === "no" ? 9 : 2.4)) * 7;
+        if (qs < span){ prop = a === "give" && b.give && b.give.from === k ? (q < b.give.t ? b.give.kind : null) : PROP[a] || null; ride = mount ? null : RIDE[a] || null; }
       }
-      if (me && b.action === "vanish"){ c.save(); c.globalAlpha = Math.max(0, 1 - ease((q - Math.max(.5, b.talk)) / .7)); }
-      const at = CharacterEngine.draw(c, {x, ground:g, z:b.size, dir, pose:P, look, name:set.names ? k : "", font,
-        face:{mood, open, lips, act:me && q < b.dur - .1 ? b.action : "", q, moving, dist:Math.abs(x - b.from[k]) / b.size, blink:(t + i * 1.3) % 3.4 < .12, stool:ride ? 0 : sw, t, turn, shift, prop, ride}});
-      if (me && b.action === "vanish") c.restore();
+      if (a === "vanish"){ c.save(); c.globalAlpha = Math.max(0, 1 - ease((q - Math.max(.5, b.talk)) / .7)); }
+      if (dim) ScenesEngine.halo(c, x, y - 118 * size, 215 * size, .5, "255,248,228"); // रात में किरदार के पीछे हल्की रोशनी, ताकि काली लाइनें साफ़ दिखें
+      let lift = 0; if (mount){ const sp = Creatures.SPEC[mount], step = moving ? S(Math.abs(x - seg.from) * .06) * 4 : 0; lift = (sp.H ? sp.H + sp.D * .55 : Creatures.tall(mount) * .5) * size + step; Creatures.draw(c, {x, ground:y, z:size, dir, look:{...CharacterEngine.BASE, beast:mount}, face:{open:0, t, q:qs, act:moving ? "walk" : "", moving, dist:moving ? Math.abs(x - seg.from) / size : 0, blink:(t + i) % 3.9 < .12}}); }
+      const at = CharacterEngine.draw(c, {x, ground:y - lift, z:size * (mount ? .82 : 1), dir, pose:P, look, name:set.names ? k : "", font, face:{mood, open, lips, act:seg && qs < span ? a : "", q:qs / slow, moving, dist:seg ? Math.abs(x - seg.from) / size : 0, blink:(t + i * 1.3) % 3.4 < .12, stool:ride || mount ? 0 : sw, t, turn, shift:off, look:gaze, prop, ride}});
+      if (a === "vanish") c.restore();
+      if (seg && seg.auto && qs < 1.1) mark(c, "ex", at, qs, -dir);
       if (me){ head = at; side = dir; }
-    });
-    weather(c, b.place.weather, W, H, t); light(c, b.place.light, W, H, b.place.bg ? "" : b.place.scene, t);
-    const mk = it.mark || (set.automark && MARK[b.action]); if (mk && head) mark(c, mk, head, q, -side);
-    const glow = it.fx || {magic:"sparkle", bless:"sparkle", vanish:"smoke"}[b.action]; if (glow) effect(c, glow, q, b.dur, W, H, head);
+    };
+
+    const split = b.place.split && Object.keys(b.from).filter(on), cam = {z, fx, fy, cx:W / 2 + dx, cy:H / 2 + dy, tilt};
+    if (split && split.length > 1){ // दो जगह एक साथ, जैसे फ़ोन पर बात
+      split.forEach((k, n) => { if (n > 1) return; const pl = n ? {...b.place, scene:b.place.split, bg:undefined, props:[]} : b.place, zz = W > H ? 1.15 : 1.3, x = X(k); c.save(); c.beginPath(); c.rect(n * W / 2, 0, W / 2, H); c.clip(); world(pl, {z:zz, fx:Math.max(W * .28, Math.min(W * .72, x)), fy:Math.max(H / 2 / zz, Math.min(H - H / 2 / zz, g - 130 * b.size)), cx:W / 4 + n * W / 2, cy:H / 2, tilt:0}, [k]); c.restore(); c.restore(); });
+      c.save(); c.fillStyle = "#fff"; c.fillRect(W / 2 - 5, 0, 10, H); c.fillStyle = INK; c.fillRect(W / 2 - 1.5, 0, 3, H);
+    } else {
+      const back = world(b.place, cam);
+      const mk = it.mark || (set.automark && MARK[b.action]); if (mk && head) mark(c, mk, head, q, -side);
+      const glow = it.fx || {magic:"sparkle", bless:"sparkle", vanish:"smoke"}[b.action]; if (glow) effect(c, glow, q, b.dur, W, H, head);
+      if (back){ c.save(); c.setTransform(Q, 0, 0, Q, 0, 0); ScenesEngine.front(c, back, W, H, cam, opt); c.restore(); }
+    }
     const color = b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK;
     const done = set.karaoke && b.talk && q < b.t0 + b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;
-    const asBubble = set.captions === "bubble" && b.say && head && on(b.who) && z < 1.35;
+    const asBubble = set.captions === "bubble" && b.say && head && !split && on(b.who) && z < 1.35;
     if (asBubble) bubble(c, b.say, head, {x:fx - W / 2 / z, y:fy - H / 2 / z, w:W / z}, color, set, done, b.action === "think" ? "think" : /[!！]{2,}\s*$/.test(b.say) || b.action === "angry" || b.action === "shout" || it.tone === "shout" || it.mood === "angry" ? "shout" : "say", font, q);
     c.restore();
+    if (now.over && !split && z > 1.4) shoulder(c, lookOf(b, now.over), W, H, now.sd, t);
+    if (b.place.memory) memory(c, W, H);
     if (set.captions !== "none" && b.say && !asBubble) caption(c, b.say, W, H, color, set, done, font);
 
     /* जगह बदलते समय का पर्दा */

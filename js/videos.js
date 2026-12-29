@@ -6,9 +6,9 @@ const Videos = (() => {
   const PRE = "video:"; let live = ""; // live: जो अभी बन रहा है
   async function read(k){ try { return JSON.parse(await (await Assets.get(k)).text()); } catch { return null; } }
   const all = async () => (await Promise.all((await Assets.keys(PRE)).map(read))).filter(Boolean).sort((a, b) => b.at - a.at);
-  async function save(v){ v.at = Date.now(); return Assets.put(PRE + v.id, new Blob([JSON.stringify(v)], {type:"application/json"})); }
+  async function save(v, same){ if (!same) v.at = Date.now(); return Assets.put(PRE + v.id, new Blob([JSON.stringify(v)], {type:"application/json"})); }
   const make = o => ({id:uid(), story:"", name:"", auto:false, status:"writing", keys:[], ...o});
-  const forStory = async id => (await all()).find(v => v.story === id) || null;
+  const forStory = async id => (await all()).find(v => v.story === id && !v.draft) || null;
   // जो टुकड़े किसी वीडियो के काम के नहीं, उन्हें हटाकर जगह खाली करता है
   const sweep = async () => MovieEngine.clear((await all()).flatMap(v => v.keys || []));
   async function del(v){ await Assets.del(PRE + v.id); await Assets.del("thumb:" + v.id); await sweep(); }

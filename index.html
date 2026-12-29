@@ -9,6 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Kalam:wght@400;700&family=Mukta:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15181f">
+<link rel="apple-touch-icon" href="icons/192.png">
 </head>
 <body>
 <div id="app" hidden>
@@ -48,6 +51,7 @@
     <div class="tab" id="tab-look" hidden></div>
     <div class="tab" id="tab-sound" hidden></div>
     <div class="tab" id="tab-video" hidden></div>
+    <div class="tab" id="tab-tools" hidden></div>
     <div class="tab" id="tab-files" hidden></div>
     <div class="tab" id="tab-ai" hidden></div>
     <div class="tab" id="sub" hidden></div>
@@ -71,12 +75,14 @@
 <input type="file" id="file" hidden>
 <div id="loading" popover="manual" role="status"><div><b>वॉइस मॉडल डाउनलोड हो रहा है</b><output></output></div><progress max="1" value="0" aria-label="वॉइस मॉडल का डाउनलोड"></progress><small></small></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>
+<script src="js/config.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/story.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/listen.js"></script>
+<script src="js/scenes.js"></script>
 <script src="js/graphics.js"></script>
 <script src="js/vendor/mp4-muxer.js"></script>
 <script src="js/movie.js"></script>
@@ -87,6 +93,8 @@
 <script src="js/ai.js"></script>
 <script src="js/character-page.js"></script>
 <script src="js/app.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/studio.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

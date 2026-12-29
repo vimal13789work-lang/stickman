@@ -4,10 +4,11 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", react:true, automark:true, captions:"bottom", capsize:"1", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, voiceq:"light", narrator:"hi_IN-priyamvada-medium", kokoro:false, speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, sfxvol:.6, loop:false, dark:false, tl:false, v:5};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"kokoro-hf_beta", speed:"1", music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, v:5};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
 if (old.automusic === undefined && old.music && old.music !== "none") set.automusic = false; // पहले से खुद चुना हुआ म्यूज़िक वैसा ही रहे
+set.narrator = CharacterEngine.voiceNow(set.narrator, .9); delete set.voiceq; delete set.kokoro; // लाइसेंस वाली पुरानी आवाज़ें हट गईं
 if (old.v !== 5){ set.autocam = "auto"; set.fps = "30"; set.v = 5; } // कैमरा और 30 फ़्रेम अब पहले से चुने रहते हैं
 
 /* ---------- हालत ---------- */
@@ -16,11 +17,13 @@ let run = null, rec = null, url = null, job = 0, mic = null;
 let stories = load("stickman-stories", null), sid;
 let past = [], future = [], lastJSON = "", lastPush = 0;
 
+/* उच्चारण की डिक्शनरी: [लिखा हुआ, जैसे बोलना है]। लिखावट वही रहती है, सिर्फ़ आवाज़ बदलती है */
+let says = load("stickman-says", []);
+const spell = text => { let t = Story.nfc(text); for (const [a, b] of says) if (a && b) t = t.replace(new RegExp("(?<![\\p{L}\\p{M}])" + Story.nfc(a).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{M}])", "giu"), b); return t; };
 const voiceOf = b => {
-  if (b.rec) return {rec:b.rec};
-  const tone = Story.TONE[b.tone] || {};
-  const c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1};
-  return {q:set.voiceq, voice:set.kokoro ? (!b.who && /priyamvada/.test(c.voice) ? "kokoro-hf_beta" : AudioEngine.twin(c.voice, c.pitch)) : c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+set.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:b.say.trim()};
+  if (b.rec) return {rec:b.rec, ...(b.mask ? {mask:b.mask} : {})};
+  const tone = Story.TONE[b.tone] || {}, age = b.who && Story.placeOf(b)?.age?.[b.who]; let c = b.who ? CharacterEngine.get(b.who) || CharacterEngine.resolve(b.who, Story.names(items).indexOf(b.who)) : {voice:set.narrator, pitch:1}; if (age) c = CharacterEngine.dressed(c, "", age);
+  return {voice:c.voice, pitch:+Math.max(.6, Math.min(1.6, c.pitch * (tone.pitch || 1))).toFixed(3), speed:+(+set.speed * (b.rate || 1) * (tone.rate || 1) * (CharacterEngine.TRAIT[c.trait]?.rate || 1)).toFixed(3), text:spell(b.say.trim())};
 };
 const speaks = b => b.type === "line" && !b.mute && !!(b.rec || /[\p{L}\p{N}]/u.test(b.say));
 const spoken = () => items.filter(speaks);
@@ -47,15 +50,18 @@ function lanes(){
   const add = (name, color, list) => {
     const lane = el("div");
     for (const b of list){
-      const d = el("button", {className:"clip", title:b.say || Story.label(Story.ACTIONS, b.action) || "", tabIndex:-1});
+      if (b.card) continue; const d = el("button", {className:"clip", title:b.say || Story.label(Story.ACTIONS, b.action) || "", tabIndex:-1});
       d.dataset.i = b.index; d.style.setProperty("--c", color);
       d.style.left = b.t0 / T.total * 100 + "%"; d.style.width = Math.max(.3, b.dur / T.total * 100 - .25) + "%";
       if (b.clip && T.beats.length < 300){
         const e = b.clip.env, n = Math.min(90, e.length), off = Story.LEAD / b.dur * 100, w = b.clip.dur / b.dur * 100; let p = "";
         for (let i = 0; i < n; i++){ const h = Math.max(.6, e[Math.floor(i / n * e.length)] * 9); p += `M${(off + i / n * w).toFixed(2)} ${(10 - h).toFixed(1)}h${(w / n * .6).toFixed(2)}v${(h * 2).toFixed(1)}h-${(w / n * .6).toFixed(2)}z`; }
-        d.innerHTML = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${p}"/></svg>`;
+        d.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${p}"/></svg>`);
       }
       d.onclick = () => { if (mode === "rec") return; halt(); now = b.t0 + Math.min(.5, b.dur / 2); draw(); }; d.ondblclick = () => { tab("story"); selectRow(b.index); };
+      // दायाँ सिरा खींचकर लाइन के बाद का रुकना घटाओ बढ़ाओ
+      const pull = el("i", {className:"pull", title:"खींचकर समय बदलो"}); pull.onpointerdown = e => { if (mode !== "idle") return; e.preventDefault(); e.stopPropagation(); const x0 = e.clientX, w = lane.clientWidth, was = b.item.pause || 0, per = T.total / w, d0 = d.offsetWidth; let v = was;
+        const mv = q => { v = Math.max(0, Math.min(5, was + (q.clientX - x0) * per)); d.style.width = d0 + (v - was) / per + "px"; say(`इस लाइन के बाद ${v.toFixed(1)} सेकंड रुकेगा`); }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); say(""); v = Math.round(v * 10) / 10; if (v) b.item.pause = v; else delete b.item.pause; build(); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); }; pull.onclick = e => e.stopPropagation(); d.append(pull);
       lane.append(d);
     }
     box.append(el("div", {className:"lane"}, el("b", {textContent:name, title:name}), lane));
@@ -74,10 +80,10 @@ function build(quiet){
   const [W, H] = SHAPES[set.shape], q = +set.quality;
   if (cv.width !== W * q || cv.height !== H * q){ cv.width = W * q; cv.height = H * q; }
   $("stage").classList.toggle("tall", H > W);
-  T = Story.timeline(items, {W, H, cast:CharacterEngine.resolve, clipOf, speed:+set.speed, intro:set.title ? 2.4 : 0, outro:set.outro ? 2.6 : 0});
+  Story.tie(items); T = Story.timeline(items, {W, H, cast:CharacterEngine.resolve, clipOf, speed:+set.speed, intro:set.title ? 2.4 : 0, outro:set.outro ? 2.6 : 0});
   now = Math.min(now, T.total);
   const json = JSON.stringify(items); remember(json);
-  const s = stories.find(x => x.id === sid); if (s && JSON.stringify(s.items) !== json){ s.items = copy(items); s.at = Date.now(); saveStories(); }
+  const s = stories.find(x => x.id === sid); if (s && JSON.stringify(s.items) !== json){ s.items = copy(items); s.at = Date.now(); delete s.seed; saveStories(); }
   lanes(); warn(); ui(); stats();
   if (!quiet && mode === "idle") say(T.total ? "" : "पहली लाइन लिखो या कोई किरदार चुनो।");
   draw();
@@ -93,7 +99,9 @@ function refresh(){ if (!$("textbox").hidden) $("story").value = Story.stringify
 
 /* ---------- अपनी आवाज़, फ़ोटो, फ़ाइलें ---------- */
 async function attach(it, blob){ try { await AudioEngine.decode(blob); it.rec = await Assets.add(blob); await AudioEngine.make({rec:it.rec}, () => {}); change(); toast("इस लाइन पर अब आपकी आवाज़ चलेगी।"); } catch (e){ say(explain(e), true); } }
-async function background(it, blob){ try { (await createImageBitmap(blob)).close(); } catch { return say("ये फ़ोटो नहीं खुली। JPG या PNG चुनो।", true); } it.bg = await Assets.add(blob); change(); }
+async function background(it, blob){ // फ़ोटो या छोटा वीडियो
+  const film = /^video\//.test(blob.type); if (!film) try { (await createImageBitmap(blob)).close(); } catch { return say("ये फ़ोटो नहीं खुली। JPG या PNG चुनो।", true); }
+  it.bg = await Assets.add(blob); if (film){ it.vid = 1; toast("इस सीन के पीछे वीडियो चलेगा। इससे वीडियो बनने का समय बढ़ेगा।"); } else delete it.vid; await Assets.ready(it.bg); change(); }
 async function record(it){
   if (mic){ mic.r.stop(); return; }
   let s; try { s = await navigator.mediaDevices.getUserMedia({audio:true}); } catch { return say("माइक नहीं खुला। ब्राउज़र में माइक की इजाज़त दो।", true); }
@@ -188,17 +196,21 @@ function moviePanel(s){
   s.parts.forEach((p, i) => { const li = box.querySelector("ol").children[i]; li.className = p.state; li.lastChild.textContent = p.state === "draw" && p.segs ? `5 सेकंड वाले टुकड़े: ${p.segs[0]} / ${p.segs[1]}` : p.state === "done" ? `तैयार, ${mmss(p.made.dur)}` : p.state === "wait" ? `बाकी, लगभग ${mmss(p.est)}` : p.state === "voice" ? p.note || "आवाज़ बन रही है" : `वीडियो बन रहा है: ${Math.round((p.frac - .5) * 200)}%`; });
 }
 function cancelMovie(){ if (movie){ movie.ctl.abort(); AudioEngine.cancel(); say("रद्द हो रहा है…"); } }
-// auto: AI वाले पॉपअप से चला हो तो {rec: वीडियो का हिसाब, on(हालत)}
-async function makeMovie(auto){
-  const quiet = !!auto, v = auto ? auto.rec : await Videos.forStory(sid) || Videos.make({story:sid}); let steps = "", keys = [];
+// auto: AI वाले पॉपअप या लाइन से चला हो तो {rec: वीडियो का हिसाब, on(हालत)}; draft: छोटी क्वालिटी में जल्दी वाला
+async function draftMovie(){
+  if (mode !== "idle" && mode !== "play") return; halt(); if (!MovieEngine.supported()) return say("ड्राफ़्ट इस ब्राउज़र में नहीं बनता। Chrome या Edge में खोलो।", true); AudioEngine.unlock(); showVideo();
+  for (const v of await Videos.all()) if (v.draft) await Videos.del(v); const was = [set.quality, set.fps]; set.quality = ".5"; set.fps = "15"; build(true); try { return await makeMovie(null, true); } finally { [set.quality, set.fps] = was; build(true); }
+}
+async function makeMovie(auto, draft){
+  const quiet = !!auto, v = draft ? Videos.make({story:sid, draft:true}) : auto ? auto.rec : await Videos.forStory(sid) || Videos.make({story:sid}); let steps = "", keys = [];
   if (mode !== "idle") return null;
-  navigator.storage?.persist?.().catch(() => {}); Object.assign(v, {name:$("title").value, items:copy(items), status:"making", frac:0, shape:set.shape}); Videos.live = v.id; await Videos.save(v);
+  navigator.storage?.persist?.().catch(() => {}); Object.assign(v, {name:$("title").value + (draft ? " (ड्राफ़्ट)" : ""), items:copy(items), status:"making", frac:0, shape:set.shape}); Videos.live = v.id; await Videos.save(v);
   const [W, H] = SHAPES[set.shape], ctl = new AbortController(); let lock = null;
   movie = {ctl, t0:performance.now(), f0:0, quiet}; mode = "movie"; ui(); $("dl").hidden = true; say("तैयारी हो रही है…");
   try { lock = await navigator.wakeLock.request("screen"); } catch {}
   let r = null, err = null, first = true;
   try {
-    r = await MovieEngine.run({items:copy(items), set:{...set}, W, H, minutes:+set.part, voiceOf, speaks, signal:ctl.signal,
+    r = await MovieEngine.run({items:copy(items), set:{...set}, W, H, minutes:+set.part, salt:JSON.stringify(says), voiceOf, speaks, signal:ctl.signal,
       looksOf:list => Story.names(list).map(faceOf),
       on(s){
         if (ctl.signal.aborted) return;
@@ -207,12 +219,12 @@ async function makeMovie(auto){
         if (auto) auto.on(s, share(s));
         if (s.frame){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(s.frame, 0, 0, cv.width, cv.height); }
         const p = s.parts.find(p => p.state === "voice" || p.state === "draw");
-        say(s.joining !== undefined ? "वीडियो तैयार हो रहा है…" : p && p.state === "voice" ? p.note || "आवाज़ बन रही है…" : `वीडियो बन रहा है: ${Math.floor(share(s) * 100)}%`);
+        say(s.joining !== undefined ? s.film !== undefined ? `इंट्रो/आउट्रो जोड़ रहे हैं: ${Math.round(s.film * 100)}%` : "वीडियो तैयार हो रहा है…" : p && p.state === "voice" ? p.note || "आवाज़ बन रही है…" : `वीडियो बन रहा है: ${Math.floor(share(s) * 100)}%`);
         if (s.n > 1) moviePanel(s);
       }});
   } catch (e){ if (!ctl.signal.aborted){ console.error(e); err = e; } }
   try { lock && lock.release(); } catch {}
-  if (r && r.blob){ const same = r.parts.every(p => !p.unsaved); Object.assign(v, {status:"done", frac:1, keys, conf:r.conf, dur:r.dur, size:r.blob.size, kept:same, done:Date.now()}); } else v.status = "stopped";
+  if (r && r.blob){ const same = r.parts.every(p => !p.unsaved); Object.assign(v, {status:"done", frac:1, keys:r.keys, marks:r.marks, conf:r.conf, dur:r.dur, size:r.blob.size, kept:same, done:Date.now()}); } else v.status = "stopped";
   await Videos.save(v); if (r && r.blob) await Videos.sweep(); Videos.live = "";
   let pic = null; if (r && r.blob){ mode = "idle"; build(true); try { await Promise.all([CharacterEngine.photosReady(T.cast), ...items.map(b => Assets.ready(b.bg))]); pic = await new Promise(ok => GraphicsEngine.thumb(T, set, v.name).toBlob(ok, "image/jpeg", .92)); await Assets.put("thumb:" + v.id, pic); } catch (e){ console.error(e); } }
   movie = null; mode = "idle"; build(true); if (r) r.pic = pic; if ($("p-title").textContent === "मूवी बन रही है") $("panel").close();
@@ -270,7 +282,7 @@ document.addEventListener("visibilitychange", () => {
   else if (!document.hidden && rec.state === "paused"){ run.resume(); rec.resume(); }
 });
 
-const usedAssets = (list, withSet) => [...new Set(list.flatMap(i => [i.rec, i.bg]).concat(withSet ? [set.logo, set.musicfile] : []).filter(Boolean))];
+const usedAssets = (list, withSet) => [...new Set(list.flatMap(i => [i.rec, i.bg, /^own:/.test(i.sfx || "") ? i.sfx.slice(4) : null]).concat(withSet ? [set.logo, set.musicfile, set.introvid, set.outrovid] : []).filter(Boolean))];
 async function exportStory(){
   const s = stories.find(x => x.id === sid), assets = {};
   for (const id of usedAssets(items, true)){ const b = await Assets.read(id); if (b) assets[id] = await Assets.toURL(b); }
@@ -278,18 +290,19 @@ async function exportStory(){
 }
 async function importFile(f){
   if (!f) return;
-  if (/^image\//.test(f.type)){ let s = items.slice(0, active + 1).reverse().find(x => x.type === "scene") || items.find(x => x.type === "scene"); if (!s){ s = {type:"scene", scene:"plain"}; items.unshift(s); } return background(s, f); }
+  if (/^(image|video)\//.test(f.type)){ let s = items.slice(0, active + 1).reverse().find(x => x.type === "scene") || items.find(x => x.type === "scene"); if (!s){ s = {type:"scene", scene:"plain"}; items.unshift(s); } return background(s, f); }
   if (/^audio\//.test(f.type)){ const it = items[active]; return it && it.type === "line" ? attach(it, f) : say("पहले वो लाइन चुनो जिस पर ये ऑडियो लगाना है।", true); }
   const text = await f.text();
   let d = null; try { d = JSON.parse(text); } catch {}
   if (d === null){ const l = Story.parse(text); if (!l.length) return say("इस फ़ाइल में कहानी नहीं मिली।", true); const m = extras(text); newStory(m.title || f.name.replace(/\.[^.]+$/, ""), l, m.music); return toast("कहानी खुल गई।"); }
+  if (d.app === "stickman" && d.backup){ await Cloud.restore(d); return toast("बैकअप वापस आ गया। पुराना काम भी वैसा ही है।"); }
   if (d.app !== "stickman") return say("ये स्टिकमैन की फ़ाइल नहीं है।", true);
   for (const c of d.characters || []) if (c && typeof c.name === "string" && !CharacterEngine.get(c.name) && !CharacterEngine.nameError(c.name)) CharacterEngine.put({...c, id:undefined});
   for (const [id, u] of Object.entries(d.assets || {})) if (/^[a-z0-9]+$/.test(id) && /^data:/.test(u)) await Assets.add(Assets.fromURL(u), id);
   if (Array.isArray(d.items)){
     if (d.settings) for (const k in DEF) if (typeof d.settings[k] === typeof DEF[k]) set[k] = d.settings[k];
     if (d.settings && d.settings.automusic === undefined) set.automusic = !set.music || set.music === "none";
-    keep("stickman-settings", JSON.stringify(set)); if (tabNow !== "story") tab(tabNow);
+    set.narrator = CharacterEngine.voiceNow(set.narrator, .9); keep("stickman-settings", JSON.stringify(set)); if (tabNow !== "story") tab(tabNow);
     newStory(String(d.name || "कहानी"), d.items.filter(i => i && ((i.type === "line" && typeof i.say === "string") || (i.type === "scene" && Story.label(Story.SCENES, i.scene)) || (i.type === "cast" && Array.isArray(i.names)))), set.music);
   }
   cards(); toast(d.items ? "कहानी खुल गई।" : "किरदार जुड़ गए।");
