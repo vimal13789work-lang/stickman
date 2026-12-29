@@ -15,7 +15,8 @@ const CameraEngine = (() => {
   const SIGNS = new Set(["thana", "bank", "dhaba", "station", "market", "metro", "cafe", "kirana", "chemist", "salon", "petrol", "zoo", "highway", "school", "lab", "court", "bus", "mall"]);
   const BIG = new Set(["victory", "dance", "transform", "magic", "clap", "surprise"]), TENSE = new Set(["angry", "scared", "surprise", "cry"]);
   /* ऑटोमेटिक, फ़िल्म वाले नियम से: दो लोग बात कर रहे हों तो कैमरा उनकी एक ही तरफ़ रहता है (सिर्फ़ हल्का घूमना, 20 या करीब 35 डिग्री),
-     वरना दाएँ वाला बाएँ दिखने लगता है। पूरा 360 तभी जब सीन में किरदार अकेला हो। */
+     वरना दाएँ वाला बाएँ दिखने लगता है। पूरा 360 तभी जब सीन में किरदार अकेला हो।
+     "auto" में बातचीत के समय कैमरा बिल्कुल नहीं घूमता: घूमने पर खड़े लोग भी आगे पीछे सरकते लगते थे। "more" चुनो तभी। */
   function choose(list, how, hash, seed){
     if (how === "none") return; const more = how === "more", still = i => i.cam || i.mute || i.mount || i.become || i.then || i.also || Story.MOVES[i.action] || ["give", "enter", "exit", "hug", "vanish"].includes(i.action); let place = {}, gap = 9, orbit = 0, best = null, large = 0, count = 0, people = 0;
     list.forEach((i, n) => {
@@ -23,10 +24,10 @@ const CameraEngine = (() => {
       if (i.type !== "line") return; count++; gap++; if (still(i) || place.bg || place.split) return; const len = [...(i.say || "")].length, h = hash((i.say || "") + seed), calm = people === 1;
       if (calm && len >= 24 && (!best || len > best.len)) best = {i, len}; 
       if (calm && !orbit && gap >= (more ? 2 : 3) && len >= (more ? 22 : 30) && (BIG.has(i.action) || ["confetti", "fireworks"].includes(i.fx) )){ i.cam = "orbit"; orbit = 1; gap = 0; large++; }
-      else if (gap >= (more ? 1 : 2) && len >= 18 && h % (more ? 2 : 3) === 0 && !(people > 3)){ i.cam = "arc"; gap = 0; }
+      else if (!more) return; else if (gap >= (more ? 1 : 2) && len >= 18 && h % (more ? 2 : 3) === 0 && !(people > 3)){ i.cam = "arc"; gap = 0; }
       else if (i.who && len >= 10 && h % 2 === 0) i.cam = "sway";
     });
-    if (!large && count >= 5 && best && best.i.cam !== "arc") best.i.cam = "orbit";
+    if (more && !large && count >= 5 && best && best.i.cam !== "arc") best.i.cam = "orbit";
   }
   return {SIGNS, SPIN, LEAST, angle, spot, sweep, choose};
 })();

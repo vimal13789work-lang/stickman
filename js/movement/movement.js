@@ -4,7 +4,7 @@
    नया एक्शन जोड़ना हो तो: यहाँ action() में पोज़ लिखो, और कहानी इंजन की ACTIONS लिस्ट में उसका नाम। */
 const MovementEngine = (() => {
   // एक सेकंड में कितना चलते हैं
-  const MOVES = {walk:230, near:230, far:230, enter:230, exit:230, run:520, sneak:110, hug:230, cycle:330, drive:430, crawl:70, limp:110, swim:150, bike:430, row:130, skate:330};
+  const MOVES = {goto:230, board:230, ride:130, walk:230, near:230, far:230, enter:230, exit:230, run:520, sneak:110, hug:230, cycle:330, drive:430, crawl:70, limp:110, swim:150, bike:430, row:130, skate:330};
   // किस वार पर सामने वाला क्या करे
   const HIT = {punch:"hurt", kick:"hurt", attack:"hurt", swordfight:"hurt", arrow:"fall", push:"hurt"};
   const GAIT = {proud:"swagger", brave:"swagger", lazy:"slow", sad:"slow", happy:"bouncy", funny:"bouncy", naughty:"bouncy", shy:"shy", coward:"shy", nervous:"shy", romantic:"sway"};
@@ -22,10 +22,10 @@ const MovementEngine = (() => {
   function manner(t, k, trait){
     const P = idle(t, k), R = CharacterEngine.TRAIT[trait]; if (!R) return P;
     if (R.stand){ const [a, b, lean, nod] = R.stand, j = (R.shake || 0) * S(t * 34) * .03; P[0] = a[0]; P[1] = a[1]; P[2] = b[0] + S(t * 1.7 + k) * .03; P[3] = b[1]; P[8] = lean + j; P[10] += nod; }
-    if (R.sway){ P[8] += S(t * 3 + k) * R.sway; P[9] = Math.abs(S(t * 3 + k)) * 4; } return P;
+    if (R.sway){ P[8] += S(t * 1.6 + k) * R.sway * .3; } return P;
   }
   // साँस लेना, वज़न एक पैर से दूसरे पर डालना, और बीच बीच में सिर हिलाना
-  const idle = (t, k) => { const b = S(t * 1.9 + k), w = S(t * .55 + k * 2.1); return pose([-.28 + b * .035 - w * .03, .15 + b * .03], [.28 + b * .035 - w * .03, .15 + b * .03], [-.16 - w * .03, -Math.max(0, w) * .05], [.16 - w * .03, -Math.max(0, -w) * .05], w * .028, (1 + b) * 1.1, S(t * .8 + k) * .035 - w * .03); };
+  const idle = (t, k) => { const b = S(t * 1.9 + k), w = S(t * .55 + k * 2.1) * .3; return pose([-.28 + b * .035 - w * .03, .15 + b * .03], [.28 + b * .035 - w * .03, .15 + b * .03], [-.16 - w * .03, -Math.max(0, w) * .05], [.16 - w * .03, -Math.max(0, -w) * .05], w * .028, (1 + b) * 1.1, S(t * .8 + k) * .035 - w * .03); };
   const seat = t => pose([.35, .75], [.5, .75], [1.45, -1.45], [1.55, -1.5], 0, 0, S(t * 1.3) * .02);
   // e = आवाज़ का ज़ोर (0 से 1): ज़ोर से बोलने पर हाथ और सिर ज़्यादा हिलते हैं
   const talk = (t, e) => pose([-.3, .2], [.45 + e * .4 + S(t * 3.1) * .22, .95 + e * .45 + S(t * 4.3) * .3], [-.16, 0], [.16, 0], .02, 0, (e - .5) * .1 + S(t * 4) * .03);
