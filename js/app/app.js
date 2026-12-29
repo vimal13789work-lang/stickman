@@ -292,7 +292,7 @@ document.addEventListener("visibilitychange", () => {
 const usedAssets = (list, withSet) => [...new Set(list.flatMap(i => [i.rec, i.bg, /^own:/.test(i.sfx || "") ? i.sfx.slice(4) : null]).concat(withSet ? [set.logo, set.musicfile, set.introvid, set.outrovid] : []).filter(Boolean))];
 async function exportStory(){
   const s = stories.find(x => x.id === sid), assets = {};
-  for (const id of usedAssets(items, true)){ const b = await Assets.read(id); if (b) assets[id] = await Assets.toURL(b); }
+  for (const id of [...usedAssets(items, true), ...Story.names(items).map(n => CharacterEngine.get(n)?.puppet?.img).filter(Boolean)]){ const b = await Assets.read(id); if (b) assets[id] = await Assets.toURL(b); }
   save(new Blob([JSON.stringify({app:"stickman", v:2, name:s.name, items, settings:set, characters:Story.names(items).map(n => CharacterEngine.get(n)).filter(Boolean), assets})], {type:"application/json"}), fileName("json"));
 }
 async function importFile(f){

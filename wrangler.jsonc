@@ -1,0 +1,8 @@
+{
+  // साइट की फ़ाइलें सीधे Cloudflare से जाती हैं; सिर्फ़ /api/* पर worker/index.js चलता है
+  "name": "stickman",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {"directory": ".", "binding": "ASSETS"},
+  "d1_databases": [{"binding": "DB", "database_name": "stickman-library", "database_id": "ea7286c6-2f27-4741-b9b3-71c6fec12525"}]
+}

@@ -152,6 +152,7 @@ const CharacterEngine = (() => {
     const o = {...BASE, ...c, id:c.id || uid()};
     for (const k in OPTIONS) if (!OPTIONS[k].some(v => v[0] === o[k]) && !(k === "skin" && /^#[0-9a-f]{6}$/i.test(o[k]))) o[k] = BASE[k];
     if (!/^data:image\/(webp|png|jpeg);base64,/.test(o.photo)) o.photo = "";
+    if (o.puppet){ o.puppet = Puppet.clean(o.puppet); if (!o.puppet) delete o.puppet; }
     o.photoSize = Math.max(.6, Math.min(2, +o.photoSize || 1));
     if (!/^#[0-9a-f]{6}$/i.test(o.color)) o.color = BASE.color;
     o.pitch = Math.max(.65, Math.min(1.5, +o.pitch || 1)); o.voice = voiceNow(String(o.voice), o.pitch);
@@ -170,7 +171,7 @@ const CharacterEngine = (() => {
     if (!src) return null; const old = photos.get(src); if (old) return old.ok ? old.img : null;
     const e = {img:new Image(), ok:false}; photos.set(src, e); e.wait = e.img.decode ? (e.img.src = src, e.img.decode().then(() => { e.ok = true; Assets.onready(); }, () => {})) : Promise.resolve(); return null;
   }
-  const photosReady = looks => Promise.all(looks.filter(l => l.photo).map(l => { photoOf(l.photo); return photos.get(l.photo).wait; }));
+  const photosReady = looks => Promise.all([...looks.filter(l => l.photo).map(l => { photoOf(l.photo); return photos.get(l.photo).wait; }), ...looks.filter(l => l.puppet).map(l => Puppet.load(l.puppet))]);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY + "-v", "2"); window.onKept?.(KEY); return true; } catch { return false; } };
   save();
   const get = name => lib.find(c => same(c.name, name));
@@ -351,6 +352,7 @@ const CharacterEngine = (() => {
   }
   function draw(c, {x, ground, z, dir = 1, pose:v, face, look, name, font}){
     if (look.beast !== "none") return Creatures.draw(c, {x, ground, z, dir, face, look, name, font});
+    if (look.puppet && Puppet.get(look)) return Puppet.draw(c, {x, ground, z, dir, pose:v, face, look, name, font}, {SIZE, ride, prop, textColor});
     const INK = look.ink; v = MovementEngine.carry(v, look, face);
     const K = Wardrobe.kit(c, look, face, INK, WEIGHT[look.body]);
     const L = {torso:92, up:46, low:44, thigh:52, shin:54, neck:9, head:30}, lw = K.lw;
@@ -582,6 +584,7 @@ const CharacterEngine = (() => {
     if (!mood && TRAIT[look.trait]) mood = TRAIT[look.trait].mood || null;
     if (look.beast !== "none"){ const zz = Math.min(W * .92 / Creatures.wide(look.beast), H * (bust ? .8 : .78) / Creatures.tall(look.beast)); draw(c, {look:{...look, size:"normal"}, x:W * (Creatures.SPEC[look.beast].f === "quad" ? .43 : .5), ground:H * .93, z:zz, pose:v, face:{open:0, t, q:t % 2.2, act:wave ? "wave" : act, mood, blink:t % 3.4 > 3.28, turn:act === "spin" ? t * 6 : 0}}); return; }
     const opt = {pose:v, face:{open:0, t, act, q:t % 2.2, blink:t % 3.4 > 3.28, stool:act === "sit" ? 1 : 0, mood, prop, ride, turn:act === "spin" ? t * 6 : 0, shift:act === "no" ? S(t * 9) * 7 : act === "search" ? S(t * 2.4) * 7 : 0}, look};
+    const rg = bust && look.puppet && Puppet.get(look); if (rg){ const z = Math.min(W, H) * .8 / rg.head; draw(c, {...opt, look:{...look, size:"normal"}, x:W / 2, ground:H / 2 + z * (236 - rg.head / 2), z}); return; }
     if (bust){ const z = W / (look.photo ? 128 * look.photoSize : 92) / SIZE[look.size]; draw(c, {...opt, x:W / 2 - z * 4, ground:H * .6 + z * SIZE[look.size] * (look.photo ? 252 : 236), z}); }
     else if (look.size === "giant" || HATTOP[look.hat] > 36 || look.legs !== "normal" || look.back !== "none" || look.aura !== "none") draw(c, {...opt, look:{...look, size:look.size === "giant" ? "tall" : look.size}, x:W * .5, ground:H * .95, z:H / 430});
     else draw(c, {...opt, x:W * (ride && ride !== "water" ? .36 : .5), ground:H * .95, z:H / (ride ? 420 : 372)});

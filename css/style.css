@@ -301,3 +301,10 @@ button.live{background:var(--red);border-color:var(--red);color:#fff}html.dark b
 /* पूरे ऐप की फ़ुल स्क्रीन */
 html:fullscreen{background:var(--desk);overflow:hidden}html:fullscreen::backdrop{background:var(--desk)}
 @media(max-width:860px){html:fullscreen dialog{margin-bottom:var(--kb,0px);max-height:calc(88dvh - var(--kb,0px))}html:fullscreen .bar{padding-top:max(6px,env(safe-area-inset-top))}.bar #appfull,.bar #undo{width:34px}}
+
+/* फ़ोटो से चलता किरदार */
+.puppet #g-beast,.puppet #g-head,.puppet #g-hair,.puppet #g-eye,.puppet #g-face,.puppet #g-hat,.puppet #g-dress,.puppet #g-extra{display:none}
+button.main2{background:#15181f;border-color:#15181f;color:#fff;font-weight:700}html.dark button.main2{background:#fff;color:#15181f}
+.rigbox{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}.rig{display:block;max-width:100%;max-height:56vh;margin:6px auto;border-radius:12px;border:1.5px solid var(--line);touch-action:none;cursor:grab}.riglive{display:block;margin:0 auto;max-width:100%;height:230px;background:#eaf1fa;border-radius:12px}
+dialog:has(.rigbox){width:min(900px,96vw);max-width:none}.foot{position:sticky;bottom:0;background:var(--paper);padding:8px 0;margin:0;z-index:2}.foot .main{flex:1;min-height:46px}
+@media(max-width:860px){dialog:has(.rigbox){width:100%;max-height:96dvh}.rigbox{grid-template-columns:minmax(0,1fr)}.rig{max-height:46dvh}.riglive{height:180px}#tab-cast .head{align-items:flex-start}}

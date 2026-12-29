@@ -2,11 +2,11 @@
 /* किरदार बनाने का फ़ॉर्म: इसी पेज के अंदर, बाईं पट्टी के बगल में खुलता है। चुनने के लिए ड्रॉपडाउन की जगह तस्वीरें। */
 const CharacterPage = (() => {
   let now = null; // खुला हुआ फ़ॉर्म: {L, saved, from, dirty(), paint}
-  const open = (id, name) => { CharacterEngine.reload(); const c = id && CharacterEngine.list().find(x => x.id === id); start(c ? {...c} : {...CharacterEngine.randomOf("man"), name:name || "", id:undefined}, c ? c.name : null); };
+  const open = (id, name, auto1) => { CharacterEngine.reload(); const c = id && CharacterEngine.list().find(x => x.id === id); start(c ? {...c} : {...CharacterEngine.randomOf("man"), name:name || "", id:undefined}, c ? c.name : null, false, auto1); };
   const hide = () => { $("app").classList.remove("making"); $("charpage").hidden = true; $("charpage").replaceChildren(); now = null; };
   const back = () => { const {from} = now; leave(); tab(from); };
   // बिना सेव किए निकलो, तो काम खोता नहीं: "वापस लाओ" से फ़ॉर्म वैसा ही खुल जाता है
-  function leave(){ if (!now) return; const {L, saved, from, dirty} = now, lost = dirty(); hide(); if (lost) toast("किरदार सेव नहीं किया था।", () => { start(L, saved, true); now.from = from; }); }
+  function leave(){ if (!now) return; $("charpage").classList.remove("puppet"); const {L, saved, from, dirty} = now, lost = dirty(); hide(); if (lost) toast("किरदार सेव नहीं किया था।", () => { start(L, saved, true); now.from = from; }); }
   addEventListener("beforeunload", e => { if (now && now.dirty()) e.preventDefault(); });
   const GROUPS = [
     ["beast", "जीव", [["beast", "इंसान या कोई जीव", "full"]]],
@@ -21,7 +21,7 @@ const CharacterPage = (() => {
     ["held", "हाथ में", [["held", "हाथ में", "full"]]],
     ["trait", "स्वभाव", [["trait", "स्वभाव कैसा हो", "full"]]],
   ];
-  function start(look, saved, dirty = false){
+  function start(look, saved, dirty = false, auto1 = ""){
     const root = $("charpage"), from = tabNow, thumbs = []; halt(); tab("cast"); // पट्टी में "किरदार" चुना दिखे
     const L = CharacterEngine.complete(look);
     now = {L, saved, from, dirty:() => dirty, paint:() => paint()}; root.hidden = false; $("app").classList.add("making");
@@ -30,9 +30,11 @@ const CharacterPage = (() => {
     let byName = saved === null; const fromName = () => { const n = name.value.trim(); if (!n) return; const {name:_, id:__, at:___, auto:____, photo:_____, ...o} = CharacterEngine.guess(n); Object.assign(L, o); dirty = true; paint(); voice(); }, seal = () => { autoBtn.setAttribute("aria-pressed", byName); handBtn.setAttribute("aria-pressed", !byName); };
     const autoBtn = el("button", {textContent:"ऑटोमेटिक (नाम से)", onclick:() => { byName = true; seal(); fromName(); }}), handBtn = el("button", {textContent:"मैनुअल", onclick:() => { byName = false; seal(); }});
     const cartoon = el("button", {onclick:async () => { const f = await choose("image/*"); if (!f) return; cartoon.disabled = true; err.textContent = ""; try { const r = await fromPhoto(f, t => { cartoon.lastChild.textContent = t; }); const {name:_, ...o} = r.o; change(o); voice(); toast(r.ai ? "फ़ोटो देखकर रूप बन गया। जो ठीक न लगे वो बदल लो।" : "फ़ोटो से रंग ले लिए। पूरा रूप चाहिए तो सेटिंग में Gemini की मुफ़्त key जोड़ो।"); } catch (e){ err.textContent = explainAI(e); } cartoon.disabled = false; cartoon.lastChild.textContent = "फ़ोटो से कार्टून बनाओ"; }}, icon("photo"), el("span", {textContent:"फ़ोटो से कार्टून बनाओ"})); cartoon.title = "फ़ोटो सिर्फ़ उसी AI को जाती है जिसकी key आपने जोड़ी है";
+    // पूरी फ़ोटो चलने वाला किरदार बन जाती है: हाथ, पैर, सिर अलग अलग हिलते हैं
+    const rigBox = el("div", {className:"chips"}), usePuppet = p => { change({puppet:p, beast:"none", photo:""}); rigUI(); if (!name.value.trim()) name.focus(); }, rigUI = () => { root.classList.toggle("puppet", !!L.puppet); rigBox.replaceChildren(el("button", {className:L.puppet ? "" : "main2", onclick:() => PuppetPage.open(L, usePuppet)}, icon("photo"), L.puppet ? "दूसरी फ़ोटो" : "फ़ोटो को ही चलता किरदार बनाओ"), L.puppet ? el("button", {textContent:"जोड़ ठीक करो", onclick:() => PuppetPage.again(L, usePuppet)}) : null, L.puppet ? el("button", {textContent:"फ़ोटो हटाओ", onclick:() => { delete L.puppet; change({}); rigUI(); }}) : null); };
     const type = el("select", {}, ...CharacterEngine.TYPES.map(([v, t]) => el("option", {value:v, textContent:t})));
     const change = patch => { byName = false; seal(); Object.assign(L, patch); dirty = true; paint(); };
-    const roll = () => { const {name:_, id:__, ...o} = CharacterEngine.randomOf(type.value); change(o); voice(); };
+    const roll = () => { const {name:_, id:__, ...o} = CharacterEngine.randomOf(type.value); delete L.puppet; change(o); rigUI(); voice(); };
     const saveBtn = el("button", {className:"main", textContent:"सेव करो", onclick:() => {
       L.name = Story.nfc(name.value).trim(); const e = CharacterEngine.nameError(L.name, L.id); if (e){ err.textContent = e; name.focus(); return; }
       if (!CharacterEngine.put(L)){ err.textContent = "ब्राउज़र में जगह भर गई, सेव नहीं हुआ। फ़ोटो वाला कोई पुराना किरदार हटाकर फिर कोशिश करो।"; return; }
@@ -103,8 +105,8 @@ const CharacterPage = (() => {
     }
     const vs = el("section", {id:"g-voice"}, el("h2", {textContent:"आवाज़"}), voiceBox); list.append(vs); jump.append(el("button", {textContent:"आवाज़", onclick:() => vs.scrollIntoView({behavior:"smooth"})}));
     let due = 0; function paint(){ cancelAnimationFrame(due); due = requestAnimationFrame(() => { thumbs.forEach(c => { c.old = true; if (c.near) c.paint(); }); root.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(L[b.dataset.k]).toLowerCase() === b.dataset.v.toLowerCase() && !(b.dataset.k === "head" && L.photo))); }); }
-    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"seg mode"}, autoBtn, handBtn), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), cartoon, err, el("div", {className:"chips"}, saveBtn, delBtn, el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
-    photoUI(); voice(); paint(); seal(); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
+    root.replaceChildren(el("div", {className:"me"}, el("div", {className:"head"}, backBtn, el("h2", {textContent:saved === null ? "नया किरदार" : "किरदार बदलो"})), big, el("label", {className:"f"}, "नाम", name), el("div", {className:"seg mode"}, autoBtn, handBtn), el("div", {className:"roll"}, el("label", {className:"f"}, "किस टाइप का", type), el("button", {onclick:roll}, icon("dice"), "रैंडम बनाओ")), rigBox, cartoon, err, el("div", {className:"chips"}, saveBtn, delBtn, saved === null ? null : el("button", {textContent:"लाइब्रेरी में अपलोड", onclick:() => { if (dirty) return void (err.textContent = "पहले सेव करो, फिर अपलोड करो।"); Library.upload(L.id); }}), el("button", {textContent:"फ़ोटो डाउनलोड", onclick:() => { const c = el("canvas", {width:900, height:1300}); CharacterEngine.portrait(c, L); c.toBlob(b => save(b, (name.value.trim() || "stickman") + ".png")); }}))), el("div", {className:"make"}, jump, list));
+    photoUI(); rigUI(); voice(); paint(); seal(); if (look.puppet) CharacterEngine.photosReady([look]).then(() => now && paint()); if (auto1 === "photo") PuppetPage.open(L, usePuppet); Live(big, t => CharacterEngine.portrait(big, L, {t, wave:t % 5 < 2.2}));
     if (saved === null) name.focus();
   }
   return {open, leave, repaint:() => { if (now) now.paint(); }};

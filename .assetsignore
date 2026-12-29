@@ -6,3 +6,5 @@ FEATURES.md
 voices/README.md
 node_modules
 .wrangler
+worker
+wrangler.jsonc

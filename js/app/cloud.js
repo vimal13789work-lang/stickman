@@ -55,7 +55,7 @@ const Cloud = (() => {
     if (!now) openStory(stories.find(s => s.id === d.current) || stories.slice().sort((a, b) => b.at - a.at)[0]); else if (!mine || JSON.stringify(now.items) !== JSON.stringify(items)) openStory(now); else build(true);
     charactersChanged(); if (tabNow !== "video" && !$("sub").hidden === false) redraw();
   }
-  const assetsOf = d => [...new Set([...d.stories.flatMap(s => usedAssets(s.items)), ...(d.jobs || []).flatMap(j => usedAssets(j.items || [])), ...(d.sounds || []).map(s => s.id), ...(d.places || []).flatMap(p => [p.bg, p.bg0]), ...(d.kits || []).flatMap(k => [k.set.logo, k.set.musicfile, k.set.introvid, k.set.outrovid]), d.settings.logo, d.settings.musicfile, d.settings.introvid, d.settings.outrovid].filter(Boolean))];
+  const assetsOf = d => [...new Set([...d.stories.flatMap(s => usedAssets(s.items)), ...(d.jobs || []).flatMap(j => usedAssets(j.items || [])), ...(d.sounds || []).map(s => s.id), ...(d.places || []).flatMap(p => [p.bg, p.bg0]), ...(d.characters || []).map(c => c.puppet?.img), ...(d.kits || []).flatMap(k => [k.set.logo, k.set.musicfile, k.set.introvid, k.set.outrovid]), d.settings.logo, d.settings.musicfile, d.settings.introvid, d.settings.outrovid].filter(Boolean))];
 
   async function sync(loud){
     if (busy || !ready()) return; if (!["idle", "play"].includes(mode)){ dirty = true; return later(60000); } busy = true; dirty = false; note = ""; paint();

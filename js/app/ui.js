@@ -275,7 +275,7 @@ function drag(e, what, pic){
 function cards(){
   const find = Story.nfc($("find").value).trim(), list = CharacterEngine.list().filter(c => Story.nfc(c.name).includes(find)).sort((a, b) => isFav("c:" + b.name) - isFav("c:" + a.name)), box = $("cards");
   box.replaceChildren(...list.map(c => {
-    const pic = el("canvas", {width:196, height:224}); CharacterEngine.portrait(pic, c); if (c.photo) CharacterEngine.photosReady([c]).then(() => CharacterEngine.portrait(pic, c));
+    const pic = el("canvas", {width:196, height:224}); CharacterEngine.portrait(pic, c); if (c.photo || c.puppet) CharacterEngine.photosReady([c]).then(() => CharacterEngine.portrait(pic, c));
     return el("li", {}, el("button", {className:"card", title:"बदलो", onclick:() => CharacterPage.open(c.id)}, pic, el("span", {textContent:c.name})), star("c:" + c.name), el("button", {className:"small", textContent:"कहानी में डालो", onclick:() => { tab("story"); addLine(c.name); }}));
   }));
   if (!list.length) box.append(el("li", {className:"hint", textContent:"इस नाम का कोई किरदार नहीं है।"}));
@@ -674,7 +674,7 @@ function boot(){
   $("story").onpaste = e => { const m = extras(e.clipboardData?.getData("text") || ""), s = stories.find(x => x.id === sid); if (m.music){ s.music = m.music; if (set.automusic){ set.music = m.music; store(); } } };
   $("addline").onclick = () => { const l = items.filter(x => x.type === "line" && x.who), last = l[l.length - 1], other = l.slice().reverse().find(x => x.who !== last.who); addLine(other ? other.who : last ? last.who : "", items.length); };
   $("addscene").onclick = () => { const at = active >= 0 && active < items.length ? active + 1 : items.length; items.splice(at, 0, {type:"scene", scene:"home"}); active = -1; change(at); PICK.scene(items[at], at); };
-  for (const [id, i, f] of [["rethink", "dice", rethink], ["aithink", "ai", thinkButton], ["dictate", "mic", dictate]]){ $(id).append(icon(i)); $(id).onclick = f; } $("family").onclick = familyPanel; Object.assign(PICK, placePicks(), {scene:scenePick, become:becomePick, big:bigPick}); $("appfull").append(icon("full")); $("appfull").onclick = fullApp; $("appfull").hidden = !appFull.can() || matchMedia("(display-mode: standalone)").matches;
+  for (const [id, i, f] of [["rethink", "dice", rethink], ["aithink", "ai", thinkButton], ["dictate", "mic", dictate]]){ $(id).append(icon(i)); $(id).onclick = f; } $("family").onclick = familyPanel; $("fromphoto").onclick = () => CharacterPage.open(null, "", "photo"); $("central").onclick = () => Library.open(); Object.assign(PICK, placePicks(), {scene:scenePick, become:becomePick, big:bigPick}); $("appfull").append(icon("full")); $("appfull").onclick = fullApp; $("appfull").hidden = !appFull.can() || matchMedia("(display-mode: standalone)").matches;
   $("autoact").onclick = autoActions; $("undo").onclick = undo; $("redo").onclick = redo; $("gallery").onclick = galleryPanel; $("newchar").onclick = () => CharacterPage.open(); $("find").oninput = cards;
   $("title").oninput = e => { stories.find(x => x.id === sid).name = e.target.value.trim() || "बिना नाम"; saveStories(); };
   $("seek").oninput = e => { halt(); now = e.target.value / 1000 * T.total; draw(); }; $("play").onclick = play; $("make").onclick = make; $("full").onclick = full; $("stage").ondblclick = full; $("stage").onclick = e => { if (e.detail === 1) stageTap(e); };
