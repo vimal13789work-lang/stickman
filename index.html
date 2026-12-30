@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stickman (स्टिकमैन): कहानी से वीडियो</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%2315181f' stroke-width='3' stroke-linecap='round'><rect width='32' height='32' rx='7' fill='%23ffd23f' stroke='none'/><circle cx='16' cy='9' r='4.5' fill='white'/><path d='M16 13.5v8M16 21.5l-4.5 6.5M16 21.5l4.5 6.5M16 16.5l-6 3.5M16 16.5l7-5'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Kalam:wght@400;700&family=Mukta:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="description" content="Stickman: कहानी लिखो और उससे बोलता चलता स्टिकमैन कार्टून वीडियो बनाओ। Turn a written story into an animated stickman video, free, in your browser.">
@@ -80,6 +78,8 @@
 <div id="loading" popover="manual" role="status"><div><b>वॉइस मॉडल डाउनलोड हो रहा है</b><output></output></div><progress max="1" value="0" aria-label="वॉइस मॉडल का डाउनलोड"></progress><small></small></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>
 <script src="js/config.js"></script>
+<script src="js/bundle.js"></script>
+<script src="js/app/net.js"></script>
 <script src="js/app/assets.js"></script>
 <script src="js/movement/movement.js"></script>
 <script src="js/video/camera.js"></script>
@@ -98,6 +98,7 @@
 <script src="js/scene/scene.js"></script>
 <script src="js/video/scenes.js"></script>
 <script src="js/video/graphics.js"></script>
+<script src="js/story/director.js"></script>
 <script src="js/story/auto.js"></script>
 <script src="js/video/checker.js"></script>
 <script src="js/vendor/mp4-muxer.js"></script>

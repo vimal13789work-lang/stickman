@@ -32,7 +32,11 @@ const AI = (() => {
       ...openai("https://openrouter.ai/api/v1"), testURL:"https://openrouter.ai/api/v1/key", rows:d => (d.data || []).map(m => ({id:m.id, name:m.name, free:free(m)})), keep:m => !NOT.test(m.id), want:[]},
   };
 
+  // इसी कंप्यूटर पर चलने वाला AI: key नहीं लगती, ऑफ़लाइन में सिर्फ़ यही चलता है
+  LIST.ollama = {name:"Ollama", local:true, hint:"इसी कंप्यूटर पर चलता है, मुफ़्त और बिना इंटरनेट। पहले Ollama चालू करो और कोई मॉडल उतारो (जैसे: ollama pull gemma3)। हिंदी की क्वालिटी मॉडल पर निर्भर है।", keys:"https://ollama.com/download",
+    ...openai("http://localhost:11434/v1"), head:() => ({}), keep:m => !/embed/i.test(m.id), want:[/gemma/, /qwen/, /llama/]};
   const st = {use:"", keys:{}, ...load("stickman-ai", {})};
+  const using = () => Net.off ? (st.keys.ollama ? "ollama" : "") : st.use;
   const save = () => keep("stickman-ai", JSON.stringify(st));
   const fail = (text, code) => Object.assign(new Error(text), {code});
   /* जवाब टुकड़ों में आता रहे तो फ़ोन का नेटवर्क लंबे इंतज़ार में कनेक्शन नहीं काटता */
@@ -45,7 +49,7 @@ const AI = (() => {
   async function call(id, key, url, body, signal, tick){
     let r; const p = LIST[id];
     try { r = await fetch(url, {method:body ? "POST" : "GET", headers:{...p.head(key), ...(body ? {"Content-Type":"application/json"} : {})}, body:body && JSON.stringify(body), signal}); }
-    catch (e){ if (e.name === "AbortError") throw e; throw fail(`${p.name} तक नहीं पहुँच पाए। इंटरनेट देखो और फिर कोशिश करो।`, "net"); }
+    catch (e){ if (e.name === "AbortError") throw e; if (p.local) throw fail("Ollama नहीं मिला। देखो कि वो इसी कंप्यूटर पर चालू है, और साइट से चला रहे हो तो OLLAMA_ORIGINS में साइट का पता डालो।", "other"); throw fail(`${p.name} तक नहीं पहुँच पाए। इंटरनेट देखो और फिर कोशिश करो।`, "net"); }
     let d = {}; const live = r.ok && /event-stream/.test(r.headers.get("content-type") || "");
     try { d = live ? await stream(r, p, tick) : await r.json(); } catch (e){ if (e.name === "AbortError") throw e; if (r.ok) throw fail(`${p.name} का जवाब बीच में कट गया। फिर कोशिश करो।`, "net"); }
     if (Array.isArray(d)) d = d[0] || {};
@@ -62,7 +66,7 @@ const AI = (() => {
   }
   // key जाँचकर उसके मॉडल लाता है, और सब ठीक हो तभी सेव करता है
   async function connect(id, key){
-    const p = LIST[id]; key = key.trim(); if (!key) throw fail("पहले key डालो।");
+    const p = LIST[id]; key = key.trim() || (p.local ? "ollama" : ""); if (!key) throw fail("पहले key डालो।");
     if (/[^\x21-\x7e]/.test(key)) throw fail("ये key सही नहीं लगती। सिर्फ़ key कॉपी करो, आसपास का कुछ नहीं।");
     if (p.testURL) await call(id, key, p.testURL);
     let models = p.rows(await call(id, key, p.listURL)).filter(p.keep).map(m => ({id:m.id, name:m.name || m.id, ...(m.max ? {max:m.max} : {}), ...(m.free ? {free:true} : {})}));
@@ -73,10 +77,10 @@ const AI = (() => {
     if (!st.keys[st.use]) st.use = id; save();
   }
   function forget(id){ delete st.keys[id]; if (st.use === id) st.use = Object.keys(LIST).find(k => st.keys[k]) || ""; save(); }
-  const ready = () => { const k = st.keys[st.use]; return k ? {id:st.use, name:LIST[st.use].name, model:(k.models.find(m => m.id === k.model) || {name:k.model}).name} : null; };
+  const ready = () => { const id = using(), k = st.keys[id]; return k ? {id, name:LIST[id].name, model:(k.models.find(m => m.id === k.model) || {name:k.model}).name} : null; };
   const nap = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(new DOMException("", "AbortError")); }, t = setTimeout(() => { signal.removeEventListener("abort", stop); ok(); }, ms); if (signal.aborted) stop(); else signal.addEventListener("abort", stop, {once:true}); });
   async function chat(msgs, signal, note){
-    const id = st.use, p = LIST[id], k = st.keys[id]; if (!k) throw fail("पहले सेटिंग में किसी AI की key डालो।", "key");
+    const id = using(), p = LIST[id], k = st.keys[id]; if (!k) throw fail("पहले सेटिंग में किसी AI की key डालो।", "key");
     let list = msgs, cuts = 0; const tick = t => { const n = t.split("\n").filter(x => x.trim()).length; if (n > 2) note(`AI लिख रहा है, अब तक ${n} लाइनें…`); };
     for (let tries = 0;;){
       const q = p.ask(k.model, list, k.models.find(m => m.id === k.model)?.max);
@@ -92,5 +96,5 @@ const AI = (() => {
       }
     }
   }
-  return {LIST, st, save, connect, forget, ready, chat, sees:() => ["gemini", "openai", "claude"].includes(st.use)};
+  return {LIST, st, save, connect, forget, ready, chat, using, sees:() => ["gemini", "openai", "claude"].includes(using())};
 })();

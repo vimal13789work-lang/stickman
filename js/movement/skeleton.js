@@ -6,7 +6,7 @@
    3. solve(): कोई भी पोज़ उस फ़ोटो की अपनी लंबाई, अपने खड़े होने के ढंग और सामने/साइड के हिसाब से बैठाता है।
    4. चलना, भागना वगैरह की चाल movement.js की gait() से आती है। */
 const Skeleton = (() => {
-  const S = Math.sin, C = Math.cos, ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/", MODEL = {key:"model:pose1", url:"models/pose-full.onnx", far:"https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/models/pose-full.onnx"};
+  const S = Math.sin, C = Math.cos, ORT = Net.url("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/"), MODEL = {key:"model:pose1", url:"models/pose-full.onnx", far:"https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/models/pose-full.onnx"};
   const mk = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }, px = c => c.getContext("2d", {willReadFrequently:true}), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
   /* ---- 1. जोड़ पहचानना ---- */

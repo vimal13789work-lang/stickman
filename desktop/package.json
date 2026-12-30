@@ -1,0 +1,27 @@
+{
+  "name": "stickman-desktop",
+  "version": "1.0.0",
+  "description": "Stickman कहानी से वीडियो, बिना इंटरनेट",
+  "author": "stickman",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "fetch": "node ../tools/offline/fetch.mjs --listen",
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "online.privacy360.stickman",
+    "productName": "Stickman",
+    "directories": {"output": "../dist"},
+    "files": ["main.js", "package.json"],
+    "extraResources": [{"from": "..", "to": "web", "filter": ["index.html", "about.html", "privacy.html", "terms.html", "manifest.webmanifest", "sw.js", "css/**", "js/**", "fonts/**", "icons/**", "cast/**", "scenery/**", "models/**", "voices/**", "offline/**"]}],
+    "win": {"target": "nsis"},
+    "mac": {"target": "dmg"},
+    "linux": {"target": "AppImage"}
+  }
+}

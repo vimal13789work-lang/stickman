@@ -2,8 +2,8 @@
 /* ऑडियो इंजन: Kokoro की आवाज़ ब्राउज़र के अंदर ही बनाता है, और उसे चित्र के साथ मिलाकर चलाता है।
    आवाज़ के मॉडल पहली बार इंटरनेट से आते हैं, फिर इसी ब्राउज़र में सेव रहते हैं। */
 const AudioEngine = (() => {
-  const PIPER = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/";
-  const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  const PIPER = Net.url("https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/");
+  const ORT = Net.url("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/");
   // [पहचान, नाम, भाषा]; piper-wasm यहाँ सिर्फ़ अक्षरों को उच्चारण में बदलता है, आवाज़ उससे नहीं बनती
   const VOICES = [
     ["kokoro-hf_alpha", "अल्फ़ा (महिला)", "hi"], ["kokoro-hf_beta", "बीटा (महिला)", "hi"], ["kokoro-hm_omega", "ओमेगा (पुरुष)", "hi"], ["kokoro-hm_psi", "साई (पुरुष)", "hi"],
@@ -11,7 +11,7 @@ const AudioEngine = (() => {
   ];
   /* Kokoro (Apache 2.0): सारी आवाज़ें एक ही मॉडल से बनती हैं, हर आवाज़ की अपनी छोटी फ़ाइल है।
      नीचे मॉडल की वर्णमाला है: अक्षर की जगह ही उसका नंबर है। */
-  const KHF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/", KMODEL = {key:KHF + "onnx/model_quantized.onnx", size:92.4e6, urls:[KHF + "onnx/model_quantized.onnx"]};
+  const KHF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/", KMODEL = {key:KHF + "onnx/model_quantized.onnx", size:92.4e6, urls:[Net.url(KHF + "onnx/model_quantized.onnx")]};
   const KVOCAB = ["",";",":",",",".","!","?","","","—","…","\"","(",")","“","”"," ","̃","ʣ","ʥ","ʦ","ʨ","ᵝ","ꭧ","A","I","","","","","","O","","Q","","S","T","","","W","","Y","ᵊ","a","b","c","d","e","f","","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","ɑ","ɐ","ɒ","æ","","","β","ɔ","ɕ","ç","","ɖ","ð","ʤ","ə","","ɚ","ɛ","ɜ","","","ɟ","","ɡ","","","","","","","ɥ","","ɨ","ɪ","ʝ","","","","","","","ɯ","ɰ","ŋ","ɳ","ɲ","ɴ","ø","","ɸ","θ","œ","","","ɹ","","ɾ","ɻ","","ʁ","ɽ","ʂ","ʃ","ʈ","ʧ","","ʊ","ʋ","","ʌ","ɣ","ɤ","","χ","ʎ","","","","ʒ","ʔ","","","","","","","","ˈ","ˌ","ː","","","","ʰ","","ʲ","","","","","↓","","→","↗","↘","","","","ᵻ"];
   // पूरी लाइन अंग्रेज़ी अक्षरों में हो तो अंग्रेज़ी उच्चारण, वरना हिंदी
   const tongue = text => /[\u0900-\u097f]/.test(text) || !/[a-z]/i.test(text) ? "hi" : "en-us";
@@ -22,9 +22,9 @@ const AudioEngine = (() => {
   const RAW = "https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/voices/";
   const SITE = "https://stickman.privacy360.online/voices/";
   // पहले GitHub, वहाँ न मिले (जैसे रेपो प्राइवेट हो) तो अपनी साइट का voices फ़ोल्डर
-  const own = name => [RAW + name, (/^http/.test(location.protocol) ? "voices/" : SITE) + name];
+  const own = name => Net.bundled ? ["voices/" + name] : [RAW + name, (/^http/.test(location.protocol) ? "voices/" : SITE) + name];
   const PHON = {key:"voices/espeak-hi-en", size:508222, urls:own("espeak-hi-en.data.gz"), gz:true}, WASM = {key:PIPER + "piper_phonemize.wasm", size:.7e6, urls:[PIPER + "piper_phonemize.wasm"]};
-  const voiceFiles = id => { const u = KHF + "voices/" + id.slice(7) + ".bin"; return [KMODEL, {key:u, size:522240, urls:[u]}]; };
+  const voiceFiles = id => { const u = KHF + "voices/" + id.slice(7) + ".bin"; return [KMODEL, {key:u, size:522240, urls:[Net.url(u)]}]; };
   let abort = null;
   const cancel = () => abort && abort.abort();
   const STUCK = "डाउनलोड बीच में रुक गया। इंटरनेट चेक करके फिर से बटन दबाओ।";

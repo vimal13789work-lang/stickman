@@ -11,3 +11,6 @@ wrangler.jsonc
 .gitignore
 tools
 cast/people.json
+desktop
+offline
+dist

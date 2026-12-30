@@ -386,27 +386,32 @@ async function copyText(text, from){ try { await navigator.clipboard.writeText(t
 /* ---------- सेटिंग: AI की key और मॉडल ---------- */
 function aiTab(){
   const box = $("tab-ai"), top = box.scrollTop;
-  box.replaceChildren(el("div", {className:"head"}, el("h2", {textContent:"सेटिंग"})), Cloud.card(), skinBox(), h3("कहानी लिखने वाला AI"), onoff("aiauto", "वीडियो बनाने से पहले AI एक्शन और भाव चुने (key जुड़ी हो तो)"),
-    el("p", {className:"hint", textContent:"\"API key बनाओ\" दबाओ, खुली साइट पर key बनाकर कॉपी करो, और यहाँ पेस्ट करके \"जोड़ो\" दबाओ। एक से ज़्यादा AI भी जोड़ सकते हो।"}),
-    ...Object.entries(AI.LIST).map(([id, p]) => aiCard(id, p)),
-    el("p", {className:"hint", textContent:"key सिर्फ़ इसी ब्राउज़र में सेव रहती है और सीधे उसी AI को जाती है। कहानी की फ़ाइल में नहीं जाती। किसी और के कंप्यूटर पर काम के बाद उसे हटा देना।"}));
+  box.replaceChildren(...[el("div", {className:"head"}, el("h2", {textContent:"सेटिंग"})), offlineBox(), Cloud.card(), skinBox(), h3("कहानी लिखने वाला AI"), onoff("aiauto", "वीडियो बनाने से पहले AI एक्शन और भाव चुने (key जुड़ी हो तो)"),
+    Net.off ? null : el("p", {className:"hint", textContent:"\"API key बनाओ\" दबाओ, खुली साइट पर key बनाकर कॉपी करो, और यहाँ पेस्ट करके \"जोड़ो\" दबाओ। एक से ज़्यादा AI भी जोड़ सकते हो।"}),
+    ...Object.entries(AI.LIST).filter(([, p]) => !Net.off || p.local).map(([id, p]) => aiCard(id, p)),
+    Net.off ? null : el("p", {className:"hint", textContent:"key सिर्फ़ इसी ब्राउज़र में सेव रहती है और सीधे उसी AI को जाती है। कहानी की फ़ाइल में नहीं जाती। किसी और के कंप्यूटर पर काम के बाद उसे हटा देना।"})].filter(Boolean));
   box.scrollTop = top;
 }
+function offlineBox(){
+  const c = el("input", {type:"checkbox", checked:Net.off, onchange:() => Net.setOff(c.checked)});
+  return el("section", {className:"ai"}, el("label", {className:"switch"}, el("span", {textContent:"ऑफ़लाइन मोड"}), c),
+    el("p", {className:"hint", textContent:"चालू करने पर Google सिंक, सेंट्रल लाइब्रेरी और इंटरनेट वाले AI बंद रहते हैं। बदलने पर पेज दोबारा खुलता है।" + (Net.bundled ? "" : " साइट पर आवाज़ के मॉडल पहली बार इंटरनेट से ही आते हैं; पूरा ऑफ़लाइन डेस्कटॉप ऐप में है।")}));
+}
 function aiCard(id, p){
-  const k = AI.st.keys[id], on = AI.st.use === id, err = el("p", {className:"bad"}); err.setAttribute("role", "status");
+  const k = AI.st.keys[id], on = AI.using() === id, err = el("p", {className:"bad"}); err.setAttribute("role", "status");
   const key = el("input", {type:"password", placeholder:k ? "नई key डालनी हो तो यहाँ" : "key यहाँ पेस्ट करो", autocomplete:"off", spellcheck:false, onkeydown:e => { if (e.key === "Enter") add.click(); }}); key.setAttribute("aria-label", p.name + " की API key");
-  const add = el("button", {className:k ? "" : "main", textContent:k ? "key बदलो" : "जोड़ो", onclick:async () => {
+  const add = el("button", {className:k ? "" : "main", textContent:p.local ? (k ? "मॉडल दोबारा देखो" : "जोड़ो") : k ? "key बदलो" : "जोड़ो", onclick:async () => {
     add.disabled = true; err.textContent = ""; add.textContent = "जाँच रहे हैं…";
     try { await AI.connect(id, key.value); if (box.isConnected) aiTab(); toast(`${p.name} जुड़ गया।`); }
-    catch (e){ console.error(e.message); err.textContent = explainAI(e); add.disabled = false; add.textContent = k ? "key बदलो" : "जोड़ो"; }
+    catch (e){ console.error(e.message); err.textContent = explainAI(e); add.disabled = false; add.textContent = p.local ? "फिर कोशिश करो" : k ? "key बदलो" : "जोड़ो"; }
   }});
   const model = k && el("select", {onchange:() => { k.model = model.value; AI.save(); }}, ...k.models.map(m => el("option", {value:m.id, textContent:m.name + (m.free && !/free/i.test(m.name) ? " (मुफ़्त)" : ""), selected:m.id === k.model})));
   const box = el("section", {className:"ai" + (on ? " on" : "")},
-    el("div", {className:"head"}, el("h3", {textContent:p.name}), el("a", {className:"btn", href:p.keys, target:"_blank", rel:"noopener", textContent:"API key बनाओ"})),
-    el("p", {className:"hint", textContent:p.hint}), el("div", {className:"keyrow"}, key, add), err,
+    el("div", {className:"head"}, el("h3", {textContent:p.name}), el("a", {className:"btn", href:p.keys, target:"_blank", rel:"noopener", textContent:p.local ? "Ollama डाउनलोड करो" : "API key बनाओ"})),
+    el("p", {className:"hint", textContent:p.hint}), el("div", {className:"keyrow"}, p.local ? null : key, add), err,
     k ? el("label", {className:"f"}, "मॉडल", model) : null,
     k ? el("div", {className:"chips"}, on ? el("b", {textContent:"कहानी इसी से बनेगी"}) : el("button", {textContent:"इसी से कहानी बनाओ", onclick:() => { AI.st.use = id; AI.save(); aiTab(); }}),
-      el("button", {textContent:"key हटाओ", onclick:() => { AI.forget(id); aiTab(); toast(`${p.name} की key हटा दी।`); }})) : null);
+      el("button", {textContent:p.local ? "हटाओ" : "key हटाओ", onclick:() => { AI.forget(id); aiTab(); toast(`${p.name} हटा दिया।`); }})) : null);
   return box;
 }
 const explainAI = e => /[\u0900-\u097f]/.test(e.message) ? e.message : "कुछ गड़बड़ हो गई। फिर से कोशिश करो।";
@@ -678,7 +683,7 @@ function boot(){
   $("app").hidden = false;
   for (const [k, t] of TABS){ const b = el("button", {onclick:() => tab(k)}, icon(k === "ai" ? "ai2" : k), el("span", {textContent:t})); b.dataset.t = k; $("rail").append(b); }
   $("rail").append(el("button", {id:"moretab", onclick:moreSheet}, icon("more"), el("span", {textContent:"और"}))); $("moretab").setAttribute("aria-pressed", false); $("m-auto").onclick = () => setMode(true); $("m-hand").onclick = () => setMode(false); $("startnew").append(icon("plus")); $("startnew").onclick = startSheet; $("panel").onclick = e => { if (e.target === $("panel")) $("p-close").click(); };
-  $("who").onclick = () => { const b = Cloud.card(); b.classList.add("bare"); panel("आपका खाता", [b]); }; Cloud.face($("who"));
+  $("who").hidden = Net.off || Net.bundled; $("central").hidden = Net.off || Net.bundled; $("who").onclick = () => { const b = Cloud.card(); b.classList.add("bare"); panel("आपका खाता", [b]); }; Cloud.face($("who"));
   for (const [id, i, t] of [["undo", "undo"], ["redo", "redo"], ["loop", "loop"], ["ai-make", "ai", "AI से वीडियो बनाओ"], ["b-prompt", "ai", "AI से लिखवाओ"], ["b-paste", "paste", "कहानी पेस्ट करो"], ["b-ready", "book", "तैयार कहानी"], ["b-audio", "mic", "ऑडियो से बनाओ"]]){ $(id).replaceChildren(icon(i)); if (t) $(id).append(el("span", {textContent:t})); }
   $("full").replaceChildren(icon("full"), el("span", {textContent:"पूरी स्क्रीन"}));
   $("m-rows").onclick = () => view("rows"); $("m-text").onclick = $("b-paste").onclick = () => view("text"); $("b-prompt").onclick = promptPanel; $("ai-make").onclick = autoPanel; $("b-ready").onclick = ready; $("b-audio").onclick = audioPanel;

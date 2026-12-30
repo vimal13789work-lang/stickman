@@ -3,7 +3,7 @@
    उन्हीं पोज़ पर घुमाओ जिन पर स्टिकमैन चलता है। सब कुछ ब्राउज़र में होता है, फ़ोटो कहीं नहीं जाती।
    look.puppet = {img, j:{जोड़: [x, y] 0 से 1}, view, arms, legs, mouth} */
 const Puppet = (() => {
-  const S = Math.sin, C = Math.cos, ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/", MODEL = {key:"model:u2netp", url:"models/u2netp.onnx", far:"https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/models/u2netp.onnx"};
+  const S = Math.sin, C = Math.cos, ORT = Net.url("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/"), MODEL = {key:"model:u2netp", url:"models/u2netp.onnx", far:"https://raw.githubusercontent.com/vimal13789work-lang/stickman/main/models/u2netp.onnx"};
   const NAMES = {top:"सिर का ऊपर", mouth:"मुँह", neck:"गर्दन", sl:"कंधा", sr:"कंधा", el:"कोहनी", er:"कोहनी", hl:"हाथ", hr:"हाथ", pl:"कूल्हा", pr:"कूल्हा", kl:"घुटना", kr:"घुटना", fl:"पैर", fr:"पैर"};
   const BONES = [["top", "neck"], ["neck", "sl"], ["neck", "sr"], ["sl", "el"], ["el", "hl"], ["sr", "er"], ["er", "hr"], ["neck", "pl"], ["neck", "pr"], ["pl", "kl"], ["kl", "fl"], ["pr", "kr"], ["kr", "fr"]];
   const mk = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }, px = c => c.getContext("2d", {willReadFrequently:true});

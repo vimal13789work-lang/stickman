@@ -3,7 +3,8 @@
    और हर लाइन का अपना टुकड़ा काटता है। स्क्रिप्ट न हो तो बोली हुई बात से ही लाइनें बनाता है।
    सब कुछ इसी कंप्यूटर पर होता है, ऑडियो कहीं अपलोड नहीं होता। */
 const ListenEngine = (() => {
-  const LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2", RATE = 24000, HOP = .02, MAX = 60;
+  const LIB = Net.url("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2" + (Net.bundled ? "/dist/transformers.min.js" : "")),
+    LOCAL = Net.bundled ? {models:Net.url("https://huggingface.co/"), wasm:Net.url("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/")} : null, RATE = 24000, HOP = .02, MAX = 60;
   const MODELS = {base:["onnx-community/whisper-base_timestamped", 80], small:["onnx-community/whisper-small_timestamped", 250]};
   const rest = () => new Promise(r => setTimeout(r));
 
@@ -35,7 +36,7 @@ const ListenEngine = (() => {
     onmessage = async ({data:d}) => { try {
       if (d.model){
         try { await caches.open("transformers-cache"); } catch { env.useBrowserCache = false; }
-        env.allowLocalModels = false;
+        if (d.local){ env.allowLocalModels = true; env.allowRemoteModels = false; env.localModelPath = d.local.models; env.backends.onnx.wasm.wasmPaths = d.local.wasm; } else env.allowLocalModels = false;
         if (self.crossOriginIsolated) env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
         const files = {};
         pipe = await pipeline("automatic-speech-recognition", d.model, {device:"wasm", dtype:"q8", progress_callback:p => { if (p.status === "progress" && /onnx/.test(p.file)){ files[p.file] = [p.loaded, p.total]; const v = Object.values(files); postMessage({load:v.reduce((n, x) => n + x[0], 0)}); } }});
@@ -53,7 +54,7 @@ const ListenEngine = (() => {
     const ask = (m, move) => new Promise((res, rej) => { if (fail) return rej(fail); wait = [res, rej]; w.postMessage(m, move); });
     w.onmessage = ({data:d}) => { if (d.load !== undefined) return note(d.load); const x = wait; wait = null; if (!x) return; d.err ? x[1](new Error(d.err)) : x[0](d.r || true); };
     w.onerror = () => kill(new Error("सुनने वाला मॉडल नहीं खुला। इंटरनेट चेक करके फिर कोशिश करो।"));
-    try { await ask({model:MODELS[size][0]}); } catch (e){ if (e.message === "cancel" || /[\u0900-\u097f]/.test(e.message)) throw e; console.error(e); throw new Error("सुनने वाला मॉडल डाउनलोड नहीं हुआ। इंटरनेट चेक करके फिर कोशिश करो।"); }
+    try { await ask({model:MODELS[size][0], local:LOCAL}); } catch (e){ if (e.message === "cancel" || /[\u0900-\u097f]/.test(e.message)) throw e; console.error(e); throw new Error("सुनने वाला मॉडल डाउनलोड नहीं हुआ। इंटरनेट चेक करके फिर कोशिश करो।"); }
     return {hear:pcm => ask({pcm}, [pcm.buffer]), end:() => { w.terminate(); live = null; }};
   }
   const api = {whisper}; // जाँच में नकली सुनने वाला लगाने के लिए अलग रखा है

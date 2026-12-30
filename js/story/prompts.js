@@ -247,9 +247,14 @@ ${LOOK.filter(l => !["beast", "back", "aura", "legs", "arms", "vfx", "trait", "h
 
 जवाब में सिर्फ़ ऐसी लाइनें दो, और कुछ नहीं:
 3 | एक्शन: हँसो | भाव: खुश
+4 | कौन: मीना | एक्शन: दौड़ो | बाद: तरफ़
+5 | एक्शन: इशारा करो | किसको: राजू | बाद: देखो
 स2 | रोशनी: शाम | म्यूज़िक: दुखी
 
 नियम:
+- "कौन" = हरकत करने वाला, जब वो बोलने वाला न हो। सुनाने वाले की लाइन में जो भी कुछ करे, उसके लिए "कौन" के साथ अलग लाइन दो (एक नंबर कई बार लिख सकते हो)। सुनने वाले की हरकत भी ऐसे ही।
+- "बाद" = उसी लाइन का वो एक शब्द जिस पर हरकत शुरू हो, हूबहू। "किसको" = जिस किरदार की तरफ़ हरकत हो।
+- जो बाद में करने की बात है ("चढ़ूँगा"), वो अभी मत करवाओ।
 - नंबर के बाद सिर्फ़ वही लिखो जो ज़रूरी हो। हर लाइन में एक्शन ज़रूरी नहीं, एक ही एक्शन बार बार मत देना। दौड़ो, चलो, दूर जाओ, बाहर जाओ सिर्फ़ तब जब वो लाइन कहते हुए किरदार सच में जा रहा हो; बातचीत में इशारे और भाव चुनो।
 - असर और साउंड सिर्फ़ दमदार पल पर।
 - सिर्फ़ इन शब्दों में से, हूबहू:
@@ -267,9 +272,16 @@ ${LOOK.filter(l => !["beast", "back", "aura", "legs", "arms", "vfx", "trait", "h
 कहानी:
 ${items.map(i => i.type === "scene" ? `स${++s}. सीन: ${Story.label(Story.SCENES, i.scene)}` : i.type === "line" ? `${++n}. ${i.who || "सुनाने वाला"}: ${i.say}` : "").filter(Boolean).join("\n")}`; };
   function readBrain(text, items){
-    const ls = items.filter(i => i.type === "line"), ss = items.filter(i => i.type === "scene"), out = {lines:{}, scenes:[]}, L = Story.LINE, P = Story.PLACE, exact = (l, v) => l.find(x => norm(x[1]) === norm(v))?.[0], KL = {"एक्शन":["action", Story.ACTIONS], "भाव":["mood", L.mood[1]], "लहजा":["tone", L.tone[1]], "कैमरा":["cam", L.cam[1]], "असर":["fx", L.fx[1]], "साउंड":["sfx", L.sfx[1]]}, KS = {"रोशनी":["light", P.light[1]], "मौसम":["weather", P.weather[1]], "रंग":["hue", P.hue[1]], "म्यूज़िक":["music", P.music[1]]};
+    const ls = items.filter(i => i.type === "line"), ss = items.filter(i => i.type === "scene"), names = [...new Set(items.flatMap(i => i.type === "line" ? [i.who] : i.names || []).filter(Boolean))], named = v => names.find(n => norm(n) === norm(v)), out = {lines:{}, scenes:[]}, L = Story.LINE, P = Story.PLACE, exact = (l, v) => l.find(x => norm(x[1]) === norm(v))?.[0], KL = {"एक्शन":["action", Story.ACTIONS], "भाव":["mood", L.mood[1]], "लहजा":["tone", L.tone[1]], "कैमरा":["cam", L.cam[1]], "असर":["fx", L.fx[1]], "साउंड":["sfx", L.sfx[1]]}, KS = {"रोशनी":["light", P.light[1]], "मौसम":["weather", P.weather[1]], "रंग":["hue", P.hue[1]], "म्यूज़िक":["music", P.music[1]]};
     for (const raw of Story.nfc(text).split(/\n/)){ const m = raw.replace(/[*`]/g, "").match(/^\s*(स)?\s*(\d+)\s*[.|]\s*(.+)$/); if (!m) continue; const it = (m[1] ? ss : ls)[m[2] - 1]; if (!it) continue; const o = {}, K = m[1] ? KS : KL;
-      for (const b of m[3].split("|")){ const [k, ...v] = b.split(/[:：]/), f = Object.entries(K).find(x => norm(x[0]) === norm(k)), hit = f && exact(f[1][1], v.join(":")); if (hit) o[f[1][0]] = hit; } if (!it.who){ delete o.action; delete o.mood; } if (Object.keys(o).length) m[1] ? out.scenes[m[2] - 1] = {scene:it.scene, ...o} : out.lines[Auto.keyOf(it)] = o; }
+      const extra = {}; for (const b of m[3].split("|")){ const [k, ...v] = b.split(/[:：]/), val = v.join(":").trim(), f = Object.entries(K).find(x => norm(x[0]) === norm(k)), hit = f && exact(f[1][1], val); if (hit) o[f[1][0]] = hit;
+        else if (!m[1] && norm(k) === norm("कौन")) extra.who = named(val) || "?"; else if (!m[1] && norm(k) === norm("किसको")) extra.to = named(val); else if (!m[1] && norm(k) === norm("बाद") && val && Story.nfc(it.say).includes(Story.nfc(val))) extra.after = val; }
+      if (m[1]){ if (Object.keys(o).length) out.scenes[m[2] - 1] = {scene:it.scene, ...o}; continue; }
+      const key = Auto.keyOf(it), line = out.lines[key] || {};
+      if (extra.who && extra.who !== it.who){ if (extra.who !== "?" && o.action) line.also = [...(line.also || []), {who:extra.who, action:o.action, ...(extra.after ? {after:extra.after} : {}), ...(extra.to ? {to:extra.to} : {})}]; delete o.action; delete o.mood; }
+      else if (it.who){ if (o.action && extra.after) o.after = extra.after; if (o.action && extra.to) o.to = extra.to; }
+      if (!it.who){ delete o.action; delete o.mood; }
+      Object.assign(line, o); if (Object.keys(line).length) out.lines[key] = line; }
     return out;
   }
   return {photo, brain, readBrain, before, TYPES, LENGTHS, make, partsOf, read, plan, auto, split, CUT};
