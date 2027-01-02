@@ -461,6 +461,10 @@ const GraphicsEngine = (() => {
       if (set.frame && set.frame !== "none") OverlayEngine.drawFrame(c, set.frame, t, W, H);
       if (set.overlay && set.overlay !== "none") OverlayEngine.drawOverlay(c, set.overlay, t, W, H, {scene:b.place?.card || b.place?.scene || "", title:set.title || "", text:set.lowertext || "", letterbox:!!set.letterbox});
     }
+    if (typeof TransitionEngine !== "undefined"){
+      if (set.lens && set.lens !== "none") TransitionEngine.drawLens(c, set.lens, t, W, H, set.lensamt ?? .65);
+      if (set.namecard && set.namecard !== "none" && b.who && b.say) TransitionEngine.drawNamecard(c, set.namecard, b.who, color, W, H, !!set.letterbox);
+    }
     /* ऊपर की चीज़ें */
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
     if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * (T.bar ? T.bar[0] + (T.bar[1] - T.bar[0]) * t / T.total : t / T.total), 8); }

@@ -581,7 +581,7 @@ async function videoList(box){
       if (v.auto){ if (!AI.ready() && v.part < v.parts) return autoPanel(); autoRun(v); return autoPanel(); }
       openVideoStory(v); await Videos.save(v); make();
     }}, el("b", {textContent:v.name || "वीडियो"}), el("span", {textContent:Videos.note(v)}));
-    const face = el("img", {className:"mini", alt:""}); face.hidden = true; Assets.get("thumb:" + v.id).then(b => { if (b){ face.src = URL.createObjectURL(b); face.hidden = false; } });
+    const face = el("img", {className:"mini", alt:""}); face.hidden = true; Assets.get("thumb:" + v.id).then(b => { if (b){ const u = URL.createObjectURL(b); face.onload = face.onerror = () => URL.revokeObjectURL(u); face.src = u; face.hidden = false; } });
     let sure = false; const d = el("button", {className:"ic", title:"हटाओ", disabled:busy, onclick:async () => { if (!sure){ sure = true; d.replaceChildren("पक्का?"); d.classList.remove("ic"); return; } await Videos.del(v); if (auto.job?.id === v.id) auto.job = null; videoList(box); }}, icon("del")); d.setAttribute("aria-label", (v.name || "वीडियो") + " हटाओ");
     list.append(el("li", {}, face, o, el("button", {textContent:ok ? "देखो" : "आगे चलाओ", disabled:busy, onclick:() => o.click()}), el("button", {textContent:"TXT", title:"कहानी की टेक्स्ट फ़ाइल", onclick:() => txtOf(v)}), d));
   }
