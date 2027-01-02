@@ -4,7 +4,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SHAPES = {wide:[1280, 720], tall:[720, 1280], square:[1000, 1000], post:[864, 1080]};
 const DEF = {shape:"wide", quality:"1", fps:"30", part:"10", theme:"white", autocam:"auto", spin:"auto", bigwords:"auto", react:true, automark:true, captions:"bottom", capsize:"auto", font:"hand", karaoke:false, capbox:false, names:true,
-  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, autonature:true, autofix:true, aithings:true, toons:false, aiwords:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"real", cast:"auto", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, v:7};
+  title:"", subtitle:"", outro:"", watermark:"", logo:"", bar:false, sound:true, narrator:"auto", speed:"auto", autofill:true, autoprops:true, autonature:true, autofix:true, aithings:true, toons:false, aiwords:true, music:"none", automusic:true, musicfile:"", musicvol:.3, duck:true, autosfx:true, steps:true, ambience:true, ambvol:.5, stereo:true, loudness:true, introvid:"", outrovid:"", sfxvol:.6, loop:false, dark:false, tl:false, bgstyle:"color", depth:true, blur:true, life:true, front:true, body:"cartoon", eyes:"big", hands:"fingers", brows:"thin", ink:"normal", shade:true, shadow:true, art:"real", cast:"auto", wash:true, autowear:true, skin:"yellow", aiauto:true, warmvoice:true, grade:"none", letterbox:false, vignette:0, grain:0, safezone:"none", v:7};
 const old = load("stickman-settings", {}), set = {...DEF, ...old};
 if (Object.keys(old).length && !(old.v >= 7) && !old.art) set.art = "real"; // नया ढंग सबको एक बार दिखे; "साफ़ कार्टून" वापस चुन सकते हैं
 if (typeof set.captions === "boolean") set.captions = set.captions ? "bottom" : "none";
@@ -136,7 +136,7 @@ async function voices(only){
   mode = "idle"; ui(); say(""); return true;
 }
 function halt(){ stopAt = null; if (mode === "play"){ mode = "idle"; AudioEngine.stop(); ui(); } }
-function silentClock(from){ let t = from, last = performance.now(); return {clock:() => { const n = performance.now(); t += Math.min(.1, (n - last) / 1000); last = n; return t; }, track:null, pause(){}, resume(){ last = performance.now(); }}; }
+function silentClock(from){ let t = from, last = performance.now(); return {clock:() => { const n = performance.now(), spd = mode === "rec" ? 1 : (typeof StudioPro !== "undefined" && StudioPro.speed) || 1; t += Math.min(.1, (n - last) / 1000) * spd; last = n; return t; }, track:null, pause(){}, resume(){ last = performance.now(); }}; }
 function begin(m, quiet){
   run = !quiet && P.any ? AudioEngine.start(T, P, now, m === "rec") : silentClock(now);
   mode = m; ui(); requestAnimationFrame(tick);
@@ -222,7 +222,7 @@ async function makeMovie(auto, draft){
   try { lock = await navigator.wakeLock.request("screen"); } catch {}
   let r = null, err = null, first = true;
   try {
-    r = await MovieEngine.run({items:copy(flat), set:{...eff}, W, H, minutes:+set.part, salt:JSON.stringify(says), voiceOf, speaks, signal:ctl.signal,
+    r = await MovieEngine.run({items:copy(flat), set:{...eff, safezone:"none"}, W, H, minutes:+set.part, salt:JSON.stringify(says), voiceOf, speaks, signal:ctl.signal,
       looksOf:list => Story.names(list).map(faceOf),
       on(s){
         if (ctl.signal.aborted) return;

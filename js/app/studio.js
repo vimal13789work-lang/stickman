@@ -126,12 +126,13 @@ function queuePanel(){
 }
 async function runQueue(){
   if (queue.on || !["idle", "play"].includes(mode) || auto.busy) return toast("अभी एक काम चल रहा है, उसके बाद शुरू करना।"); if (!MovieEngine.supported()) return toast("कई वीडियो एक साथ Chrome या Edge में ही बनते हैं।"); queue.on = true; queue.stop = false; $("panel").close(); AudioEngine.unlock(); const was = set.shape;
+  const setTempShape = sh => { if (sh && sh !== set.shape){ set.shape = sh; build(true); } };
   try { for (const q of queue.list){ if (queue.stop) break; if (q.done) continue; q.now = true; delete q.err; keepQ();
     try {
-      if (q.theme){ auto.theme = q.theme; auto.count = q.count; if (q.shape) apply("shape", q.shape); await autoRun(); q.done = !!auto.last; if (!q.done) q.err = auto.err || "पूरा नहीं बना"; }
-      else { const s = stories.find(x => x.id === q.story); if (!s){ q.err = "कहानी नहीं मिली"; q.done = true; } else { openStory(s); if (q.shape && q.shape !== set.shape) apply("shape", q.shape); showVideo(); const v = await Videos.forStory(s.id) || Videos.make({story:s.id}), r = await makeMovie({rec:v, on(){}}); q.done = !!(r && r.blob); if (!q.done){ q.err = $("status").textContent || "पूरा नहीं बना"; if (/रद्द/.test(q.err)) queue.stop = true; } } }
+      if (q.theme){ auto.theme = q.theme; auto.count = q.count; setTempShape(q.shape); await autoRun(); q.done = !!auto.last; if (!q.done) q.err = auto.err || "पूरा नहीं बना"; }
+      else { const s = stories.find(x => x.id === q.story); if (!s){ q.err = "कहानी नहीं मिली"; q.done = true; } else { openStory(s); setTempShape(q.shape); showVideo(); const v = await Videos.forStory(s.id) || Videos.make({story:s.id}), r = await makeMovie({rec:v, on(){}}); q.done = !!(r && r.blob); if (!q.done){ q.err = $("status").textContent || "पूरा नहीं बना"; if (/रद्द/.test(q.err)) queue.stop = true; } } }
     } catch (e){ console.error(e); q.err = "बीच में रुक गया"; } delete q.now; keepQ(); } }
-  finally { queue.on = false; for (const q of queue.list) delete q.now; keepQ(); if (set.shape !== was) apply("shape", was); }
+  finally { queue.on = false; for (const q of queue.list) delete q.now; keepQ(); setTempShape(was); }
   const left = queue.list.filter(q => !q.done).length; toast(left ? `${left} वीडियो बाकी रह गए। "कई वीडियो एक साथ" में देखो।` : "सारे वीडियो बन गए।"); tab("files");
 }
 

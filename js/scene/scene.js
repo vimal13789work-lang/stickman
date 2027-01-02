@@ -10,7 +10,9 @@ const SceneEngine = (() => {
     temple:["temple"], ground:["park", [1, 2, 0]], aangan:["village", [1, 0, 2]],  bedroom:["room", [1]], school:["classroom"]};
   // जिनका अपना एक ही नज़ारा है (tools/scenery/more.js)
   for (const k of "cinema metro factory museum bathroom busin trainin carin airport court jail palace cave gym stage space undersea roof balcony pool station ghat bridge waterfall dhaba highway petrol playground site fair zoo haunted volcano".split(" ")) MAP[k] = [k, [0]]; MAP.bus = ["busstop", [0]];
-  const INSIDE = new Set(["room", "classroom", "office", "hospital", "kitchen", "shop", "cinema", "metro", "factory", "museum", "bathroom", "busin", "trainin", "carin", "airport", "court", "jail", "palace", "cave", "gym", "stage", "space", "undersea"]), SWAY = {park:3, jungle:3, village:1.6, hills:2, river:2.6, farm:2.2, beach:3.4}, WATER = {river:[[.505, .67], [.45, .67], [.485, .67]], beach:[[.445, .6], [.445, .6], [.445, .6]], ghat:[[.49, .675]], bridge:[[.53, .64]], waterfall:[[.575, .66]], pool:[[.565, .655]]};
+  const INSIDE = new Set(["room", "classroom", "office", "hospital", "kitchen", "shop", "cinema", "metro", "factory", "museum", "bathroom", "busin", "trainin", "carin", "airport", "court", "jail", "palace", "cave", "gym", "stage", "space", "undersea"]),
+    HAS_YARD = new Set(["room", "classroom", "office", "hospital", "kitchen", "shop", "busin", "trainin", "carin", "airport", "court", "palace", "gym"]),
+    SWAY = {park:3, jungle:3, village:1.6, hills:2, river:2.6, farm:2.2, beach:3.4}, WATER = {river:[[.505, .67], [.45, .67], [.485, .67]], beach:[[.445, .6], [.445, .6], [.445, .6]], ghat:[[.49, .675]], bridge:[[.53, .64]], waterfall:[[.575, .66]], pool:[[.565, .655]]};
   /* सीन की समझ: पानी कहाँ है, किनारा कहाँ, और दूर खड़ा पेड़ कितना बड़ा। सब नाप चित्र की ऊँचाई के हिस्से में।
      SHORE = लोग कहाँ खड़े हों (सूखी ज़मीन पर), FLOAT = नाव और तैरने वाला पानी की किस लाइन पर, TREE = [पेड़ की जड़, ऊँचाई] */
   const SHORE = {river:[.75, .765, .75]}, FLOAT = {river:[.635, .6, .625], beach:[.63, .63, .63], ghat:[.6], bridge:[.585], waterfall:[.61], pool:[.6]}, TREE = {river:[[.475, .42], [.465, .2], [.472, .36]]}, TREE1 = {farm:[.7, .72], street:[.63, .56]}, TREE0 = [.58, .56],
@@ -37,17 +39,17 @@ const SceneEngine = (() => {
   const has = scene => Object.hasOwn(MAP, scene), wants = (place, art) => (place.art || art) === "real" && has(place.scene) && !place.bg && !(place.city && !INSIDE.has(MAP[place.scene][0]));
   const viewsOf = scene => has(scene) ? (MAP[scene][1] || [0, 1, 2]).length : 0;
   function skyOf(place, v){ const L = place.light || (place.scene === "night" ? "night" : ""); if (["night", "dark"].includes(L)) return "night"; if (["rain", "storm", "fog", "snow"].includes(place.weather)) return "cloudy"; if (L === "evening") return v % 2 ? "evening2" : "evening1"; if (L === "morning") return "morning"; return v % 2 ? "day2" : "day1"; }
-  function pick(place){ const [name, l = [0, 1, 2]] = MAP[place.scene], n = l[((+place.view || 1) - 1) % l.length], sky = skyOf(place, n); return {name, v:n, sky, inside:INSIDE.has(name), files:["sky-" + sky, `${name}-${n}`, ...(INSIDE.has(name) ? ["park-" + n] : FLOAT[name] ? [`${name}-${n}-front`] : [])]}; }
+  function pick(place){ const [name, l = [0, 1, 2]] = MAP[place.scene], raw = (+place.view || 1) - 1, n = l[((raw % l.length) + l.length) % l.length], sky = skyOf(place, n); return {name, v:n, sky, inside:INSIDE.has(name), yard:HAS_YARD.has(name), files:["sky-" + sky, `${name}-${n}`, ...(HAS_YARD.has(name) ? ["park-" + n] : FLOAT[name] ? [`${name}-${n}-front`] : [])]}; }
 
   /* ---- चित्र लाना और रखना: छोटी तस्वीरों के लिए छोटी फ़ाइल, वीडियो के लिए पूरी ---- */
   const pics = new Map(), jobs = new Map(); let pinned = new Set();
   const idOf = (f, small) => (small ? "small/" : "") + f;
   async function load(id){
     if (pics.has(id)) return pics.get(id); if (jobs.has(id)) return jobs.get(id);
-    const job = (async () => { const web = /^http/.test(location.protocol); for (const u of web ? ["scenery/", "scenery/", SITE + "scenery/"] : [SITE + "scenery/"]) try { const r = await fetch(u + id + ".webp"); if (!r.ok) continue; const b = await createImageBitmap(await r.blob()); pics.set(id, b); trim(); return b; } catch {} throw new Error("scenery " + id); })();
+    const job = (async () => { const web = /^http/.test(location.protocol); for (const u of web ? ["scenery/", SITE + "scenery/"] : [SITE + "scenery/"]) try { const r = await fetch(u + id + ".webp"); if (!r.ok) continue; const b = await createImageBitmap(await r.blob()); pics.set(id, b); trim(); return b; } catch {} throw new Error("scenery " + id); })();
     jobs.set(id, job); job.catch(() => {}).finally(() => setTimeout(() => jobs.delete(id), pics.has(id) ? 0 : 15000)); return job; // न मिले तो 15 सेकंड बाद ही दोबारा कोशिश
   }
-  function trim(){ let big = [...pics.keys()].filter(k => !k.startsWith("small/") && !pinned.has(k)); while (big.length > 6){ const k = big.shift(); pics.get(k).close?.(); pics.delete(k); } }
+  function trim(){ let big = [...pics.keys()].filter(k => !k.startsWith("small/") && !pinned.has(k)); while (big.length > 6){ const k = big.shift(); pics.get(k).close?.(); pics.delete(k); } let sml = [...pics.keys()].filter(k => k.startsWith("small/")); while (sml.length > 80){ const k = sml.shift(); pics.get(k).close?.(); pics.delete(k); } }
   function got(files, small){ const l = files.map(f => pics.get(idOf(f, small))); if (l.every(Boolean)){ files.forEach(f => { const k = idOf(f, small), b = pics.get(k); pics.delete(k); pics.set(k, b); }); return l; } return null; }
   // तैयार हो तो चुना हुआ नज़ारा, नहीं तो null (और पीछे से लोड होकर चित्र दोबारा बनता है)
   function want(place, small){ const p = pick(place), l = got(p.files, small); if (l) return {...p, l, small}; if (!p.files.some(f => jobs.has(idOf(f, small)))) Promise.all(p.files.map(f => load(idOf(f, small)))).then(() => Assets.onready(), () => {}); return null; }
@@ -74,10 +76,10 @@ const SceneEngine = (() => {
     const kx = 1.2, sw = (W + PAD * 2) * kx, sh = Math.max(ih, sw * sky.height / sky.width), sw2 = sh * sky.width / sky.height, air = newCanvas(Math.min(sw2, sw * 1.3) * q, (hy + PAD + 60) * q), ac = ctxOf(air), aw = air.width / q, far = [-(sw2 - aw) / 2, hy + PAD - sh * HORIZON, sw2, sh]; ac.scale(q, q); ac.imageSmoothingQuality = "high"; ac.filter = hue.map(h => h[1]).filter(Boolean).join(" ") || "none"; ac.drawImage(sky, ...far); ac.filter = "none"; for (const [c] of hue) if (c !== "#ffffff"){ ac.globalCompositeOperation = "multiply"; ac.fillStyle = c; ac.fillRect(0, 0, aw, air.height / q); }
     const drift = (c, t) => c.drawImage(air, -PAD - (aw - W - PAD * 2) / 2 + S(t * .021) * (aw - W - PAD * 2) * .48, -PAD, aw, air.height / q);
     drift(F.c, 0);
-    if (inside){ // खिड़की से बाहर का धुंधला बाग
+    if (inside && yard){ // खिड़की से बाहर का धुंधला बाग
       const yd = newCanvas((W + PAD * 2) * q / 3, (H + PAD * 2) * q / 3), yc = ctxOf(yd); yc.setTransform(q / 3, 0, 0, q / 3, PAD * q / 3, PAD * q / 3); stamp(yc, yard, [x0, y0, iw, ih], LIGHT[L] ? [LIGHT[L]] : []); F.c.save(); F.c.filter = `blur(${2.2 * q}px)`; F.c.drawImage(yd, -PAD, -PAD, W + PAD * 2, H + PAD * 2); F.c.restore();
       if (place.cabin){ const w0 = Math.round(yd.width - PAD * 2 * q / 3), two = newCanvas(w0 * 2, yd.height), tc = ctxOf(two); tc.filter = `blur(${.7 * q}px)`; const strip = cc => { cc.drawImage(sky, 0, 0, sky.width, sky.height * .5, 0, 0, w0, yd.height * .6); cc.drawImage(yd, PAD * q / 3, 0, w0, yd.height, 0, 0, w0, yd.height); }; strip(tc); tc.save(); tc.translate(w0 * 2, 0); tc.scale(-1, 1); strip(tc); tc.restore(); add("F", (p, t, env) => { const run = (env?.run || 0) * 1.1 % (W * 2); for (const o of [0, W * 2]) p.c.drawImage(two, o - run, -PAD, W * 2, H + PAD * 2); }); } // चलती गाड़ी की खिड़की
-    } else add("F", (p, t) => drift(p.c, t));
+    } else if (!inside) add("F", (p, t) => drift(p.c, t));
     const calm = shot.small || inside, amp = calm ? 0 : SWAY[name] || 0, cut = y0 + ih * .43, layer = amp ? ctxOf(newCanvas(M.c.canvas.width, M.c.canvas.height)) : M.c; if (amp) layer.setTransform(M.c.getTransform()); stamp(layer, land, box, tone);
     if (snow && !inside){ const c = layer, gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "rgba(243,248,255,.24)"); gr.addColorStop(HORIZON, "rgba(243,248,255,.34)"); gr.addColorStop(1, "rgba(248,251,255,.72)"); c.save(); c.globalCompositeOperation = "source-atop"; c.fillStyle = gr; c.fillRect(-PAD, -PAD, W + PAD * 2, H + PAD * 2); c.restore(); }
     e.plant(layer); // कहानी के पेड़ और खड़ी चीज़ें: एक बार यहीं छप जाती हैं, इसलिए आगे कभी नहीं हिलतीं

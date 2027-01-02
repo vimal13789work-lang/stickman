@@ -146,7 +146,7 @@ const GraphicsEngine = (() => {
   }
   // done: 0 से 1, कितना बोला जा चुका है (शब्द साथ साथ रंगने के लिए)
   function lines(c, rows, x, y, lh, color, done, halo){
-    const total = rows.join("").length; let n = 0; c.textAlign = "left"; c.lineJoin = "round";
+    const total = Math.max(1, rows.reduce((s, r) => s + r.length, 0)); let n = 0; c.textAlign = "left"; c.lineJoin = "round";
     for (const r of rows){
       let X = x - c.measureText(r).width / 2;
       if (done >= 1){ if (halo){ c.lineWidth = halo; c.strokeStyle = "#fff"; c.strokeText(r, X, y); } c.fillStyle = color; c.fillText(r, X, y); n += r.length; }
@@ -405,7 +405,7 @@ const GraphicsEngine = (() => {
       if (back){ c.save(); c.setTransform(Q, 0, 0, Q, 0, 0); ScenesEngine.front(c, back, W, H, cam, {...opt, spin}); c.restore(); }
     }
     const color = b.who ? textColor(T.cast[T.names.indexOf(b.who)].color) : INK;
-    const done = set.karaoke && b.talk && q < b.t0 + b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;
+    const done = set.karaoke && b.talk && q < b.dur ? Math.max(0, Math.min(1, sq / b.talk)) : 1;
     const asBubble = set.captions === "bubble" && b.say && head && !split && on(b.who) && z < 1.35;
     if (asBubble) bubble(c, b.say, head, {x:fx - W / 2 / z, y:fy - H / 2 / z, w:W / z}, color, set, done, b.action === "think" ? "think" : /[!！]{2,}\s*$/.test(b.say) || b.action === "angry" || b.action === "shout" || it.tone === "shout" || it.mood === "angry" ? "shout" : "say", font, q);
     c.restore();
@@ -424,9 +424,61 @@ const GraphicsEngine = (() => {
       else if (kind === "slide") c.fillRect(into ? 0 : W * (1 - k), 0, W * k + 1, H);
       else { c.save(); c.globalAlpha = k; c.fillRect(0, 0, W, H); c.restore(); }
     }
+    /* v32 Studio Pro पोस्ट-प्रोसेसिंग FX */
+    const gCss = set.grade && set.grade !== "none" && typeof StudioCatalog !== "undefined" ? StudioCatalog.GRADE_CSS[set.grade] : "";
+    if (gCss && c.canvas && typeof document !== "undefined"){
+      const fx = render._fx || (render._fx = document.createElement("canvas")), cw = c.canvas.width, ch = c.canvas.height;
+      if (fx.width !== cw || fx.height !== ch){ fx.width = cw; fx.height = ch; }
+      const fc = fx.getContext("2d"); fc.setTransform(1, 0, 0, 1, 0, 0); fc.clearRect(0, 0, cw, ch); fc.drawImage(c.canvas, 0, 0);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); c.filter = gCss; c.drawImage(fx, 0, 0); c.restore();
+    }
+    if (+set.vignette > 0){
+      const va = Math.min(.92, +set.vignette), rg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .28, W / 2, H / 2, Math.hypot(W, H) * .56);
+      rg.addColorStop(0, "rgba(0,0,0,0)"); rg.addColorStop(1, `rgba(10,12,18,${va})`);
+      c.save(); c.fillStyle = rg; c.fillRect(0, 0, W, H); c.restore();
+    }
+    if (+set.grain > 0 && typeof document !== "undefined"){
+      const ga = Math.min(.55, +set.grain), gp = render._gp || (() => {
+        const g = document.createElement("canvas"); g.width = g.height = 128;
+        const gc = g.getContext("2d"), img = gc.createImageData(128, 128), d = img.data;
+        let sd = 1337; for (let i = 0; i < d.length; i += 4){ sd = sd * 16807 % 2147483647; const v = sd & 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+        gc.putImageData(img, 0, 0); return g;
+      })();
+      render._gp = gp;
+      const ox = Math.floor((t * 24) % 128), oy = Math.floor((t * 17) % 128);
+      c.save(); c.globalAlpha = ga * .45; c.globalCompositeOperation = "overlay";
+      const pat = c.createPattern(gp, "repeat"); if (pat){ c.translate(-ox, -oy); c.fillStyle = pat; c.fillRect(ox, oy, W, H); }
+      c.restore();
+    }
+    if (set.letterbox){
+      const lh = Math.max(0, (H - W / 2.39) / 2);
+      if (lh > 4){ c.fillStyle = "#000"; c.fillRect(0, 0, W, lh); c.fillRect(0, H - lh, W, lh); }
+    }
     /* ऊपर की चीज़ें */
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }
     if (set.bar){ c.fillStyle = "rgba(21,24,31,.15)"; c.fillRect(0, H - 8, W, 8); c.fillStyle = "#a8281a"; c.fillRect(0, H - 8, W * (T.bar ? T.bar[0] + (T.bar[1] - T.bar[0]) * t / T.total : t / T.total), 8); }
+    /* सेफ़-ज़ोन गाइड: सिर्फ़ प्रीव्यू में (export में set.safezone = "none" भेजा जाता है) */
+    const sz = !opt?.export && set.safezone && set.safezone !== "none" ? set.safezone : "";
+    if (sz){
+      c.save(); c.strokeStyle = "rgba(255,210,63,.72)"; c.fillStyle = "rgba(21,24,31,.38)"; c.lineWidth = 2; c.setLineDash([8, 6]);
+      if (sz === "thirds"){
+        for (const f of [1 / 3, 2 / 3]){ c.beginPath(); c.moveTo(W * f, 0); c.lineTo(W * f, H); c.stroke(); c.beginPath(); c.moveTo(0, H * f); c.lineTo(W, H * f); c.stroke(); }
+      } else if (sz === "tv"){
+        c.strokeRect(W * .1, H * .1, W * .8, H * .8);
+      } else if (sz === "shorts"){
+        c.fillRect(W * .82, H * .36, W * .18, H * .48); c.fillRect(0, H * .82, W, H * .18);
+        c.strokeRect(W * .05, H * .08, W * .75, H * .72);
+      } else if (sz === "reels"){
+        c.fillRect(W * .84, H * .42, W * .16, H * .42); c.fillRect(0, H * .8, W, H * .2);
+        c.strokeRect(W * .05, H * .1, W * .77, H * .68);
+      } else if (sz === "yt"){
+        c.strokeRect(W * .05, H * .12, W * .3, H * .3); c.strokeRect(W * .65, H * .12, W * .3, H * .3);
+        c.beginPath(); c.arc(W * .5, H * .5, Math.min(W, H) * .11, 0, TAU); c.stroke();
+      }
+      c.setLineDash([]); c.font = `700 ${Math.max(14, Math.min(W, H) * .022)}px sans-serif`; c.textAlign = "right";
+      c.fillStyle = "rgba(255,210,63,.95)"; c.fillText("GUIDE: " + sz.toUpperCase(), W - 14, 28);
+      c.restore();
+    }
   }
   return {hits, render, thumb, PROP, RIDE, MOOD, MARK};
 })();

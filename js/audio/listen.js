@@ -23,7 +23,7 @@ const ListenEngine = (() => {
   }
   // Whisper एक बार में 30 सेकंड सुनता है; जहाँ चुप्पी हो वहीं काटते हैं
   function chunks(a){
-    const parts = []; for (const [s, e] of a.regions){ let x = s; while (e - x > 27){ let at = 0, low = 1e9; for (let i = Math.floor((x + 17) / HOP); i < (x + 27) / HOP; i++){ let v = 0; for (let k = -3; k <= 3; k++) v += a.db[i + k]; if (v < low){ low = v; at = i; } } parts.push([x, at * HOP]); x = at * HOP; } parts.push([x, e]); }
+    const parts = []; for (const [s, e] of a.regions){ let x = s; while (e - x > 27){ let at = Math.floor((x + 27) / HOP), low = 1e9; for (let i = Math.floor((x + 17) / HOP); i < (x + 27) / HOP; i++){ let v = 0, c = 0; for (let k = -3; k <= 3; k++){ const idx = i + k; if (idx >= 0 && idx < a.db.length){ v += a.db[idx]; c++; } } if (c && v / c < low){ low = v / c; at = i; } } parts.push([x, at * HOP]); x = at * HOP; } parts.push([x, e]); }
     const out = []; for (const p of parts){ const l = out[out.length - 1]; if (l && p[1] - l[0] < 27) l[1] = p[1]; else out.push([...p]); }
     return out.map(([s, e]) => [Math.max(0, s - .2), Math.min(a.dur, e + .2)]);
   }
@@ -48,13 +48,14 @@ const ListenEngine = (() => {
   let live = null;
   const stop = () => { if (live){ live.kill(); live = null; } };
   async function whisper(size, note){
-    const w = new Worker(URL.createObjectURL(new Blob([workerCode(LIB)], {type:"text/javascript"})), {type:"module"}); let fail = null, wait = null;
-    const kill = e => { w.terminate(); fail = e || new Error("cancel"); if (wait) wait[1](fail); }; live = {kill};
+    const wUrl = URL.createObjectURL(new Blob([workerCode(LIB)], {type:"text/javascript"})), w = new Worker(wUrl, {type:"module"}); let fail = null, wait = null;
+    const cleanup = () => { w.terminate(); URL.revokeObjectURL(wUrl); live = null; };
+    const kill = e => { cleanup(); fail = e || new Error("cancel"); if (wait) wait[1](fail); }; live = {kill};
     const ask = (m, move) => new Promise((res, rej) => { if (fail) return rej(fail); wait = [res, rej]; w.postMessage(m, move); });
     w.onmessage = ({data:d}) => { if (d.load !== undefined) return note(d.load); const x = wait; wait = null; if (!x) return; d.err ? x[1](new Error(d.err)) : x[0](d.r || true); };
     w.onerror = () => kill(new Error("सुनने वाला मॉडल नहीं खुला। इंटरनेट चेक करके फिर कोशिश करो।"));
     try { await ask({model:MODELS[size][0]}); } catch (e){ if (e.message === "cancel" || /[\u0900-\u097f]/.test(e.message)) throw e; console.error(e); throw new Error("सुनने वाला मॉडल डाउनलोड नहीं हुआ। इंटरनेट चेक करके फिर कोशिश करो।"); }
-    return {hear:pcm => ask({pcm}, [pcm.buffer]), end:() => { w.terminate(); live = null; }};
+    return {hear:pcm => ask({pcm}, [pcm.buffer]), end:cleanup};
   }
   const api = {whisper}; // जाँच में नकली सुनने वाला लगाने के लिए अलग रखा है
   // on(कितना हुआ 0-1, नोट)
@@ -83,7 +84,7 @@ const ListenEngine = (() => {
   // "नमस्ते", "namaste" और "نمستے" सब n m s t बन जाते हैं।
   const SOUND = (() => {
     const m = {}, add = (k, l) => { for (const c of l) m[c] = k; };
-    add("k", "कखکكقخkq"); add("g", "गघگغg"); add("c", "चछچ"); add("j", "जझجزذضظژjz"); add("t", "टठतथتٹطt"); add("d", "डढदधدڈڑd"); add("n", "नणञङंँنںn"); add("p", "पफپفpf"); add("b", "बभبb"); add("m", "मمm"); add("r", "रर्رr"); add("l", "लळلl"); add("v", "वvw"); add("s", "शषसسصشثs"); return m;
+    add("k", "कखکكقخkq"); add("g", "गघگغg"); add("c", "चछچ"); add("j", "जझجزذضظژjz"); add("t", "टठतथتٹطt"); add("d", "डढदधدڈڑd"); add("n", "नणञङंँنںn"); add("p", "पफپفpf"); add("b", "बभبb"); add("m", "मمm"); add("r", "रرr"); add("l", "लळلl"); add("v", "वvw"); add("s", "शषसسصشثs"); return m;
   })();
   const NEAR = {}; for (const p of ["td", "kg", "pb", "bv", "cj", "cs", "js", "nm", "dr", "ct", "dj", "nd"]) NEAR[p] = NEAR[p[1] + p[0]] = 1;
   const skel = w => { const x = Story.nfc(w).toLowerCase().normalize("NFD").replace(/ch/g, "چ").replace(/sh/g, "s").replace(/x/g, "ks").replace(/c/g, "k"); let out = ""; for (const c of x){ const k = SOUND[c]; if (k && k !== out[out.length - 1]) out += k; } return out; };

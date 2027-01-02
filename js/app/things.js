@@ -8,7 +8,7 @@ const Things = (() => {
   const free = n => { let name = n, i = 2; while (have(name)) name = `${n} रूप ${["दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस"][i++ - 2] || i}`; return name; };
   /* ---- SVG से सिर्फ़ आकार ---- */
   const paint = document.createElement("canvas").getContext("2d");
-  const color = v => { if (!v || /^(none|transparent)$/i.test(v) || /url|var|current/i.test(v)) return ""; paint.fillStyle = "#010203"; paint.fillStyle = v; const c = paint.fillStyle; if (/^#[0-9a-f]{6}$/.test(c)) return c === "#010203" ? "" : c; const m = c.match(/\d+/g); return m ? "#" + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, "0")).join("") : ""; };
+  const color = v => { if (!v || /^(none|transparent)$/i.test(v) || /url|var|current/i.test(v)) return ""; paint.fillStyle = "#010203"; paint.fillStyle = v; const a = paint.fillStyle; paint.fillStyle = "#040506"; paint.fillStyle = v; const b = paint.fillStyle; if (a !== b) return ""; if (/^#[0-9a-f]{6}$/.test(a)) return a; const m = a.match(/\d+/g); return m ? "#" + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, "0")).join("") : ""; };
   function shapes(svg){
     const doc = new DOMParser().parseFromString(svg.replace(/^[^<]*/, ""), "text/html"), root = doc.querySelector("svg"); if (!root) return []; const out = [];
     for (const e of root.querySelectorAll("path,rect,circle,ellipse,line,polyline,polygon")){
@@ -73,7 +73,7 @@ ${text}`;
   // कहानी बदली हो तभी पूछते हैं; एक ही कहानी पर दोबारा खर्च नहीं
   const storyText = () => items.filter(i => i.type === "line" && i.say && !i.mute).map(i => (i.who ? i.who + ": " : "") + i.say).join("\n").slice(0, 14000), mark = () => { let h = 7; for (const c of storyText()) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
   const needed = () => (set.art !== "real" || set.toons) && set.aithings !== false && set.autofill !== false && set.autoprops !== false && !!AI.ready() && storyText().length > 20 && storyNow()?.things !== mark();
-  async function fromStory(signal, note = () => {}){ const s = storyNow(), m = mark(), r = await AI.chat([{role:"user", content:missing(storyText())}], signal || new AbortController().signal, note), got = add(read(r).filter(o => !have(o.name)).slice(0, 5)); if (got.length || !/@/.test(r)){ s.things = m; saveStories(); } return got; }
+  async function fromStory(signal, note = () => {}){ const s = storyNow(), m = mark(), r = await AI.chat([{role:"user", content:missing(storyText())}], signal || new AbortController().signal, note), got = add(read(r).filter(o => !have(o.name)).slice(0, 5)); if (s && (got.length || !/@/.test(r))){ s.things = m; saveStories(); } return got; }
   async function make(name, signal, note = () => {}, again){ const l = read(await AI.chat([{role:"user", content:one(name, again)}], signal || new AbortController().signal, note)).slice(0, 1); if (!l.length) throw new Error("AI का चित्र ठीक से नहीं आया। फिर से कोशिश करो।"); const o = {...l[0], name}; if (again) o.words = [again.words, o.words].filter(Boolean).join("|"); const got = add([o]); if (!got.length) throw new Error(all().length >= MAX ? `${MAX} चीज़ें हो चुकी हैं। पहले कोई पुरानी हटाओ।` : "AI का चित्र ठीक से नहीं आया। फिर से कोशिश करो।"); return got[0]; }
   const remove = id => { Objects.forget(id); save(); };
   function replace(list){ for (const o of all()) Objects.forget(o.id); for (const o of (list || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0)).slice(-MAX)) Objects.learn(o); save(); }

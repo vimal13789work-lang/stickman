@@ -426,8 +426,8 @@ const Story = (() => {
         if (b.card){ const at = Object.fromEntries(who.map(k => [k, st[k].x])), no = Object.fromEntries(who.map(k => [k, false])); beats.push({index, card:b.card, who:"", say:"", action:"", item:{type:"line", who:"", say:"", action:""}, place, first:true, size, clip:null, t0:t, dur:2.2, talk:0, act:0, from:at, to:at, sit0:no, sit1:no, sea0:{}, sea1:{}, segs:{}, dep:{}, mount:{}, held:{}, form:{}, mess:{}, s0:t}); t += 2.2; s0 = t; }
       }
       if (b.type !== "line" || !(b.who || b.say) || b.mute) return;
-      const clip = b.say && clipOf ? clipOf(b) : null, slow = b.slow ? SLOW : 1;
-      const talk = !b.say ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1) * (TONE[b.tone]?.rate || 1)));
+      const clip = (b.say || b.rec) && clipOf ? clipOf(b) : null, slow = b.slow ? SLOW : 1;
+      const talk = !b.say && !b.rec ? 0 : clip ? clip.dur : Math.max(1.3, [...b.say].length * .085 / (speed * (b.rate || 1) * (TONE[b.tone]?.rate || 1)));
       const from = {}, sit0 = {}, act0 = b.who ? b.become && (!b.action || b.action === "transform") ? "transform" : b.action : "", form = {}, mess = {}, track = b.cam === "track" && ["walk", "run", "cycle", "drive", "bike", "skate", "row", "sneak", "limp", "near", "far"].includes(b.action), segs = {}, dep = {}, mount = {}, held = {}, sea0 = {}, sea1 = {}, up0 = {}, up1 = {}, boat0 = boat?.x; let end = 0, give = null, act = 0;
       if (b.who && b.mount) st[b.who].mount = b.mount === "off" ? "" : b.mount;
       who.forEach(k => { from[k] = st[k].x; sit0[k] = st[k].sit; dep[k] = st[k].d; mount[k] = st[k].mount; form[k] = st[k].form; mess[k] = st[k].mess; held[k] = st[k].held; sea0[k] = st[k].sea; up0[k] = st[k].up; });
@@ -444,7 +444,7 @@ const Story = (() => {
       else if (b.who && act0){ { const t0 = b.goals?.[b.who] ? .2 : later; end = run(b.who, [act0, ...(b.then || [])], t0) + t0; } act = segs[b.who][0].len; }
       for (const o of b.also || []) if (st[o.who] && o.who !== b.who && !segs[o.who]?.[0].tread) end = Math.max(end, run(o.who, [o.action], LOCO.includes(o.action) ? later + .15 : .15) + (LOCO.includes(o.action) ? later + .15 : 0));
       let sail = null; if (boat){ // नाव एक ही है: जो चलाए उसी के साथ बाकी बैठे लोग भी जाएँ
-        const cap = slots.find(k => segs[k]?.some(s => s.a === "row")), s = cap && segs[cap].find(s => s.a === "row"); if (s){ boat.x = st[cap].x; for (const k of slots) if (k !== cap && st[k].sea === "ride"){ const mine = segs[k]; if (!mine || !mine.some(x => x.a === "board")) segs[k] = [{a:"ride", t:s.t, len:s.len, from:st[k].x, to:boat.x, tread:s.tread}]; else { mine[0].to = s.from; mine.push({a:"ride", t:Math.max(s.t, mine[0].t + mine[0].len), len:s.len, from:s.from, to:boat.x}); end = Math.max(end, mine[1].t + mine[1].len); } st[k].x = boat.x; } }
+        const cap = slots.find(k => segs[k]?.some(s => s.a === "row")), s = cap && segs[cap].find(s => s.a === "row"); if (s){ boat.x = st[cap].x; for (const k of slots) if (k !== cap && st[k].sea === "ride"){ const mine = segs[k]; if (!mine || !mine.some(x => x.a === "board")) segs[k] = [{a:"ride", t:s.t, len:s.len, from:st[k].x, to:boat.x, tread:s.tread}]; else { mine[0].to = s.from; mine.push({a:"ride", t:Math.max(s.t, mine[0].t + mine[0].len), len:s.len, from:s.from, to:boat.x}); const tail = mine[mine.length - 1]; end = Math.max(end, tail.t + tail.len); } st[k].x = boat.x; } }
         sail = {from:boat0, to:boat.x, seg:s || null, crew:slots}; } else if (place.cabin) sail = {from:0, to:0, seg:null, crew:[]};
       const dur = Math.max(talk + LEAD, end, CameraEngine.LEAST[b.cam] - .45 || 0) + .45 + (b.pause || 0), to = {}, sit1 = {};
       who.forEach(k => { to[k] = st[k].x; sit1[k] = st[k].sit; sea1[k] = st[k].sea; up1[k] = st[k].up; });

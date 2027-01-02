@@ -20,9 +20,9 @@ function choose(accept){ return new Promise(res => { const f = $("file"); f.valu
 function save(blob, name){ const u = URL.createObjectURL(blob), a = el("a", {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 // वॉइस मॉडल के डाउनलोड की पट्टी; पॉपअप खुला हो तो भी सबसे ऊपर दिखे
 AudioEngine.loading = (got, total, end) => {
-  const b = $("loading"), f = Math.min(1, got / total), open = b.matches(":popover-open"), mb = n => Math.round(n / 1e6);
+  const b = $("loading"), f = Math.min(1, got / total), hasPop = typeof b.showPopover === "function", open = hasPop && b.matches(":popover-open"), mb = n => Math.round(n / 1e6);
   if (end){ if (open) setTimeout(() => b.hidePopover(), f > .97 ? 900 : 0); return; }
-  if (!open && b.showPopover) b.showPopover();
+  if (!open && hasPop) b.showPopover();
   b.querySelector("output").textContent = Math.floor(f * 100) + "%"; b.querySelector("progress").value = f; b.querySelector("small").textContent = `${Math.min(mb(total), mb(got))} / ${Math.max(1, mb(total))} MB। ये बस एक बार होगा, फिर ब्राउज़र में सेव रहेगा।`;
 };
 function toast(text, back){
@@ -35,6 +35,6 @@ const explain = e => /[\u0900-\u097f]/.test(e.message) ? e.message : "आवा�
 const Live = (() => {
   const list = new Set(), still = matchMedia("(prefers-reduced-motion: reduce)").matches; let on = false, last = 0;
   const seen = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; }));
-  const tick = ts => { if (!list.size){ on = false; return; } if (ts - last > 70){ last = ts; for (const x of list){ if (!x.cv.isConnected){ list.delete(x); continue; } if (x.cv.seen) x.draw(ts / 1000); } } requestAnimationFrame(tick); };
+  const tick = ts => { if (!list.size){ on = false; return; } if (ts - last > 70){ last = ts; for (const x of list){ if (!x.cv.isConnected){ seen.unobserve(x.cv); list.delete(x); continue; } if (x.cv.seen) x.draw(ts / 1000); } } requestAnimationFrame(tick); };
   return (cv, draw) => { draw(.75); if (still) return cv; seen.observe(cv); setTimeout(() => { list.add({cv, draw}); if (!on){ on = true; requestAnimationFrame(tick); } }); return cv; };
 })();

@@ -214,7 +214,7 @@ const AudioEngine = (() => {
     if (clip(s)) return clip(s); if (!s.rec && await unstash(s)) return clip(s);
     if (s.rec){
       const b = await Assets.read(s.rec); if (!b) throw new Error("एक लाइन की अपनी रिकॉर्डिंग नहीं मिली। उसे फिर से रिकॉर्ड करो या हटाओ।");
-      const raw = await decode(b), buffer = s.mask ? disguise(raw, MASKS[s.mask]) : raw, c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
+      const raw = await decode(b), kMask = s.mask && MASKS[s.mask], buffer = kMask ? disguise(raw, kMask) : raw, c = {buffer, dur:buffer.duration, ...envelope(buffer.getChannelData(0), buffer.sampleRate)};
       clips.set(keyOf(s), c); return c;
     }
     const id = s.voice, need = s.pitch / s.speed, list = []; let up = false;
@@ -234,11 +234,14 @@ const AudioEngine = (() => {
   /* अपनी रिकॉर्डिंग की पिच बदलना, लंबाई वही रहती है: छोटे छोटे टुकड़े अलग रफ़्तार से पढ़कर एक दूसरे पर चढ़ाते हैं */
   const MASKS = {deep:.78, thin:1.3, other:.89, kid:1.5};
   function disguise(buf, k){
-    const rate = buf.sampleRate, n = Math.floor(rate * .05), hop = n >> 1, x = buf.getChannelData(0), out = new AudioBuffer({length:x.length, sampleRate:rate, numberOfChannels:1}), y = out.getChannelData(0), win = Float32Array.from({length:n}, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / n)), seek = Math.floor(rate * .009);
-    for (let o = 0; o < x.length; o += hop){
-      // हर टुकड़ा वहाँ से शुरू हो जहाँ वो पिछले से सबसे अच्छा मिले, ताकि आवाज़ काँपे नहीं
-      let best = 0, top = -1e9; if (o) for (let s = -seek; s <= seek; s += 6){ let sum = 0; for (let i = 0; i < hop; i += 8){ const p = Math.floor(o + s + i * k); if (p >= 0 && p < x.length) sum += x[p] * y[o + i]; } if (sum > top){ top = sum; best = s; } }
-      for (let i = 0; i < n && o + i < y.length; i++){ const p = o + best + i * k, a = Math.floor(p); if (a >= 0 && a + 1 < x.length) y[o + i] += (x[a] + (x[a + 1] - x[a]) * (p - a)) * win[i]; }
+    const rate = buf.sampleRate, ch = buf.numberOfChannels, n = Math.floor(rate * .05), hop = n >> 1, out = new AudioBuffer({length:buf.length, sampleRate:rate, numberOfChannels:ch}), win = Float32Array.from({length:n}, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / n)), seek = Math.floor(rate * .009);
+    for (let c = 0; c < ch; c++){
+      const x = buf.getChannelData(c), y = out.getChannelData(c);
+      for (let o = 0; o < x.length; o += hop){
+        // हर टुकड़ा वहाँ से शुरू हो जहाँ वो पिछले से सबसे अच्छा मिले, ताकि आवाज़ काँपे नहीं
+        let best = 0, top = -1e9; if (o) for (let s = -seek; s <= seek; s += 6){ let sum = 0; for (let i = 0; i < hop; i += 8){ const p = Math.floor(o + s + i * k); if (p >= 0 && p < x.length) sum += x[p] * y[o + i]; } if (sum > top){ top = sum; best = s; } }
+        for (let i = 0; i < n && o + i < y.length; i++){ const p = o + best + i * k, a = Math.floor(p); if (a >= 0 && a + 1 < x.length) y[o + i] += (x[a] + (x[a + 1] - x[a]) * (p - a)) * (o || i >= hop ? win[i] : 1); }
+      }
     }
     return out;
   }
@@ -290,6 +293,23 @@ const AudioEngine = (() => {
     step: [.16, k => { k.hiss(0, .09, {v:.34, f:420, type:"lowpass"}); k.tone(92, 0, .07, {to:52, v:.24}); }],
     ouch: [.5, k => { k.hiss(0, .07, {v:.6, f:900}); k.tone(150, 0, .16, {to:60, v:.7}); }],
     rain: [2, null],
+    // v32 Studio Pro SFX (16)
+    slap:   [.32, k => { k.hiss(0, .08, {v:.95, f:2200, q:.8, type:"bandpass"}); k.hiss(.01, .16, {v:.45, f:850, to:300, type:"lowpass"}); k.tone(240, 0, .07, {to:90, v:.45}); }],
+    rimshot:[1.2, k => { k.tone(195, 0, .09, {to:120, v:.55}); k.hiss(0, .09, {v:.42, f:1900}); k.tone(160, .18, .1, {to:95, v:.5}); k.hiss(.18, .08, {v:.38, f:1600}); k.hiss(.38, .75, {v:.55, f:5600, type:"highpass"}); }],
+    scratch:[.7, k => { k.tone(320, 0, .18, {type:"sawtooth", v:.24, to:980}); k.tone(920, .18, .16, {type:"sawtooth", v:.24, to:170}); k.hiss(0, .35, {v:.16, f:2600, to:700}); k.tone(220, .36, .22, {type:"sawtooth", v:.2, to:680}); }],
+    chime:  [1.8, k => { [1047, 1319, 1568, 2093].forEach((f, i) => k.tone(f, i * .11, 1.3 - i * .15, {type:"sine", v:.14})); k.tone(2637, .22, 1.1, {v:.06}); }],
+    glitch: [.55, k => { for (let i = 0; i < 11; i++){ const t = i * .042; k.tone(180 + (i * 271 % 1600), t, .038, {type:i % 2 ? "square" : "sawtooth", v:.14}); } k.hiss(.08, .3, {v:.22, f:3200, q:2.2}); }],
+    splash: [.95, k => { k.hiss(0, .22, {v:.75, f:2400, to:650, type:"bandpass", q:.8}); k.hiss(.08, .8, {v:.55, f:1200, to:380, type:"lowpass"}); for (let i = 0; i < 8; i++) k.tone(420 + (i * 193 % 680), .05 + i * .07, .07, {to:1200, v:.06}); }],
+    laser:  [.5, k => { k.tone(1850, 0, .38, {type:"sawtooth", v:.18, to:140}); k.tone(920, 0, .34, {type:"square", v:.1, to:90}); k.hiss(0, .18, {v:.2, f:4000, to:800, type:"bandpass"}); }],
+    coin:   [.75, k => { k.tone(988, 0, .11, {type:"square", v:.11}); k.tone(1319, .09, .58, {type:"triangle", v:.24}); k.tone(2637, .09, .4, {type:"sine", v:.08}); }],
+    camera: [.32, k => { k.hiss(0, .035, {v:.7, f:3400, type:"highpass"}); k.tone(720, .01, .025, {to:240, v:.28}); k.hiss(.08, .055, {v:.52, f:2200, type:"bandpass"}); }],
+    siren:  [1.9, k => { k.tone(660, 0, .48, {type:"sawtooth", v:.14, to:1080}); k.tone(1080, .48, .48, {type:"sawtooth", v:.14, to:660}); k.tone(660, .96, .48, {type:"sawtooth", v:.14, to:1080}); k.tone(1080, 1.44, .44, {type:"sawtooth", v:.14, to:660}); }],
+    gong:   [2.8, k => { k.tone(146, 0, 2.7, {type:"sine", v:.42}); k.tone(292, 0, 2.1, {type:"triangle", v:.16}); k.tone(438, 0, 1.4, {type:"sine", v:.1}); k.tone(605, 0, 1.0, {type:"sine", v:.06}); k.hiss(0, .25, {v:.28, f:900, to:260, type:"lowpass"}); }],
+    drumhit:[.85, k => { k.tone(155, 0, .45, {to:46, v:.88}); k.hiss(0, .14, {v:.5, f:1100, to:260, type:"lowpass"}); k.tone(92, .01, .75, {to:38, v:.38}); }],
+    buzz:   [.65, k => { k.tone(145, 0, .58, {type:"sawtooth", v:.2}); k.tone(153, 0, .58, {type:"square", v:.12}); }],
+    levelup:[1.35, k => { [523, 659, 784, 1047, 1319].forEach((f, i) => k.tone(f, i * .1, i === 4 ? .75 : .14, {type:"triangle", v:.2})); }],
+    crackle:[1.1, k => { for (let i = 0; i < 16; i++){ const t = i * .06 + (i * 11 % 5) * .009; k.hiss(t, .028, {v:.35 + (i % 3) * .12, f:2800 + (i * 719 % 3400), q:2.2}); } }],
+    whoosh2:[.42, k => k.hiss(0, .38, {v:.62, f:2600, to:420, q:1.6, a:.06})],
   };
   /* जगह की अपनी आवाज़: धीमी, लगातार बजने वाली। हर एक [लंबाई, बनाने वाला]; सिरे पर खटका न आए इसलिए बाद में जोड़ मिलाते हैं */
   const R = i => { const x = Math.sin(i * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); };
@@ -310,7 +330,7 @@ const AudioEngine = (() => {
   };
   const AMB = {mall:"crowd", cinema:"room", metro:"train", playground:"birds", aangan:"birds", ghat:"stream", pool:"stream", cafe:"office", kirana:"room", chemist:"room", salon:"room", petrol:"traffic", bridge:"traffic", waterfall:"waves", volcano:"wind", undersea:"stream", factory:"train", site:"traffic", lab:"hum", zoo:"birds", museum:"room", highway:"traffic", lake:"stream", balcony:"wind", bathroom:"room", stairs:"room", carin:"traffic", busin:"traffic", trainin:"train", market:"crowd", fair:"fair", ground:"crowd", court:"room", station:"train", airport:"office", bank:"office", office:"office", thana:"office", school:"room", hospital:"room", home:"room", bedroom:"room", kitchen:"room", library:"room", gym:"room", jail:"room", palace:"room", park:"birds", village:"birds", farm:"birds", temple:"birds", jungle:"birds", river:"stream", beach:"waves", road:"traffic", bus:"traffic", dhaba:"traffic", roof:"wind", hills:"wind", desert:"wind", cave:"spooky", haunted:"spooky", space:"hum", night:"crickets"};
   const ambientOf = p => { const k = AMB[p.scene]; return p.bg ? null : ["night", "dark"].includes(p.light) && k === "birds" ? "crickets" : k || null; };
-  const MUSIC = [["none", "कोई नहीं"], ["happy", "खुशनुमा"], ["calm", "शांत"], ["funny", "मज़ेदार"], ["thrill", "रोमांच"], ["sad", "उदास"], ["scary", "डरावना"], ["own", "अपनी फ़ाइल"]];
+  const MUSIC = [["none", "कोई नहीं"], ["happy", "खुशनुमा"], ["calm", "शांत"], ["funny", "मज़ेदार"], ["thrill", "रोमांच"], ["sad", "उदास"], ["scary", "डरावना"], ["lofi", "लो-फ़ाई चिल"], ["epic", "एपिक सिनेमा"], ["kids", "किड्स ज़ाइलो"], ["devotional", "भक्ति शांत"], ["mystery", "मिस्ट्री"], ["festival", "त्योहार ढोलक"], ["own", "अपनी फ़ाइल"]];
   const TUNES = { // bpm, कॉर्ड (सेमीटोन), आर्प की लय, ढोलक
     happy: [112, [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], "triangle", 1, 1],
     calm:  [72,  [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], "sine", .5, 0],
@@ -318,27 +338,35 @@ const AudioEngine = (() => {
     thrill:[132, [[-3, 0, 4], [-7, -3, 0], [-5, -1, 2], [-3, 0, 4]], "sawtooth", 1, 1],
     sad:   [62,  [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]], "sine", .5, 0],
     scary: [54,  [[-3, 0, 3], [-4, -1, 2], [-3, 0, 3], [-2, 1, 4]], "triangle", .5, 0],
+    lofi:      [78,  [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [7, 11, 14, 17]], "sine", .5, 1],
+    epic:      [104, [[-3, 0, 4], [-7, -3, 0], [-5, -1, 2], [0, 4, 7]], "sawtooth", 1, 1],
+    kids:      [126, [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], "triangle", 1, 1],
+    devotional:[66,  [[0, 5, 7], [0, 4, 7], [-3, 2, 7], [0, 5, 7]], "sine", .5, 0],
+    mystery:   [92,  [[-3, 0, 3], [-2, 1, 5], [-3, 0, 3], [-4, -1, 3]], "triangle", 1, 0],
+    festival:  [142, [[0, 4, 7], [2, 5, 9], [7, 11, 14], [0, 4, 7]], "triangle", 1, 1],
   };
   const made = new Map();
-  const sound = id => made.has(id) ? made.get(id) : made.set(id, (async () => {
+  const sound = id => { if (made.has(id)) return made.get(id); const p = (async () => {
     if (id.startsWith("own:")){ const b = await Assets.read(id.slice(4)); if (!b) throw new Error("आपकी एक साउंड फ़ाइल नहीं मिली। उसे साउंड की लिस्ट में फिर से जोड़ो।"); return decode(b); }
-    const loopy = id.startsWith("amb:"), [len, f] = loopy ? AMBIENT[id.slice(4)] : SOUNDS[id], ac = new OfflineAudioContext(1, Math.ceil(len * RATE), RATE), k = kit(ac);
+    const loopy = id.startsWith("amb:"), spec = loopy ? AMBIENT[id.slice(4)] : SOUNDS[id]; if (!spec) throw new Error("ये साउंड नहीं मिली: " + id);
+    const [len, f] = spec, ac = new OfflineAudioContext(1, Math.ceil(len * RATE), RATE), k = kit(ac);
     if (f) f(k); else { const n = ac.createBufferSource(), b = ac.createBuffer(1, len * RATE, RATE), d = b.getChannelData(0); let s = 3, y = 0; for (let i = 0; i < d.length; i++){ s = s * 16807 % 2147483647; y = y * .55 + (s / 1073741823.5 - 1) * .3; d[i] = y * .35; } n.buffer = b; n.connect(ac.destination); n.start(); }
     const got = await ac.startRendering(); if (!loopy) return got;
     const x = got.getChannelData(0), m = Math.floor(RATE * .7), out = new AudioBuffer({length:x.length - m, sampleRate:RATE, numberOfChannels:1}), y = out.getChannelData(0); y.set(x.subarray(0, y.length)); for (let i = 0; i < m; i++) y[i] = x[i] * Math.sqrt(i / m) + x[y.length + i] * Math.sqrt(1 - i / m); return out;
-  })()).get(id);
-  const tune = id => made.has("m:" + id) ? made.get("m:" + id) : made.set("m:" + id, (async () => {
-    const [bpm, chords, type, dens, drums] = TUNES[id], q = 60 / bpm, bars = 8, len = bars * 4 * q;
+  })().catch(e => { made.delete(id); throw e; }); made.set(id, p); return p; };
+  const tune = id => { const key = "m:" + id; if (made.has(key)) return made.get(key); const p = (async () => {
+    const spec = TUNES[id]; if (!spec) throw new Error("ये म्यूज़िक नहीं मिला: " + id);
+    const [bpm, chords, type, dens, drums] = spec, q = 60 / bpm, bars = 8, len = bars * 4 * q;
     const ac = new OfflineAudioContext(1, Math.round(len * RATE), RATE), k = kit(ac), hz = n => 261.63 * 2 ** (n / 12), v = type === "square" || type === "sawtooth" ? .035 : .1;
     for (let b = 0; b < bars; b++){
       const c = chords[b % 4], t = b * 4 * q;
       for (const n of c) k.tone(hz(n - 12), t, 4 * q * .98, {v:.045, a:.12, type:"triangle"});
       for (const x of drums ? [0, 1.5, 2, 3] : [0, 2]) k.tone(hz(c[0] - 24), t + x * q, q * .9, {v:.16, type:"triangle"});
-      for (let i = 0; i < 8 * dens; i++){ const n = c[[0, 1, 2, 1, 2, 0, 1, 2][(i + b) % 8]] + (i % 4 === 3 && id !== "scary" ? 12 : 0); k.tone(hz(n + (id === "scary" ? 12 : 0)), t + i * q / (2 * dens), q * (id === "funny" ? .22 : .8), {v, type}); }
+      for (let i = 0; i < 8 * dens; i++){ const n = c[[0, 1, 2, 1, 2, 0, 1, 2][(i + b) % 8] % c.length] + (i % 4 === 3 && id !== "scary" ? 12 : 0); k.tone(hz(n + (id === "scary" || id === "kids" ? 12 : 0)), t + i * q / (2 * dens), q * (id === "funny" || id === "kids" ? .22 : .8), {v, type}); }
       if (drums) for (let i = 0; i < 4; i++){ if (i % 2 === 0) k.tone(120, t + i * q, .16, {to:45, v:.3}); else k.hiss(t + i * q, .1, {v:.1, f:1800}); k.hiss(t + (i + .5) * q, .04, {v:.05, f:7000, type:"highpass"}); }
     }
     return ac.startRendering();
-  })()).get("m:" + id);
+  })().catch(e => { made.delete(key); throw e; }); made.set(key, p); return p; };
   const AUTO = {jump:"boing", clap:"clap", fall:"boom", kick:"whoosh", punch:"knock", phone:"ring", drum:"roll", victory:"tada", spin:"whoosh", bat:"knock", fly:"whoosh", knock:"knock", throw:"whoosh", photo:"pop", cycle:"ding", drive:"horn", push:"whoosh", thumbs:"ding", roar:"roar", firebreath:"fire", magic:"magic", bless:"magic", swordfight:"whoosh", arrow:"whoosh", attack:"whoosh", vanish:"magic", hurt:"ouch", transform:"magic"};
   let ownMusic = {};
   // चलाने से पहले हर ज़रूरी साउंड बनाकर रखता है
@@ -373,19 +401,20 @@ const AudioEngine = (() => {
     return P;
   }
   // एक ही तरीका चलाने, रिकॉर्ड करने और WAV बनाने, तीनों के लिए
-  function schedule(a, out, T, P, base, from){
-    const live = [], when = t => base + Math.max(0, t - from), {set} = P;
-    const play = (buffer, t, dest, len) => { const n = a.createBufferSource(); n.buffer = buffer; const skip = Math.max(0, from - t); if (skip >= (len || buffer.duration)) return null; if (len){ n.loop = true; } n.connect(dest); n.start(when(t), skip % buffer.duration); if (len) n.stop(when(t + len)); live.push(n); return n; };
+  function schedule(a, out, T, P, base, from, rate = 1){
+    const spd = Math.max(.25, Math.min(4, +rate || 1));
+    const live = [], when = t => base + Math.max(0, t - from) / spd, {set} = P;
+    const play = (buffer, t, dest, len, pitch = 1) => { const n = a.createBufferSource(); n.buffer = buffer; const skip = Math.max(0, from - t); if (skip >= (len || buffer.duration)) return null; if (len) n.loop = true; if (n.playbackRate) n.playbackRate.value = spd * pitch; n.connect(dest); n.start(when(t), skip % buffer.duration); if (len) n.stop(when(t + len)); live.push(n); return n; };
     const gain = (v, to = out) => { const g = a.createGain(); g.gain.value = v; g.connect(to); return g; };
     // स्टीरियो: आवाज़ उसी तरफ़ से आए जहाँ किरदार खड़ा है
     const wide = set.stereo !== false && a.createStereoPanner, pan = (x, to) => { if (!wide || !x) return to; const p = a.createStereoPanner(); p.pan.value = x; p.connect(to); return p; };
     const side = gain(+set.sfxvol), soft = gain(.5, side);
     for (const [t, b, x] of P.sfx) play(b, t, pan((x || 0) * .6, side));
     for (const [t, b, x, v] of P.steps) if (t + .2 > from) play(b, t, pan(x * .6, v === 1 ? soft : gain(v, soft)));
-    for (const [t, len, b] of P.rain) play(b, t, side, len);
-    for (const [t, len, b] of P.amb){ if (t + len <= from) continue; const g = gain(0), v = +(set.ambvol ?? .5) * .8, s = when(Math.max(t, from)), e = when(t + len); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .35); g.gain.setValueAtTime(v, Math.max(s + .35, e - .35)); g.gain.linearRampToValueAtTime(0, Math.max(s + .4, e)); play(b, t, g, len); }
+    for (const [t, len, b] of P.rain){ if (t + len <= from) continue; const g = gain(1, side); if (set.duck) for (const q of T.beats) if (q.clip && q.t0 + q.dur > Math.max(t, from) && q.t0 < t + len){ g.gain.setTargetAtTime(.45, when(Math.max(q.t0, from)), .08); g.gain.setTargetAtTime(1, when(q.t0 + Story.LEAD + q.clip.dur), .2); } play(b, t, g, len); }
+    for (const [t, len, b] of P.amb){ if (t + len <= from) continue; const g = gain(0), v = +(set.ambvol ?? .5) * .8, low = set.duck ? v * .45 : v, s = when(Math.max(t, from)), e = when(t + len); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .35); g.gain.setValueAtTime(v, Math.max(s + .35, e - .35)); if (set.duck) for (const q of T.beats) if (q.clip && q.t0 + q.dur > Math.max(t, from) && q.t0 < t + len){ g.gain.setTargetAtTime(low, when(Math.max(q.t0, t + .35)), .08); g.gain.setTargetAtTime(v, when(q.t0 + Story.LEAD + q.clip.dur), .2); } g.gain.linearRampToValueAtTime(0, Math.max(s + .4, e)); play(b, t, g, len); }
     for (const b of T.beats) if (b.clip){
-      const v = gain((b.item.vol ?? 1) * (b.item.rec ? 1 : Story.TONE[b.item.tone]?.vol || 1), pan(b.who ? Math.max(-1, Math.min(1, Story.xAt(b, b.who, .3) / T.W * 2 - 1)) * .38 : 0, out)), own = b.who ? T.cast[T.names.indexOf(b.who)].vfx : "none", fx = own === "none" && !b.item.rec && Story.TONE[b.item.tone]?.vfx || own; let dest = v;
+      const whoIdx = b.who ? T.names.indexOf(b.who) : -1, v = gain((b.item.vol ?? 1) * (b.item.rec ? 1 : Story.TONE[b.item.tone]?.vol || 1), pan(b.who ? Math.max(-1, Math.min(1, Story.xAt(b, b.who, .3) / T.W * 2 - 1)) * .38 : 0, out)), own = whoIdx >= 0 ? (T.cast[whoIdx]?.vfx || "none") : "none", fx = own === "none" && !b.item.rec && Story.TONE[b.item.tone]?.vfx || own; let dest = v, pitch = 1;
       if (fx === "monster"){ const w = a.createWaveShaper(), l = a.createBiquadFilter(), low = a.createBiquadFilter(), g = gain(.8, v); w.curve = Float32Array.from({length:257}, (_, i) => Math.tanh((i / 128 - 1) * 3.2)); l.type = "lowpass"; l.frequency.value = 2400; low.type = "lowshelf"; low.frequency.value = 220; low.gain.value = 9; w.connect(l); l.connect(low); low.connect(g); const d = a.createDelay(1), e = gain(.35, g); d.delayTime.value = .035; low.connect(d); d.connect(e); dest = w; }
       if (fx === "radio"){ const h = a.createBiquadFilter(), w = a.createWaveShaper(), g = gain(.55, v); h.type = "bandpass"; h.frequency.value = 1500; h.Q.value = .9; w.curve = Float32Array.from({length:257}, (_, i) => Math.tanh((i / 128 - 1) * 5)); h.connect(w); w.connect(g); dest = h; }
       if (fx === "hall"){ const i = gain(.85, v); for (const [t, k] of [[.05, .4], [.11, .3], [.19, .22], [.31, .14]]){ const d = a.createDelay(1), g = gain(k, v); d.delayTime.value = t; i.connect(d); d.connect(g); } dest = i; }
@@ -393,14 +422,19 @@ const AudioEngine = (() => {
       if (fx === "whisper"){ const h = a.createBiquadFilter(); h.type = "lowpass"; h.frequency.value = 1100; h.connect(v); dest = h; }
       if (fx === "echo"){ const i = gain(1, v), d = a.createDelay(1), g = gain(.4, d); d.delayTime.value = .21; i.connect(d); d.connect(g); d.connect(v); dest = i; }
       if (fx === "robot"){ const m = gain(0, v), o = a.createOscillator(); o.frequency.value = 55; o.type = "square"; o.connect(m.gain); o.start(when(b.t0)); o.stop(when(b.t0 + b.dur + .1) + .01); live.push(o); dest = m; }
-      play(b.clip.buffer, b.t0 + Story.LEAD, dest);
+      // v32 Studio Pro voice FX (4)
+      if (fx === "megaphone"){ const h = a.createBiquadFilter(), p = a.createBiquadFilter(), w = a.createWaveShaper(), g = gain(.65, v); h.type = "highpass"; h.frequency.value = 650; p.type = "peaking"; p.frequency.value = 1900; p.Q.value = 2.2; p.gain.value = 10; w.curve = Float32Array.from({length:257}, (_, i) => Math.tanh((i / 128 - 1) * 4.2)); h.connect(p); p.connect(w); w.connect(g); dest = h; }
+      if (fx === "cave"){ const i = gain(.8, v), l = a.createBiquadFilter(); l.type = "lowpass"; l.frequency.value = 3200; i.connect(l); l.connect(v); for (const [t, k] of [[.09, .42], [.21, .3], [.37, .2], [.55, .12]]){ const d = a.createDelay(1), g = gain(k, l); d.delayTime.value = t; i.connect(d); d.connect(g); } dest = i; }
+      if (fx === "helium"){ pitch = 1.48; }
+      if (fx === "walkie"){ const bp = a.createBiquadFilter(), w = a.createWaveShaper(), g = gain(.55, v); bp.type = "bandpass"; bp.frequency.value = 1750; bp.Q.value = 1.6; w.curve = Float32Array.from({length:257}, (_, i) => Math.tanh((i / 128 - 1) * 6)); bp.connect(w); w.connect(g); dest = bp; }
+      play(b.clip.buffer, b.t0 + Story.LEAD, dest, 0, pitch);
     }
     for (const x of P.songs){
       if (x.t1 <= from) continue; const v = +set.musicvol, g = gain(v), low = set.duck ? v * .35 : v, first = x === P.songs[0], song = first ? T.song || 0 : 0, t0 = Math.max(x.t0, from);
       if (x.t0 > from){ g.gain.setValueAtTime(0, when(x.t0)); g.gain.linearRampToValueAtTime(v, when(x.t0) + .5); }
       if (set.duck) for (const b of T.beats) if (b.clip && b.t0 + b.dur > t0 && b.t0 < x.t1){ g.gain.setTargetAtTime(low, when(Math.max(b.t0, x.t0 + .5)), .08); g.gain.setTargetAtTime(v, when(b.t0 + Story.LEAD + b.clip.dur), .2); }
       if (x.t1 < T.total || !T.more) g.gain.setTargetAtTime(0, when(Math.max(0, x.t1 - (x.t1 < T.total ? .5 : 1))), x.t1 < T.total ? .15 : .3);
-      const n = a.createBufferSource(); n.buffer = x.buffer; n.loop = true; n.connect(g); n.start(when(t0), (song + t0 - x.t0) % x.buffer.duration); n.stop(when(x.t1)); live.push(n);
+      const n = a.createBufferSource(); n.buffer = x.buffer; n.loop = true; if (n.playbackRate) n.playbackRate.value = spd; n.connect(g); n.start(when(t0), (song + t0 - x.t0) % x.buffer.duration); n.stop(when(x.t1)); live.push(n);
     }
     return live;
   }
@@ -423,10 +457,11 @@ const AudioEngine = (() => {
   const stop = () => { live.forEach(n => { try { n.stop(); } catch {} }); live = []; };
   function start(T, P, from, record, to){
     const a = context(); stop();
+    const spd = record ? 1 : (typeof StudioPro !== "undefined" && StudioPro.speed) || 1;
     const dest = record ? a.createMediaStreamDestination() : null, base = a.currentTime + .12, out = a.createDynamicsCompressor();
     out.connect(a.destination); if (dest) out.connect(dest);
-    live = schedule(a, out, T, P, base, from);
-    return {clock:() => from + Math.max(0, a.currentTime - base), track:dest && dest.stream.getAudioTracks()[0], pause:() => a.suspend(), resume:() => a.resume()};
+    live = schedule(a, out, T, P, base, from, spd);
+    return {clock:() => from + Math.max(0, a.currentTime - base) * spd, track:dest && dest.stream.getAudioTracks()[0], pause:() => a.suspend(), resume:() => a.resume()};
   }
   async function wav(T, P){
     const b = await mix(T, P, T.total, RATE), l = b.getChannelData(0), r = b.getChannelData(1), n = b.length, v = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -440,6 +475,6 @@ const AudioEngine = (() => {
   // मॉडल इस ब्राउज़र में आ चुका है या नहीं; बिना पूछे डाउनलोड शुरू नहीं करते
   const have = async voice => { for (const f of [WASM, PHON, ...voiceFiles(voice)]) if (!await Assets.get(f.key)) return false; return true; };
   const waveOf = c => { const x = c.buffer.getChannelData(0), n = x.length, r = c.buffer.sampleRate, v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => [...t].forEach((q, i) => v.setUint8(o + i, q.charCodeAt(0))); str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, r, true); v.setUint32(28, r * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true); return new Blob([v], {type:"audio/wav"}); };
-  const api = {saved, busyWith, drop, keyOf, saved1(){}, have, waveOf, bitsOf, VOICES, MASKS, SOUNDS, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
+  const api = {saved, busyWith, drop, keyOf, saved1(){}, have, waveOf, bitsOf, VOICES, MASKS, SOUNDS, AMBIENT, TUNES, mix, tidy, loading(){}, MUSIC, makeAll, forget, restore, mouth, schedule, fetchFiles, cancel, FPS, clip, make, decode, sound, tune, prepare, level, power, start, stop, wav, preview, unlock:context};
   return api;
 })();

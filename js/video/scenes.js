@@ -69,7 +69,7 @@ const ScenesEngine = (() => {
 
   const halos = new Map();
   const newCanvas = (w, h) => { const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w)); cv.height = Math.max(1, Math.round(h)); return cv; };
-  const ctxOf = cv => cv.getContext("2d", {willReadFrequently:true});
+  const ctxOf = cv => cv.getContext("2d");
   // गोल रोशनी या धुंध का धब्बा एक बार बनता है, फिर चिपकाया जाता है: हर फ़्रेम ग्रेडिएंट बनाना बहुत महँगा है
   function blob(col){ if (halos.has(col)) return halos.get(col); const cv = newCanvas(128, 128), c = ctxOf(cv), g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(.5, `rgba(${col},.42)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); halos.set(col, cv); return cv; }
   function halo(c, x, y, r, o, col = "255,222,130"){ c.save(); c.globalAlpha *= o; c.drawImage(blob(col), x - r, y - r, r * 2, r * 2); c.restore(); }

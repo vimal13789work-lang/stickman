@@ -20,9 +20,9 @@ ${l.map((o, i) => `${i + 1}. "${o.word.replace(/["\n]/g, " ").slice(0, 60)}" (${
   }
   const on = () => set.aiwords !== false && set.autofill !== false && !!AI.ready();
   async function run(){
-    const l = missing(); if (busy || !l.length || !on() || mode !== "idle") return; busy = true; const own = sid, c = new AbortController(), t = setTimeout(() => c.abort(), 40000); l.forEach(o => asked.add(o.word));
+    const l = missing(); if (busy || !l.length || !on() || mode !== "idle") return; busy = true; const own = sid, c = new AbortController(), t = setTimeout(() => c.abort(), 40000);
     try {
-      const got = read(await AI.chat([{role:"user", content:ask(l)}], c.signal, () => {}), l); if (!got.length) return;
+      const got = read(await AI.chat([{role:"user", content:ask(l)}], c.signal, () => {}), l); l.forEach(o => asked.add(o.word)); if (!got.length) return;
       const here = own === sid && mode === "idle"; got.forEach(g => Story.teach(g.word, g.k, g.v)); if (!here) return;
       for (const g of got) for (const it of items) if (it.unknown === g.word){ delete it.unknown; if (g.k === "scene" || !it[g.k]) it[g.k] = g.v; }
       refresh(); toast(`AI से मतलब पूछा: ${got.map(g => `${g.word} = ${g.name}`).join(", ")}`, () => { got.forEach(g => Story.unteach(g.word)); undo(); });

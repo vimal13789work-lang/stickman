@@ -4,7 +4,7 @@
 const Creatures = (() => {
   const S = Math.sin, C = Math.cos, PI = Math.PI, TAU = PI * 2, INK = "#15181f";
   const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const rgb = h => { const x = h.length === 4 ? h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : h.slice(1); return [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16) || 0); };
   const shade = (h, k) => `rgb(${rgb(h).map(v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join()})`;
 
   /* चार पैर वाले: L लंबाई, D मोटाई, H पैर, N गर्दन, a गर्दन का कोण, R सिर, sn थूथन, w पैर की मोटाई */

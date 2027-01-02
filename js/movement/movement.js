@@ -36,7 +36,10 @@ const MovementEngine = (() => {
     run:{hip:p => .3 + .68 * C(p * 6.2832 - .25), knee:p => -(.28 + .3 * bump(p, .1, .1) + 1.45 * bump(p, .68, .16)), arm:p => -.05 - .85 * C(p * 6.2832), elbow:p => 1.5 - .25 * C(p * 6.2832), lean:.2, up:11}};
   function gait(kind, ph){ const g = GAITS[kind], p = ph / 6.2832 - .25, q = p + .5; return pose([g.arm(p), g.elbow(p)], [g.arm(q), g.elbow(q)], [g.hip(p), g.knee(p)], [g.hip(q), g.knee(q)], g.lean + S(ph * 2) * .012, g.up * Math.max(0, C(ph * 2 - .6)), -g.lean * .5); }
   const walk = ph => gait("walk", ph);
+  const POSES = {};
+  function addPose(name, fn){ if (name && typeof fn === "function") POSES[name] = fn; }
   function action(a, t){
+    if (POSES[a]) return POSES[a](t, pose, S, C, ease);
     switch (a){
       case "wave":   return pose([-.28, .15], [2.5, .35 + S(t * 11) * .45], [-.16, 0], [.16, 0]);
       case "namaste":return pose([.55, 1.75], [.5, 1.8], [-.1, 0], [.1, 0], .14 * ease(t * 2), 0, .12);
@@ -152,6 +155,7 @@ const MovementEngine = (() => {
     if (ph !== null && !face.ride){ const s = S(ph);
       if (g === "swagger"){ w[0] -= .28; w[2] += .28; w[8] += s * .07 - .08; } if (g === "sway"){ w[8] += s * .13; w[2] += .25; w[3] += .5; w[10] -= s * .1; } if (g === "slow"){ w[8] += .1; w[10] += .16; for (const i of [0, 2, 4, 6]) w[i] *= .75; } if (g === "bouncy") w[9] += Math.abs(s) * 9; if (g === "shy"){ w[0] = .3; w[1] = .9; w[2] = .4; w[3] = .95; w[10] += .12; } }
     if (look.aid === "wheelchair" && !w[11] && !w[12]){ w[4] = 1.4; w[5] = -1.35; w[6] = 1.5; w[7] = -1.45; w[9] = 0; w[8] = Math.max(-.1, Math.min(.12, w[8])); if (face.moving){ const s = S((face.dist || 0) * .05); w[0] = .2 + s * .5; w[1] = .6; w[2] = .3 + s * .5; w[3] = .6; } }
+    if (look.aid === "crutch" && !w[11] && !w[12]){ w[8] += .14; w[10] += .06; if (face.moving){ const s = S((face.dist || 0) * .045); w[0] = .42 + s * .28; w[1] = .55; w[2] = .48 - s * .28; w[3] = .55; w[4] = .18 + Math.max(0, s) * .22; w[5] = -.18; w[6] = -.08 - Math.max(0, -s) * .12; w[7] = -.28; w[9] += Math.max(0, s) * 7; } else { w[0] = .32; w[1] = .5; w[2] = .36; w[3] = .5; w[6] = .12; w[7] = -.18; } }
     return w;
   }
 
@@ -162,5 +166,5 @@ const MovementEngine = (() => {
   // किसी पल में किरदार कहाँ है, और कौन सा एक्शन चल रहा है
   function xAt(b, k, q){ let x = b.from[k]; for (const s of b.segs[k] || []){ if (q < s.t) break; x = s.from + (s.to - s.from) * (MOVES[s.a] || s.push ? glide(q - s.t, s.len) : 1); } return x; }
   function segAt(b, k, q){ let r = null; for (const s of b.segs[k] || []) if (q >= s.t) r = s; return r; }
-  return {gait, MOVES, HIT, pose, idle, stand, seat, talk, walk, action, mix, ease, carry, glide, xAt, segAt};
+  return {gait, MOVES, HIT, POSES, addPose, pose, idle, stand, seat, talk, walk, action, mix, ease, carry, glide, xAt, segAt};
 })();

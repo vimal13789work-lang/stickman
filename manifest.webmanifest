@@ -7,16 +7,26 @@
  "display": "standalone",
  "background_color": "#e9ebf2",
  "theme_color": "#15181f",
+ "description": "कहानी लिखो और ब्राउज़र में ही हिंदी आवाज़ वाला स्टिकमैन कार्टून वीडियो बनाकर डाउनलोड करो।",
+ "categories": ["entertainment", "multimedia", "education", "utilities"],
+ "shortcuts": [
+  {"name": "नई कहानी", "url": "./?tab=story"},
+  {"name": "किरदार स्टूडियो", "url": "./?tab=cast"},
+  {"name": "ऑडियो", "url": "./?tab=sound"},
+  {"name": "फ़ाइलें और मेरे वीडियो", "url": "./?tab=files"}
+ ],
  "icons": [
   {
    "src": "icons/192.png",
    "sizes": "192x192",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
   },
   {
    "src": "icons/512.png",
    "sizes": "512x512",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
   },
   {
    "src": "icons/512.png",

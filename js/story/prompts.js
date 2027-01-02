@@ -247,7 +247,7 @@ ${LOOK.filter(l => !["beast", "back", "aura", "legs", "arms", "vfx", "trait", "h
 
 जवाब में सिर्फ़ ऐसी लाइनें दो, और कुछ नहीं:
 3 | एक्शन: हँसो | भाव: खुश
-स2 | रोशनी: शाम | म्यूज़िक: दुखी
+स2 | रोशनी: शाम | म्यूज़िक: उदास
 
 नियम:
 - नंबर के बाद सिर्फ़ वही लिखो जो ज़रूरी हो। हर लाइन में एक्शन ज़रूरी नहीं, एक ही एक्शन बार बार मत देना। दौड़ो, चलो, दूर जाओ, बाहर जाओ सिर्फ़ तब जब वो लाइन कहते हुए किरदार सच में जा रहा हो; बातचीत में इशारे और भाव चुनो।
@@ -267,9 +267,9 @@ ${LOOK.filter(l => !["beast", "back", "aura", "legs", "arms", "vfx", "trait", "h
 कहानी:
 ${items.map(i => i.type === "scene" ? `स${++s}. सीन: ${Story.label(Story.SCENES, i.scene)}` : i.type === "line" ? `${++n}. ${i.who || "सुनाने वाला"}: ${i.say}` : "").filter(Boolean).join("\n")}`; };
   function readBrain(text, items){
-    const ls = items.filter(i => i.type === "line"), ss = items.filter(i => i.type === "scene"), out = {lines:{}, scenes:[]}, L = Story.LINE, P = Story.PLACE, exact = (l, v) => l.find(x => norm(x[1]) === norm(v))?.[0], KL = {"एक्शन":["action", Story.ACTIONS], "भाव":["mood", L.mood[1]], "लहजा":["tone", L.tone[1]], "कैमरा":["cam", L.cam[1]], "असर":["fx", L.fx[1]], "साउंड":["sfx", L.sfx[1]]}, KS = {"रोशनी":["light", P.light[1]], "मौसम":["weather", P.weather[1]], "रंग":["hue", P.hue[1]], "म्यूज़िक":["music", P.music[1]]};
-    for (const raw of Story.nfc(text).split(/\n/)){ const m = raw.replace(/[*`]/g, "").match(/^\s*(स)?\s*(\d+)\s*[.|]\s*(.+)$/); if (!m) continue; const it = (m[1] ? ss : ls)[m[2] - 1]; if (!it) continue; const o = {}, K = m[1] ? KS : KL;
-      for (const b of m[3].split("|")){ const [k, ...v] = b.split(/[:：]/), f = Object.entries(K).find(x => norm(x[0]) === norm(k)), hit = f && exact(f[1][1], v.join(":")); if (hit) o[f[1][0]] = hit; } if (!it.who){ delete o.action; delete o.mood; } if (Object.keys(o).length) m[1] ? out.scenes[m[2] - 1] = {scene:it.scene, ...o} : out.lines[Auto.keyOf(it)] = o; }
+    const ls = items.filter(i => i.type === "line"), ss = items.filter(i => i.type === "scene"), out = {lines:{}, byIdx:[], scenes:[]}, L = Story.LINE, P = Story.PLACE, exact = (l, v) => l.find(x => norm(x[1]) === norm(v))?.[0], KL = {"एक्शन":["action", Story.ACTIONS], "भाव":["mood", L.mood[1]], "लहजा":["tone", L.tone[1]], "कैमरा":["cam", L.cam[1]], "असर":["fx", L.fx[1]], "साउंड":["sfx", L.sfx[1]]}, KS = {"रोशनी":["light", P.light[1]], "मौसम":["weather", P.weather[1]], "रंग":["hue", P.hue[1]], "म्यूज़िक":["music", P.music[1]]};
+    for (const raw of Story.nfc(text).split(/\n/)){ const m = raw.replace(/[*`]/g, "").match(/^\s*(स)?\s*(\d+)\s*[.|]\s*(.+)$/); if (!m) continue; const idx = +m[2] - 1, it = (m[1] ? ss : ls)[idx]; if (!it) continue; const o = {}, K = m[1] ? KS : KL;
+      for (const b of m[3].split("|")){ const [k, ...v] = b.split(/[:：]/), f = Object.entries(K).find(x => norm(x[0]) === norm(k)), hit = f && exact(f[1][1], v.join(":")); if (hit) o[f[1][0]] = hit; } if (!it.who){ delete o.action; delete o.mood; } if (Object.keys(o).length){ if (m[1]) out.scenes[idx] = {scene:it.scene, ...o}; else { out.byIdx[idx] = o; out.lines[Auto.keyOf(it)] = o; } } }
     return out;
   }
   return {photo, brain, readBrain, before, TYPES, LENGTHS, make, partsOf, read, plan, auto, split, CUT};
