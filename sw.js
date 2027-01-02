@@ -1,6 +1,6 @@
 "use strict";
 /* ऐप की तरह इंस्टॉल होने और बिना इंटरनेट के खुलने के लिए। हमेशा पहले नया वर्ज़न लाता है; नेट न हो तभी रखी हुई कॉपी देता है। */
-const NAME = "stickman-app-v32";
+const NAME = "stickman-app-v33";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

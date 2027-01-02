@@ -158,7 +158,7 @@ const GraphicsEngine = (() => {
     const box = H * (H > W ? .2 : .195), k = +set.capsize; let fs = 38 * k + 2, rows;
     do { fs -= 2; c.font = `700 ${fs}px ${font}`; rows = wrap(c, text, W - 110); }
     while (fs > 18 && (rows.length * fs * 1.4 > box * Math.max(1, k) || rows.some(r => c.measureText(r).width > W - 60)));
-    const lh = fs * 1.38, top = set.captions === "top", mid = top ? 30 + box * .42 : H - 22 - box / 2;
+    const lh = fs * 1.38, lb = set.letterbox ? Math.max(0, (H - W / 2.39) / 2) : 0, top = set.captions === "top", mid = top ? 30 + lb + box * .42 : H - 22 - lb - box / 2;
     if (set.capbox){ const w = Math.max(...rows.map(r => c.measureText(r).width)) + 48, h = rows.length * lh + 18; c.fillStyle = "rgba(255,255,255,.9)"; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, mid - h / 2, w, h, 8); c.fill(); c.stroke(); }
     lines(c, rows, W / 2, mid - (rows.length - 1) * lh / 2 + fs * .33, lh, color, done, 9);
   }
@@ -450,9 +450,16 @@ const GraphicsEngine = (() => {
       const pat = c.createPattern(gp, "repeat"); if (pat){ c.translate(-ox, -oy); c.fillStyle = pat; c.fillRect(ox, oy, W, H); }
       c.restore();
     }
+    if (typeof OverlayEngine !== "undefined" && set.particles && set.particles !== "none"){
+      OverlayEngine.drawParticles(c, set.particles, t, W, H);
+    }
     if (set.letterbox){
       const lh = Math.max(0, (H - W / 2.39) / 2);
       if (lh > 4){ c.fillStyle = "#000"; c.fillRect(0, 0, W, lh); c.fillRect(0, H - lh, W, lh); }
+    }
+    if (typeof OverlayEngine !== "undefined"){
+      if (set.frame && set.frame !== "none") OverlayEngine.drawFrame(c, set.frame, t, W, H);
+      if (set.overlay && set.overlay !== "none") OverlayEngine.drawOverlay(c, set.overlay, t, W, H, {scene:b.place?.card || b.place?.scene || "", title:set.title || "", text:set.lowertext || "", letterbox:!!set.letterbox});
     }
     /* ऊपर की चीज़ें */
     if (set.watermark){ c.font = `700 ${Math.min(W, H) * .032}px ${font}`; c.textAlign = "left"; c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.8)"; c.fillStyle = "rgba(21,24,31,.6)"; c.strokeText(set.watermark, 22, 44); c.fillText(set.watermark, 22, 44); }

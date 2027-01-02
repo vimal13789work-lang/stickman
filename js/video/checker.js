@@ -59,7 +59,7 @@ const Checker = (() => {
           for (const l of tries(list, {...b1, sceneAt:home}, mine, W, H)){ if (++count > 40) break; const more = look(l, W, H, l.map((x, i) => ({...mySrc[i], action:mySrc[i]?.action && x.action}))), v = weigh(more); if (v < w){ w = v; best = [l, more]; if (!v) break; } }
           if (best) [list, bad] = best; else stuck.add(b1.kind + b1.index + (b1.prop ?? ""));
         }
-        got = {list, bad, fixed:Math.max(0, start - bad.length)}; if (!hard){ if (memo.size > 300) memo.clear(); memo.set(key, got); }
+        got = {list, bad, fixed:Math.max(0, start - bad.length)}; if (!hard){ if (memo.size >= 120) memo.delete(memo.keys().next().value); memo.set(key, got); }
       }
       got.list.slice(n).forEach((x, i) => { out[a + i] = x; }); fixed += got.fixed; for (const x of got.bad) if (x.index >= n) left.push({...x, index:x.index - n + a, text:(x.who ? x.who + ": " : "") + SAY[x.kind]});
     }

@@ -6,8 +6,8 @@ const AI = (() => {
   // ChatGPT, Groq और OpenRouter एक ही तरीके से बात करते हैं
   const openai = base => ({
     head:bearer, listURL:base + "/models", rows:d => d.data || [],
-    ask:(model, msgs) => ({url:base + "/chat/completions", body:{model, messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"text", text:m.content}, {type:"image_url", image_url:{url:"data:image/jpeg;base64," + m.image}}]} : m)}}),
-    read:d => { const c = d.choices?.[0]?.message?.content; return Array.isArray(c) ? c.map(x => x.text || "").join("") : c || ""; },
+    ask:(model, msgs) => ({url:base + "/chat/completions", sse:true, body:{model, stream:true, messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"text", text:m.content}, {type:"image_url", image_url:{url:"data:image/jpeg;base64," + m.image}}]} : m)}}),
+    read:d => { const c = d.choices?.[0]?.delta?.content ?? d.choices?.[0]?.message?.content; return Array.isArray(c) ? c.map(x => x.text || "").join("") : c || ""; },
   });
   const NOT = /audio|realtime|image|tts|transcribe|embed|moderation|search|codex|instruct|whisper|guard|orpheus|safeguard|robotics|computer|live|omni|veo|lyria|nano|gemma|deep-research/i;
   const free = m => m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0;
@@ -24,8 +24,8 @@ const AI = (() => {
     claude:{name:"Claude", hint:"Anthropic का। इसकी API के पैसे लगते हैं, Claude के प्लान से अलग।", keys:"https://platform.claude.com/settings/keys",
       head:k => ({"x-api-key":k, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"}), listURL:"https://api.anthropic.com/v1/models?limit=1000",
       rows:d => (d.data || []).map(m => ({id:m.id, name:m.display_name, max:m.max_tokens})), keep:() => true, want:[/sonnet/],
-      ask:(model, msgs, max) => ({url:"https://api.anthropic.com/v1/messages", body:{model, max_tokens:Math.min(max || 8000, 16000), messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"image", source:{type:"base64", media_type:"image/jpeg", data:m.image}}, {type:"text", text:m.content}]} : m)}}),
-      read:d => (d.content || []).filter(p => p.type === "text").map(p => p.text).join("")},
+      ask:(model, msgs, max) => ({url:"https://api.anthropic.com/v1/messages", sse:true, body:{model, stream:true, max_tokens:Math.min(max || 8000, 16000), messages:msgs.map(m => m.image ? {role:m.role, content:[{type:"image", source:{type:"base64", media_type:"image/jpeg", data:m.image}}, {type:"text", text:m.content}]} : m)}}),
+      read:d => d.type === "content_block_delta" ? (d.delta?.text || "") : (d.content || []).filter(p => p.type === "text").map(p => p.text).join("")},
     groq:{name:"Groq", hint:"मुफ़्त में भी चलता है और बहुत तेज़ है। लंबी मूवी में इसकी मुफ़्त सीमा जल्दी आ सकती है।", keys:"https://console.groq.com/keys",
       ...openai("https://api.groq.com/openai/v1"), keep:m => !NOT.test(m.id), want:[/llama-3\.3-70b/, /120b/, /70b/]},
     openrouter:{name:"OpenRouter", hint:"एक ही key से बहुत सारे AI। लिस्ट में \"मुफ़्त\" वाले मॉडल ऊपर हैं।", keys:"https://openrouter.ai/keys",
@@ -38,16 +38,16 @@ const AI = (() => {
   /* जवाब टुकड़ों में आता रहे तो फ़ोन का नेटवर्क लंबे इंतज़ार में कनेक्शन नहीं काटता */
   async function stream(r, p, tick){
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", err = null, seen = false;
-    const eat = l => { if (!l.startsWith("data:")) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } seen = true; if (d.error) err = d.error; else text += p.read(d); };
+    const eat = l => { if (!l.startsWith("data:")) return; const raw = l.slice(5).trim(); if (!raw || raw === "[DONE]") return; let d; try { d = JSON.parse(raw); } catch { return; } seen = true; if (d.error) err = d.error; else text += p.read(d); };
     for (;;){ let t; const x = await Promise.race([rd.read(), new Promise((_, no) => { t = setTimeout(() => no(new Error("stuck")), 120000); })]).finally(() => clearTimeout(t)); if (x.done) break; buf += dec.decode(x.value, {stream:true}); const l = buf.split(/\r?\n/); buf = l.pop(); l.forEach(eat); tick && tick(text); }
-    eat(buf); return err ? {error:err} : seen ? {candidates:[{content:{parts:[{text}]}}]} : {};
+    eat(buf); return err ? {error:err} : seen ? {candidates:[{content:{parts:[{text}]}}], choices:[{message:{content:text}}], content:[{type:"text", text}]} : {};
   }
   async function call(id, key, url, body, signal, tick){
     let r; const p = LIST[id];
     try { r = await fetch(url, {method:body ? "POST" : "GET", headers:{...p.head(key), ...(body ? {"Content-Type":"application/json"} : {})}, body:body && JSON.stringify(body), signal}); }
     catch (e){ if (e.name === "AbortError") throw e; throw fail(`${p.name} तक नहीं पहुँच पाए। इंटरनेट देखो और फिर कोशिश करो।`, "net"); }
     let d = {}; const live = r.ok && /event-stream/.test(r.headers.get("content-type") || "");
-    try { d = live ? await stream(r, p, tick) : await r.json(); } catch (e){ if (e.name === "AbortError") throw e; if (r.ok) throw fail(`${p.name} का जवाब बीच में कट गया। फिर कोशिश करो।`, "net"); }
+    try { let jt; d = live ? await stream(r, p, tick) : await Promise.race([r.json(), new Promise((_, no) => { jt = setTimeout(() => no(new Error("stuck")), 90000); })]).finally(() => clearTimeout(jt)); } catch (e){ if (e.name === "AbortError") throw e; if (r.ok) throw fail(`${p.name} का जवाब बीच में कट गया। फिर कोशिश करो।`, "net"); }
     if (Array.isArray(d)) d = d[0] || {};
     if (r.ok && !d.error) return d;
     const why = String(d.error?.message || ""), s = r.ok ? +d.error?.code || 500 : r.status;

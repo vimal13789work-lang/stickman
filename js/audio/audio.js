@@ -310,6 +310,23 @@ const AudioEngine = (() => {
     levelup:[1.35, k => { [523, 659, 784, 1047, 1319].forEach((f, i) => k.tone(f, i * .1, i === 4 ? .75 : .14, {type:"triangle", v:.2})); }],
     crackle:[1.1, k => { for (let i = 0; i < 16; i++){ const t = i * .06 + (i * 11 % 5) * .009; k.hiss(t, .028, {v:.35 + (i % 3) * .12, f:2800 + (i * 719 % 3400), q:2.2}); } }],
     whoosh2:[.42, k => k.hiss(0, .38, {v:.62, f:2600, to:420, q:1.6, a:.06})],
+    // v33 Ultra SFX (16 -> 54 total)
+    applause2:[2.6, k => { for (let i = 0; i < 42; i++) k.hiss(i * .055 + (i * 13 % 7) * .007, .065, {v:.2 + (i % 4) * .05, f:1000 + (i * 293 % 1300)}); }],
+    boohoo:  [1.4, k => { [440, 392, 349, 311].forEach((f, i) => k.tone(f, i * .3, .28, {type:"triangle", v:.24, to:f * .92})); }],
+    typewriter:[1.0, k => { for (let i = 0; i < 9; i++){ const t = i * .095 + (i % 2) * .02; k.hiss(t, .025, {v:.48, f:3200 + (i * 179 % 900), q:2.5}); k.tone(180, t, .02, {v:.2}); } k.tone(2400, .86, .16, {v:.15}); }],
+    sword:   [.6, k => { k.hiss(0, .14, {v:.75, f:4800, to:1600, q:3}); k.tone(1850, .02, .45, {type:"triangle", v:.18, to:920}); k.tone(3100, .02, .25, {v:.12, to:1400}); }],
+    glass:   [.9, k => { for (let i = 0; i < 16; i++){ const t = i * .04 + (i * 7 % 4) * .009; k.tone(2200 + (i * 467 % 3600), t, .14, {type:"triangle", v:.14}); } k.hiss(0, .35, {v:.6, f:5200, type:"highpass"}); }],
+    door:    [.65, k => { k.tone(120, 0, .2, {to:48, v:.78}); k.hiss(0, .14, {v:.42, f:600, type:"lowpass"}); k.tone(240, .22, .35, {type:"sawtooth", v:.08, to:195}); }],
+    carstart:[1.6, k => { for (let i = 0; i < 6; i++) k.tone(72 + i * 5, i * .1, .08, {type:"sawtooth", v:.24}); k.tone(108, .65, .85, {type:"sawtooth", v:.2, to:145}); k.hiss(.65, .8, {v:.16, f:300, type:"lowpass"}); }],
+    bell_temple:[2.6, k => { k.tone(660, 0, 2.4, {type:"sine", v:.3}); k.tone(1322, 0, 1.8, {type:"sine", v:.14}); k.tone(1985, 0, 1.1, {type:"sine", v:.08}); k.tone(2640, 0, .7, {type:"sine", v:.04}); }],
+    heartbeat_fast:[1.2, k => { for (const t of [0, .32, .64, .92]){ k.tone(82, t, .1, {to:44, v:.85}); k.tone(70, t + .11, .09, {to:40, v:.52}); } }],
+    clock:   [1.6, k => { for (let i = 0; i < 4; i++){ k.hiss(i * .4, .025, {v:.45, f:i % 2 ? 2600 : 3400, q:4}); k.tone(i % 2 ? 780 : 960, i * .4, .025, {v:.12}); } }],
+    wind_chime:[2.2, k => { [1568, 1760, 2093, 2349, 2637, 3136].forEach((f, i) => k.tone(f, i * .16, 1.1, {type:"sine", v:.1})); }],
+    crowd_gasp:[.9, k => { k.hiss(0, .75, {v:.55, f:950, to:1950, q:1.4, a:.12}); k.tone(280, .05, .5, {type:"triangle", v:.09, to:420, a:.1}); }],
+    whoosh_deep:[.95, k => { k.hiss(0, .9, {v:.75, f:180, to:1600, q:1.1, a:.25}); k.tone(95, 0, .6, {to:38, v:.35}); }],
+    bass_drop:[1.4, k => { k.tone(180, 0, 1.3, {type:"sine", v:.88, to:32}); k.hiss(0, .25, {v:.35, f:600, to:90, type:"lowpass"}); }],
+    zap:     [.35, k => { k.tone(2200, 0, .26, {type:"sawtooth", v:.24, to:120}); k.hiss(0, .14, {v:.35, f:4500, to:900}); }],
+    vinyl_stop:[1.1, k => { k.tone(420, 0, .95, {type:"sawtooth", v:.22, to:38}); k.hiss(0, .9, {v:.2, f:1800, to:180, type:"lowpass"}); }],
   };
   /* जगह की अपनी आवाज़: धीमी, लगातार बजने वाली। हर एक [लंबाई, बनाने वाला]; सिरे पर खटका न आए इसलिए बाद में जोड़ मिलाते हैं */
   const R = i => { const x = Math.sin(i * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); };
@@ -327,10 +344,15 @@ const AudioEngine = (() => {
     hum:[8, k => { for (const f of [55, 82.5, 110.6]) k.tone(f, 0, 8, {v:.12, a:1.5}); k.hiss(0, 8, {v:.03, f:1800, q:3}); }],
     spooky:[9, k => { for (const t of [0, 4.5]) k.hiss(t, 4.6, {v:.2, f:330, to:180, q:3, a:1.6}); k.tone(98, 1, 6, {v:.05, a:2, to:92}); }],
     fair:[8, k => { k.hiss(0, 8, {v:.12, f:520, q:.5}); [523, 659, 784, 659, 587, 698, 880, 698].forEach((f, i) => { k.tone(f, i, .42, {type:"square", v:.012}); k.tone(f / 2, i + .5, .3, {type:"square", v:.01}); }); for (let i = 0; i < 50; i++) k.tone(170 + R(i) * 260, R(i + 9) * 7.6, .2, {type:"triangle", v:.03, a:.05}); }],
+    // v33 Ultra ambient beds (4 -> 17 total)
+    forest_night:[8, k => { k.hiss(0, 8, {v:.06, f:360, q:.6}); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) k.tone(3900 + (i % 3) * 280, i * .5 + j * .06, .04, {v:.05}); for (const t of [1.8, 5.6]) k.tone(340, t, .55, {to:270, v:.08, a:.08}); }],
+    rain_roof:[8, k => { k.hiss(0, 8, {v:.24, f:920, q:.5, type:"lowpass"}); for (let i = 0; i < 36; i++) k.hiss(R(i) * 7.8, .03, {v:.11, f:2600 + R(i + 2) * 2000, q:2}); }],
+    cafe_murmur:[8, k => { k.hiss(0, 8, {v:.1, f:520, q:.7}); for (let i = 0; i < 45; i++) k.tone(150 + R(i) * 190, R(i + 7) * 7.6, .18 + R(i) * .2, {type:"triangle", v:.03, a:.05}); for (const t of [2.1, 5.9]) k.tone(2400, t, .18, {v:.05}); }],
+    city_metro:[8, k => { k.hiss(0, 8, {v:.16, f:140, type:"lowpass"}); for (let i = 0; i < 12; i++) k.hiss(i * .66, .11, {v:.15, f:310, type:"lowpass"}); k.tone(440, 3.2, 1.1, {type:"sine", v:.03, a:.2}); }],
   };
   const AMB = {mall:"crowd", cinema:"room", metro:"train", playground:"birds", aangan:"birds", ghat:"stream", pool:"stream", cafe:"office", kirana:"room", chemist:"room", salon:"room", petrol:"traffic", bridge:"traffic", waterfall:"waves", volcano:"wind", undersea:"stream", factory:"train", site:"traffic", lab:"hum", zoo:"birds", museum:"room", highway:"traffic", lake:"stream", balcony:"wind", bathroom:"room", stairs:"room", carin:"traffic", busin:"traffic", trainin:"train", market:"crowd", fair:"fair", ground:"crowd", court:"room", station:"train", airport:"office", bank:"office", office:"office", thana:"office", school:"room", hospital:"room", home:"room", bedroom:"room", kitchen:"room", library:"room", gym:"room", jail:"room", palace:"room", park:"birds", village:"birds", farm:"birds", temple:"birds", jungle:"birds", river:"stream", beach:"waves", road:"traffic", bus:"traffic", dhaba:"traffic", roof:"wind", hills:"wind", desert:"wind", cave:"spooky", haunted:"spooky", space:"hum", night:"crickets"};
   const ambientOf = p => { const k = AMB[p.scene]; return p.bg ? null : ["night", "dark"].includes(p.light) && k === "birds" ? "crickets" : k || null; };
-  const MUSIC = [["none", "कोई नहीं"], ["happy", "खुशनुमा"], ["calm", "शांत"], ["funny", "मज़ेदार"], ["thrill", "रोमांच"], ["sad", "उदास"], ["scary", "डरावना"], ["lofi", "लो-फ़ाई चिल"], ["epic", "एपिक सिनेमा"], ["kids", "किड्स ज़ाइलो"], ["devotional", "भक्ति शांत"], ["mystery", "मिस्ट्री"], ["festival", "त्योहार ढोलक"], ["own", "अपनी फ़ाइल"]];
+  const MUSIC = [["none", "कोई नहीं"], ["happy", "खुशनुमा"], ["calm", "शांत"], ["funny", "मज़ेदार"], ["thrill", "रोमांच"], ["sad", "उदास"], ["scary", "डरावना"], ["lofi", "लो-फ़ाई चिल"], ["epic", "एपिक सिनेमा"], ["kids", "किड्स ज़ाइलो"], ["devotional", "भक्ति शांत"], ["mystery", "मिस्ट्री"], ["festival", "त्योहार ढोलक"], ["retro8bit", "8-बिट रेट्रो"], ["cinematic_sad", "सिनेमैटिक उदास"], ["action_chase", "एक्शन चेज़"], ["romantic", "रोमांटिक"], ["folk_garba", "लोक गरबा"], ["corporate", "कॉर्पोरेट"], ["own", "अपनी फ़ाइल"]];
   const TUNES = { // bpm, कॉर्ड (सेमीटोन), आर्प की लय, ढोलक
     happy: [112, [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], "triangle", 1, 1],
     calm:  [72,  [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], "sine", .5, 0],
@@ -344,6 +366,13 @@ const AudioEngine = (() => {
     devotional:[66,  [[0, 5, 7], [0, 4, 7], [-3, 2, 7], [0, 5, 7]], "sine", .5, 0],
     mystery:   [92,  [[-3, 0, 3], [-2, 1, 5], [-3, 0, 3], [-4, -1, 3]], "triangle", 1, 0],
     festival:  [142, [[0, 4, 7], [2, 5, 9], [7, 11, 14], [0, 4, 7]], "triangle", 1, 1],
+    // v33 Ultra music loops (6 -> 18 total)
+    retro8bit:     [148, [[0, 4, 7], [5, 9, 12], [7, 11, 14], [4, 7, 11]], "square", 1, 1],
+    cinematic_sad: [58,  [[-3, 0, 4], [-5, -1, 2], [-7, -3, 0], [-8, -5, -1]], "triangle", .5, 0],
+    action_chase:  [156, [[-3, 0, 3], [-1, 2, 5], [-3, 0, 3], [-5, -2, 1]], "sawtooth", 1, 1],
+    romantic:      [76,  [[0, 4, 7, 11], [9, 12, 16], [5, 9, 12, 16], [7, 11, 14]], "sine", .5, 0],
+    folk_garba:    [134, [[0, 4, 7], [0, 5, 7], [2, 5, 9], [7, 11, 14]], "triangle", 1, 1],
+    corporate:     [118, [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], "sine", 1, 1],
   };
   const made = new Map();
   const sound = id => { if (made.has(id)) return made.get(id); const p = (async () => {
@@ -427,6 +456,11 @@ const AudioEngine = (() => {
       if (fx === "cave"){ const i = gain(.8, v), l = a.createBiquadFilter(); l.type = "lowpass"; l.frequency.value = 3200; i.connect(l); l.connect(v); for (const [t, k] of [[.09, .42], [.21, .3], [.37, .2], [.55, .12]]){ const d = a.createDelay(1), g = gain(k, l); d.delayTime.value = t; i.connect(d); d.connect(g); } dest = i; }
       if (fx === "helium"){ pitch = 1.48; }
       if (fx === "walkie"){ const bp = a.createBiquadFilter(), w = a.createWaveShaper(), g = gain(.55, v); bp.type = "bandpass"; bp.frequency.value = 1750; bp.Q.value = 1.6; w.curve = Float32Array.from({length:257}, (_, i) => Math.tanh((i / 128 - 1) * 6)); bp.connect(w); w.connect(g); dest = bp; }
+      // v33 Ultra voice FX (4 -> 15 total)
+      if (fx === "deep_villain"){ pitch = .76; const low = a.createBiquadFilter(), lp = a.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 240; low.gain.value = 8; lp.type = "lowpass"; lp.frequency.value = 2900; low.connect(lp); lp.connect(v); dest = low; }
+      if (fx === "chipmunk"){ pitch = 1.72; }
+      if (fx === "dreamy"){ const i = gain(.78, v), lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400; i.connect(lp); lp.connect(v); for (const [t, k] of [[.14, .32], [.29, .24], [.46, .16]]){ const d = a.createDelay(1), g = gain(k, lp); d.delayTime.value = t; i.connect(d); d.connect(g); } dest = i; }
+      if (fx === "ghost_echo"){ const i = gain(.68, v), hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 420; i.connect(hp); hp.connect(v); for (const [t, k] of [[.12, .45], [.27, .34], [.45, .24], [.68, .15]]){ const d = a.createDelay(1), g = gain(k, hp); d.delayTime.value = t; i.connect(d); d.connect(g); } dest = i; }
       play(b.clip.buffer, b.t0 + Story.LEAD, dest, 0, pitch);
     }
     for (const x of P.songs){
